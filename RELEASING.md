@@ -61,8 +61,6 @@ in the commit that makes it.
 5. The owner then creates the annotated tag `vx.y.z`, pushes it by name, and runs `npm publish`
    from a terminal (passkey 2FA). Agents stop after the release commit.
 
-The automated half (changesets) is tracked in yman 1.
-
 ## Settled decisions
 
 - **The package name is `@brillliand/vue-table-chad`.** Scoped, so `publishConfig: { access:
@@ -96,3 +94,10 @@ The automated half (changesets) is tracked in yman 1.
   `make consumer-check`; `afterDiagnostic` in `vite.config.ts` also fails the build on any
   declaration diagnostic. Rule: a primitive takes a child component's instance through a function
   ref, never a static `ref`, until the dts build uses the language-core `vue-tsc` uses.
+- **The CHANGELOG is kept by hand; changesets are not adopted.** One package, published by
+  the owner from a terminal with passkey 2FA, so a release is one commit and one `npm publish`,
+  and an automated version step would save nothing. The other three chad libraries keep theirs
+  by hand too, and `@changesets/cli` would add a dev dependency and a second home for release
+  notes (`.changeset/*.md`) beside `## Unreleased`. Each change writes its bullet under
+  `## Unreleased` in the commit that makes it (**Versioning**). Owner decision, 2026-11-28
+  (yman 1).

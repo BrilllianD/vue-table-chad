@@ -1,9 +1,8 @@
 # vue-table-chad
 
-Headless table primitives for Vue 3, published to npm as `@brillliand/vue-table-chad` (the
-release is still cut by hand — yman task #1 holds the automated half). The point of the project
-is a universal table with a flexible config that **renders fast, without much overhead** — so
-performance is a correctness property here, not a nice-to-have.
+Headless table primitives for Vue 3, published to npm as `@brillliand/vue-table-chad`. The point
+of the project is a universal table with a flexible config that **renders fast, without much
+overhead** — so performance is a correctness property here, not a nice-to-have.
 
 Open work lives in the `yman` tracker (`.yman/`, a git worktree on `refs/yman/local`, excluded from
 the code tree, synced to `refs/tasks/main` on origin — see **Tasks** below) and nowhere else; what
