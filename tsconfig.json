@@ -21,7 +21,6 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "types": ["vitest/globals"],
-    "baseUrl": ".",
     "paths": {
       "@brillliand/vue-table-chad": ["./src/index.ts"],
       "@brillliand/vue-table-chad/locales": ["./src/locales/index.ts"],

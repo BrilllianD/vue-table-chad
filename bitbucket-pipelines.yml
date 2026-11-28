@@ -27,7 +27,7 @@ pipelines:
         caches:
           - pnpm-store
         script:
-          # `packageManager: pnpm@11.3.0` in package.json is the single place
+          # `packageManager: pnpm@12.23.0` in package.json is the single place
           # the version is pinned; corepack reads it. The env var stops corepack
           # blocking on a download prompt there is no TTY to answer.
           - export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
