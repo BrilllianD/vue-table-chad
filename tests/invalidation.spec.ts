@@ -1147,7 +1147,7 @@ describe('what an interaction is allowed to recompute', () => {
       built.state.setPageSize(built.source.total.value)
       built.source.rows.value
 
-      // A page size is a slice, and P1-4's field-level query dependencies are
+      // A page size is a slice, and the field-level query dependencies are
       // what keep it one. Widening the slice to everything must cost what
       // widening it to 100 costs.
       expect(counters.filter).toBe(0)

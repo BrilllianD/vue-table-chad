@@ -30,14 +30,14 @@ function setup(fetchFacets?: (columnId: string, params: FetchParams) => Promise<
 
 describe('infinite source facets', () => {
   it("answers a column's checklist from fetchFacets, without its own filter", async () => {
-    const fetchFacets = vi.fn(async () => LIST)
+    const fetchFacets = vi.fn<(columnId: string, params: FetchParams) => Promise<FacetValue[]>>(async () => LIST)
     const { state, source } = setup(fetchFacets)
     state.setFilter('department', valuesFilter(['Engineering']))
     state.setFilter('active', valuesFilter([true]))
 
     expect(await source.facets('department')).toEqual(LIST)
     expect(fetchFacets).toHaveBeenCalledTimes(1)
-    const [columnId, params] = fetchFacets.mock.calls[0] as unknown as [string, FetchParams]
+    const [columnId, params] = fetchFacets.mock.calls[0]!
     expect(columnId).toBe('department')
     expect(params.query.filters.department).toBeUndefined()
     expect(params.query.filters.active).toBeDefined()
