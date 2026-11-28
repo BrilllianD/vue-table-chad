@@ -136,7 +136,7 @@ export interface UseTableOptions<TRow> {
   blankGroupLabel?: string
   /**
    * Wording for every string the table renders, over the app-wide
-   * `createTableLabels` record when called in a component's setup, else over
+   * `createTable` record when called in a component's setup, else over
    * the English defaults.
    *
    * A getter, like `columns` and `source`, so switching locale re-renders the

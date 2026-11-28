@@ -4,7 +4,7 @@ import { mergeLabels, type TableLabels } from './labels'
 
 /** What `createTable` takes. Each option is a plain value, a ref or a getter. */
 export interface TablePluginOptions {
-  /** Wording for every table in the app; see `createTableLabels`. */
+  /** Wording for every table in the app. */
   labels?: MaybeRefOrGetter<Partial<TableLabels> | undefined>
   /** The locale tag. Outranks the `locale` inside `labels`. */
   locale?: MaybeRefOrGetter<string | undefined>
@@ -44,9 +44,9 @@ export interface TablePluginOptions {
  * app-lifetime value has nothing to be disposed by.
  *
  * An option left out provides nothing: `createTable({ theme })` publishes no
- * labels record, so it can sit beside `createTableLabels` without Vue warning
+ * labels record, so it can sit beside the deprecated `createTableLabels` without Vue warning
  * about a key provided twice. `labels` and `locale` both publish that record,
- * so neither goes beside `createTableLabels`.
+ * so neither goes beside the deprecated `createTableLabels`.
  */
 export function createTable(options: TablePluginOptions = {}): Plugin {
   const { labels, locale, theme } = options
@@ -65,18 +65,20 @@ export function createTable(options: TablePluginOptions = {}): Plugin {
 }
 
 /**
- * A Vue plugin that sets the wording for every table in the app at once: the
- * labels-only form of `createTable`, `createTableLabels(x)` being
- * `createTable({ labels: x })`.
+ * Deprecated: install `createTable({ labels })` instead, which this is;
+ * removed at 1.0. A Vue plugin that sets the wording for every table in the
+ * app at once.
  *
  * ```ts
- * import { createTableLabels } from '@brillliand/vue-table-chad'
+ * import { createTable } from '@brillliand/vue-table-chad'
  * import { ru } from '@brillliand/vue-table-chad/locales'
  *
- * createApp(App).use(createTableLabels(ru)).mount('#app')
+ * createApp(App).use(createTable({ labels: ru })).mount('#app')
  * ```
  *
  * See `createTable` for how the record is inherited and overridden.
+ *
+ * @deprecated Use `createTable({ labels })` instead; removed at 1.0.
  */
 export function createTableLabels(
   labels: MaybeRefOrGetter<Partial<TableLabels> | undefined>,

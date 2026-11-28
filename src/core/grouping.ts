@@ -24,11 +24,15 @@ import { facetKey, toFilterValue } from './utils/values'
 const KEY_SEPARATOR = '\u001F'
 
 /**
- * The English caption of a blank group.
+ * Deprecated: read `DEFAULT_LABELS.blankGroup` instead; removed at 1.0. The
+ * English caption of a blank group.
  *
- * It does not follow `labels`, a shipped locale or `createTableLabels`: a table
- * captions the band with `labels.blankGroup`. This is what `useRowGrouping`
- * and `buildGroupTree` fall back to when given no `blankLabel`.
+ * It does not follow `labels`, a shipped locale or `createTable`: a table
+ * captions the band with `labels.blankGroup`. `useRowGrouping` and
+ * `buildGroupTree` fall back to `DEFAULT_LABELS.blankGroup`, the same value,
+ * when given no `blankLabel`.
+ *
+ * @deprecated Use `DEFAULT_LABELS.blankGroup` instead; removed at 1.0.
  */
 export const BLANK_GROUP_LABEL = DEFAULT_LABELS.blankGroup
 
@@ -223,7 +227,7 @@ export function buildGroupTree<TRow>(
     return { nodes: [], rows, indexOf: new Map(), depth: 0 }
   }
 
-  const blankLabel = options.blankLabel ?? BLANK_GROUP_LABEL
+  const blankLabel = options.blankLabel ?? DEFAULT_LABELS.blankGroup
   const indexOf = new Map<TRow, number>()
   rows.forEach((row, index) => {
     if (!indexOf.has(row)) indexOf.set(row, index)

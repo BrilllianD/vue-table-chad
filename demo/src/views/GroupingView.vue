@@ -9,7 +9,7 @@
  */
 import { computed, ref, shallowRef } from 'vue'
 import {
-  BLANK_GROUP_LABEL,
+  DEFAULT_LABELS,
   DataTable,
   ROOT_GROUP_KEY,
   RowGroupMenu,
@@ -126,7 +126,7 @@ const byHand = computed(() => {
   const options: GroupingOptions<Employee> = {
     // The library's own default, next to the override the table above uses —
     // so both spellings of the blank bucket appear on the one page.
-    blankLabel: BLANK_GROUP_LABEL,
+    blankLabel: DEFAULT_LABELS.blankGroup,
   }
   const bands: DisplayRow<Employee>[] = flattenGroups(all, groupBy, columns.value, options)
 

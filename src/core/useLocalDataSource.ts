@@ -40,7 +40,7 @@ export interface LocalDataSourceOptions extends Omit<SortOptions, 'locale'> {
    * BCP 47 tag that orders text and enum columns and the value checklist.
    *
    * Left out, or yielding `undefined`, a source created in a component's setup
-   * takes the `locale` of the labels above it (`createTableLabels(ru)` sets
+   * takes the `locale` of the labels above it (`createTable({ labels: ru })` sets
    * one), and otherwise the runtime's own locale orders. A ref or getter
    * re-sorts once when it changes.
    */

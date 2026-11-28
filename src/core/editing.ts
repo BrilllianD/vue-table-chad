@@ -37,11 +37,14 @@ export interface DraftValidation<TRow> {
 }
 
 /**
- * The English message for a blank `required` cell.
+ * Deprecated: read `DEFAULT_LABELS.required` instead; removed at 1.0. The
+ * English message for a blank `required` cell.
  *
- * It does not follow `labels`, a shipped locale or `createTableLabels`. It is
+ * It does not follow `labels`, a shipped locale or `createTable`. It is
  * what `validateCell` reports with no `labels` argument; an editing session
  * reports the `required` key of its own `labels` option.
+ *
+ * @deprecated Use `DEFAULT_LABELS.required` instead; removed at 1.0.
  */
 export const REQUIRED_MESSAGE = DEFAULT_LABELS.required
 

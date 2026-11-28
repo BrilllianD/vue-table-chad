@@ -10,8 +10,8 @@ import { computed, ref, shallowRef } from 'vue'
 import {
   ColumnFilterPopover,
   ConditionFilter,
+  DEFAULT_LABELS,
   DataTable,
-  OPERATOR_LABELS,
   ValueListFilter,
   conditionsFilter,
   defaultOperator,
@@ -270,7 +270,7 @@ const serialized = computed(() => pruneFilters(state.filters.value))
           Operator
           <select v-model="operator">
             <option v-for="op in operatorsFor(builderType)" :key="op" :value="op">
-              {{ OPERATOR_LABELS[op] }}
+              {{ DEFAULT_LABELS.operators[op] }}
             </option>
           </select>
         </label>

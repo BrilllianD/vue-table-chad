@@ -20,7 +20,7 @@ import {
   DEFAULT_LABELS,
   DataTable,
   TablePagination,
-  createTableLabels,
+  createTable,
   mergeLabels,
   provideTableLabels,
   useLocalDataSource,
@@ -99,7 +99,7 @@ const injected = useTableLabels()
 /**
  * The app-wide route, shown by running it: a second Vue app, mounted into the
  * panel below, whose only configuration is
- * `app.use(createTableLabels(ja))`. Its pager is handed no `labels` and has no
+ * `app.use(createTable({ labels: ja }))`. Its pager is handed no `labels` and has no
  * `<DataTable>` above it, so every string it renders arrives from the plugin —
  * which is what a consumer gets by writing that one line in `main.ts`.
  *
@@ -115,7 +115,7 @@ onMounted(() => {
   isolated = createApp({
     render: () => h(TablePagination, { page: 2, pageSize: 25, total: 137 }),
   })
-  isolated.use(createTableLabels(ja))
+  isolated.use(createTable({ labels: ja }))
   isolated.mount(isolatedHost.value)
 })
 
@@ -216,7 +216,7 @@ const sampled = computed(() => [
         <h4>One line in <code>main.ts</code></h4>
         <p class="hint">
           A second Vue app mounted here, configured with
-          <code>app.use(createTableLabels(ja))</code> and nothing else. Its
+          <code>app.use(createTable({ labels: ja }))</code> and nothing else. Its
           <code>&lt;TablePagination&gt;</code> is handed no <code>labels</code> and has no table
           above it, so its Japanese comes from the plugin alone — the app-wide route, as opposed to
           the per-table prop the switcher above drives.

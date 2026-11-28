@@ -82,17 +82,17 @@ and one of them is eventually forgotten. Install it at the app root instead:
 ```ts
 // main.ts
 import { createApp } from 'vue'
-import { createTableLabels } from '@brillliand/vue-table-chad'
+import { createTable } from '@brillliand/vue-table-chad'
 import { ru } from '@brillliand/vue-table-chad/locales'
 import App from './App.vue'
 
-createApp(App).use(createTableLabels(ru)).mount('#app')
+createApp(App).use(createTable({ labels: ru })).mount('#app')
 ```
 
-`createTable({ labels: ru })` is the same thing, and one `createTable` call can also carry `locale`
-(which outranks the locale inside `labels`) and `theme` (the default palette of every `DataTable`
-without a `theme` prop). Do not install `createTableLabels` beside a `createTable` that
-carries `labels` or `locale`: both provide the same key, Vue warns, and the later one wins.
+`createTableLabels(ru)` is the deprecated spelling of the same call, removed at 1.0. One
+`createTable` call can also carry `locale` (which outranks the locale inside `labels`) and `theme`
+(the default palette of every `DataTable` without a `theme` prop). Do not install
+`createTableLabels` beside a `createTable` that carries `labels` or `locale`: both provide the same key, Vue warns, and the later one wins.
 
 Every `<DataTable>`, every `<TableRoot>` and every bare primitive in the app now
 renders Russian with nothing passed down:
@@ -122,7 +122,7 @@ import type { TableLabels } from '@brillliand/vue-table-chad'
 export const locale = shallowRef<Partial<TableLabels>>(ru)
 
 // main.ts
-createApp(App).use(createTableLabels(locale)).mount('#app')
+createApp(App).use(createTable({ labels: locale })).mount('#app')
 
 // anywhere later
 locale.value = es
@@ -132,7 +132,7 @@ Driving it off an existing i18n setup is the same shape — the plugin re-reads
 whatever the getter returns:
 
 ```ts
-app.use(createTableLabels(() => (i18n.global.locale.value === 'ru' ? ru : DEFAULT_LABELS)))
+app.use(createTable({ labels: () => (i18n.global.locale.value === 'ru' ? ru : DEFAULT_LABELS) }))
 ```
 
 Building a table out of `useTable` rather than the preset? Called in a
@@ -166,7 +166,7 @@ key.
 | `RowGroupMenu` `label` | `groupBy` | The prop. |
 | `ColumnVisibilityMenu` `label` | `columns` | The prop. |
 | `AsyncSelect` and `StaticSelect` `placeholder` | `selectPlaceholder` | The prop. |
-| `useRowGrouping` `blankLabel` | none | The option. Unset, it falls back to the English `BLANK_GROUP_LABEL`, not to the table's labels. |
+| `useRowGrouping` `blankLabel` | none | The option. Unset, it falls back to the English `DEFAULT_LABELS.blankGroup`, not to the table's labels. |
 
 The prop wins in every row. A string set through a prop stays put when the locale
 switches, so leave the prop unset and set the key to have it translate. Every key
@@ -182,7 +182,7 @@ browser would otherwise read `5,5` in a number cell as `55`, because `,` groups 
 
 1. the `locale` option of `useTable` or prop of `TableRoot` and `DataTable`;
 2. `locale` in the labels (the prop merged over the plugin's bundle, so
-   `app.use(createTableLabels(ru))` sets `ru-RU` app-wide);
+   `app.use(createTable({ labels: ru }))` sets `ru-RU` app-wide);
 3. the runtime's own locale.
 
 The value must be a well-formed BCP 47 tag. A malformed one (`'en_US'`) throws a `RangeError` from
@@ -245,7 +245,7 @@ A getter, matching `columns` and `source`, so a locale switch is reactive at
 every layer.
 
 `DataTable`, `TableRoot` and `useTable` merge their labels over whatever
-`createTableLabels` installed, rather than over English: the app-wide record is
+`createTable` installed, rather than over English: the app-wide record is
 the base, the prop or option is the override, per key. `useTable` and
 `useRowEditing` do so when they are called in a component's setup, where the
 plugin can be read; called outside one, they merge over English.

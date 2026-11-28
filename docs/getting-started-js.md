@@ -134,7 +134,7 @@ Filter operators, if you build a `ConditionsFilter` by hand: text columns take `
 `neq`, `gt`, `gte`, `lt`, `lte`, `between`, `empty`, `notEmpty`; date columns `on`, `before`,
 `after`, `between`, `empty`, `notEmpty`; enum columns `eq`, `neq`, `empty`, `notEmpty`; boolean
 columns `eq` only. `operatorsFor(type)` returns exactly these lists at runtime, and
-`OPERATOR_LABELS` maps each to its English name — so you can build a filter UI without hardcoding
+`DEFAULT_LABELS.operators` maps each to its English name — so you can build a filter UI without hardcoding
 either.
 
 ## Getting the types back without writing TypeScript

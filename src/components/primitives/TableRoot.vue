@@ -148,7 +148,7 @@ const emit = defineEmits<{
  * here.
  */
 /*
-  The app-wide record from `createTableLabels`, or English with no plugin
+  The app-wide record from `createTable`, or English with no plugin
   installed. Read *before* the `provideTableLabels` below, so it resolves in
   the parent chain and this component's own publish cannot feed itself.
 

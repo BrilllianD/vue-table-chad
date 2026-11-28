@@ -80,7 +80,7 @@ filtering and selection drive whatever you build, table or not — see
 
 ## One language for the whole app
 
-`app.use(createTableLabels(ru))` in `main.ts` and every table in the app renders Russian with no
+`app.use(createTable({ labels: ru }))` in `main.ts` and every table in the app renders Russian with no
 `labels` prop anywhere — the preset, the primitives underneath it, and a bare `<TablePagination>`
 with no table above it. Hand the plugin a ref or a getter instead of a record and a language switch
 re-renders them all in place. A `labels` prop still wins where one is given, and wins per key: it is

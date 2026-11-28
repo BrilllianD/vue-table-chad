@@ -41,8 +41,8 @@ export interface UseRowGroupingOptions<TRow = Record<string, unknown>> {
   collapsedByDefault?: boolean
   /**
    * Caption of the bucket holding rows with no value. Left out, the English
-   * `BLANK_GROUP_LABEL`. A ref or getter re-labels the bands when it changes, at
-   * the cost of one tree rebuild.
+   * `DEFAULT_LABELS.blankGroup`. A ref or getter re-labels the bands when it
+   * changes, at the cost of one tree rebuild.
    */
   blankLabel?: MaybeRefOrGetter<string | undefined>
 }

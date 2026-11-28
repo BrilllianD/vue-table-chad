@@ -50,7 +50,7 @@ takes `'or'` as its second argument.
 
 `empty` and `notEmpty` take no operand (`isUnaryOperator`); `between` takes two, in `value` and
 `value2` (`isBinaryOperator`). Reversed bounds are normalised, so `between 200 and 100` means what
-you meant. `OPERATOR_LABELS` holds the English for each, and `defaultOperator(type)` is what a fresh
+you meant. `DEFAULT_LABELS.operators` holds the English for each, and `defaultOperator(type)` is what a fresh
 rule starts on.
 
 ## Behaviours worth knowing

@@ -2,7 +2,7 @@
 import { createApp, defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, type App } from 'vue'
 import {
   DataTable,
-  createTableLabels,
+  createTable,
   useLocalDataSource,
   useTableState,
   type ColumnDef,
@@ -57,7 +57,7 @@ const Table = defineComponent({
 /*
   In an app of your own, that is the whole recipe — one line in `main.ts`:
 
-    createApp(App).use(createTableLabels(ru)).mount('#app')
+    createApp(App).use(createTable({ labels: ru })).mount('#app')
 
   This page is already running inside an app it does not own, so the same line
   runs against a second one mounted into the div below. Nothing else changes:
@@ -75,7 +75,7 @@ let app: App | null = null
 onMounted(() => {
   if (!host.value) return
   app = createApp(Table)
-  app.use(createTableLabels(ru))
+  app.use(createTable({ labels: ru }))
   app.mount(host.value)
 })
 

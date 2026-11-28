@@ -122,12 +122,15 @@ export function operatorsFor(type: ColumnDataType): ConditionOperator[] {
 }
 
 /**
- * The English name of every operator.
+ * Deprecated: read `DEFAULT_LABELS.operators` instead; removed at 1.0. The
+ * English name of every operator.
  *
  * This is `DEFAULT_LABELS.operators`. It stays English under any `labels`,
- * shipped locale or `createTableLabels`; a filter UI beside a table reads
+ * shipped locale or `createTable`; a filter UI beside a table reads
  * `useTableLabels().value.operators` (or the record it passed as `labels`) to
  * word the operators as the table does.
+ *
+ * @deprecated Use `DEFAULT_LABELS.operators` instead; removed at 1.0.
  */
 export const OPERATOR_LABELS: Record<ConditionOperator, string> = DEFAULT_LABELS.operators
 

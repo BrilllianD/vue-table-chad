@@ -25,11 +25,14 @@ import { defaultRowId } from './useRowSelection'
 export type EditMode = 'cell' | 'row'
 
 /**
- * The English message for a save rejected with nothing usable.
+ * Deprecated: read `DEFAULT_LABELS.saveFailed` instead; removed at 1.0. The
+ * English message for a save rejected with nothing usable.
  *
- * It does not follow a shipped locale or `createTableLabels`. `useRowEditing`
+ * It does not follow a shipped locale or `createTable`. `useRowEditing`
  * reports its own `labels.saveFailed`, which is this unless a `labels` option
  * says otherwise.
+ *
+ * @deprecated Use `DEFAULT_LABELS.saveFailed` instead; removed at 1.0.
  */
 export const SAVE_FAILED_MESSAGE = DEFAULT_LABELS.saveFailed
 
@@ -126,7 +129,7 @@ export interface UseRowEditingOptions<TRow> {
    * Wording for the messages this session produces — the parse and required
    * messages and the fallback for a save that rejected with nothing to say.
    *
-   * Merged over the app-wide `createTableLabels` record when the session is
+   * Merged over the app-wide `createTable` record when the session is
    * built in a component's setup, else over English. A table's own `labels`
    * prop does not reach it, because a session is built above the table and
    * handed in: pass the same override here to keep a locale in one piece.
