@@ -10,7 +10,6 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": true,
-    "noUncheckedSideEffectImports": false,
     "noImplicitOverride": true,
     "exactOptionalPropertyTypes": false,
     "isolatedModules": true,
