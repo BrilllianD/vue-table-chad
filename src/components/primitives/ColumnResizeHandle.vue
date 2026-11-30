@@ -32,7 +32,11 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** A drag or key press set the column to this width: the one the layout stored when there is a table. */
   resize: [columnId: string, width: number]
-  /** A double-click asked for the column's own width back; fires with or without a context, flex columns included. */
+  /**
+   * A double-click asked for the column's own width back; fires with or without a context, flex
+   * columns included. Standalone it is all a double-click does: there is no layout to read the
+   * restored width from, so no `resize` follows it.
+   */
   reset: [columnId: string]
 }>()
 
@@ -172,7 +176,7 @@ function onKeydown(event: KeyboardEvent): void {
     role="separator"
     tabindex="0"
     aria-orientation="vertical"
-    :aria-label="labels.resizeColumn(columnId)"
+    :aria-label="labels.resizeColumn(column?.header ?? columnId)"
     :aria-valuenow="valueNow"
     :aria-valuemin="min"
     :aria-valuemax="max"

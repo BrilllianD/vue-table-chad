@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import DataTable from '../src/components/preset/DataTable.vue'
 import { useLocalDataSource } from '../src/core/useLocalDataSource'
 import { useTableState } from '../src/core/useTableState'
+import { useMenuDismiss } from '../src/components/primitives/useMenuDismiss'
 import { people, personColumns, type Person } from './fixtures'
 
 // A failed assertion skips the case's own `wrapper.unmount()`; without this the
@@ -245,4 +246,32 @@ describe('toolbar menus are teleported', () => {
       })
     })
   }
+})
+
+describe('useMenuDismiss listeners', () => {
+  it('removes the outside-pointerdown listener on close and again on unmount', async () => {
+    const open = ref(true)
+    const Host = defineComponent({
+      setup() {
+        useMenuDismiss(open, () => false)
+        return () => h('div')
+      },
+    })
+    const remove = vi.spyOn(document, 'removeEventListener')
+    const w = mount(Host)
+    const pointerdown = () => remove.mock.calls.filter(([type]) => type === 'pointerdown')
+    remove.mockClear()
+
+    open.value = false
+    await nextTick()
+    expect(pointerdown()).toHaveLength(1)
+    expect(pointerdown()[0]![2]).toBe(true)
+
+    open.value = true
+    await nextTick()
+    remove.mockClear()
+    w.unmount()
+    expect(pointerdown()).toHaveLength(1)
+    remove.mockRestore()
+  })
 })

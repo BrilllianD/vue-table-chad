@@ -42,9 +42,21 @@ walked through in [Porting an existing table](examples/README.md).
 
 Every primitive reads the table context with `useTableContext()`, which returns `undefined` with
 no `TableRoot` above, and then prefers whatever explicit props you passed — which is what makes
-each of them usable standalone. Three read a whole model rather than a value and cannot do that:
-`ColumnVisibilityMenu`, `RowGroupMenu` and `ActiveFilters` call `requireTableContext()` instead and
-throw a named error outside a root.
+each of them usable standalone. Five read a whole model rather than a value and cannot do that:
+`ColumnVisibilityMenu`, `RowGroupMenu`, `ActiveFilters`, `TableContextMenu` and `ColumnDragGhost`
+call `requireTableContext()` instead and throw a named error outside a root.
+
+What standalone leaves out, for the rest:
+
+- `ColumnResizeHandle`: a double-click emits `reset` and nothing more; there is no layout to read
+  the restored width from, so no `resize` follows.
+- `ColumnFilterPopover`: without `facets` it loads none. Under a root an explicit
+  `:model-value="undefined"` does not override the root's filter (it reads as "not passed"); clear
+  it in the state to show an empty popover.
+- `SortTrigger` and `ColumnFilterPopover`: under a root, `label` and `type` left off come from the
+  column's `header` and `type`; standalone they fall back to the column id and a text filter.
+- `TableGroupRow`: takes `columnLabel` for the grouped column's name; under a root it reads the
+  column's `header`.
 
 The slots below are the ones the preset's own slot table does not show, because `DataTable` fills
 them itself. Reach for them when you assemble the rows and headers from the primitives directly:

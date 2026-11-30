@@ -909,6 +909,10 @@ exports[`public API surface > describes every component 1`] = `
         "required": false,
         "type": "Number",
       },
+      "columnLabel": {
+        "required": false,
+        "type": "String",
+      },
       "columns": {
         "required": false,
         "type": "Array",

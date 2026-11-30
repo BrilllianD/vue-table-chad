@@ -16,6 +16,7 @@ const props = withDefaults(
     label?: string
     /** Stand-ins for the context, so this works outside a TableRoot. */
     direction?: SortDirection | false
+    /** An explicit one shows its badge whenever it is above 0, however many keys are sorted. */
     index?: number
     disabled?: boolean
   }>(),
@@ -33,8 +34,19 @@ const labels = useTableLabels()
 
 const direction = computed(() => props.direction ?? context?.state.sortFor(props.columnId) ?? false)
 const index = computed(() => props.index ?? context?.state.sortIndexFor(props.columnId) ?? 0)
-/** Only worth showing a rank when more than one key is active. */
-const showIndex = computed(() => index.value > 0 && (context?.state.sort.value.length ?? 0) > 1)
+/** Only worth showing a rank when more than one key is active; a rank passed in is shown as given. */
+const showIndex = computed(() =>
+  props.index !== undefined
+    ? props.index > 0
+    : index.value > 0 && (context?.state.sort.value.length ?? 0) > 1,
+)
+/** The root's header for a column given no `label`. */
+const labelText = computed(
+  () =>
+    props.label ??
+    context?.columns.all.value.find((entry) => entry.id === props.columnId)?.header ??
+    props.columnId,
+)
 
 function onClick(event: MouseEvent | KeyboardEvent): void {
   if (props.disabled) return
@@ -50,10 +62,10 @@ function onClick(event: MouseEvent | KeyboardEvent): void {
     class="vt-sort"
     :disabled="disabled"
     :data-direction="direction || 'none'"
-    :title="labels.sortByColumn(label ?? columnId)"
+    :title="labels.sortByColumn(labelText)"
     @click="onClick"
   >
-    <span class="vt-sort-label"><slot>{{ label ?? columnId }}</slot></span>
+    <span class="vt-sort-label"><slot>{{ labelText }}</slot></span>
     <span class="vt-sort-icon" aria-hidden="true">
       <template v-if="direction === 'asc'">▲</template>
       <template v-else-if="direction === 'desc'">▼</template>

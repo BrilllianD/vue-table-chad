@@ -26,7 +26,13 @@ const props = withDefaults(
     columnId: string
     type?: ColumnDataType
     label?: string
-    /** Stand-ins for the context, so the popover can be used standalone. */
+    /**
+     * Stand-ins for the context, so the popover can be used standalone.
+     *
+     * Under a `<TableRoot>` the context wins over an explicit `undefined`: that
+     * reads as "not passed", so the root's own filter still shows. Clear it in
+     * the state to show an empty popover.
+     */
     modelValue?: ColumnFilter | undefined
     facets?: FacetValue[]
     format?: (value: FilterValue) => string
@@ -70,7 +76,12 @@ const panel = ref<HTMLElement | null>(null)
 const teleported = computed(() => props.teleport)
 const fontStyle = usePortalFontStyle(() => open.value && teleported.value)
 
-const type = computed<ColumnDataType>(() => props.type ?? 'text')
+/** The root's own column, for what a prop was not given. `undefined` standalone or for an unknown id. */
+const column = computed(() =>
+  context?.columns.all.value.find((entry) => entry.id === props.columnId),
+)
+const type = computed<ColumnDataType>(() => props.type ?? column.value?.type ?? 'text')
+const labelText = computed(() => props.label ?? column.value?.header ?? props.columnId)
 const current = computed<ColumnFilter | undefined>(
   () => props.modelValue ?? context?.state.filterFor(props.columnId),
 )
@@ -180,7 +191,7 @@ const onFocusOut = useMenuDismiss(open, contains)
       aria-haspopup="dialog"
       :data-active="hasFilter || undefined"
       :aria-expanded="open"
-      :aria-label="labels.filterColumn(label ?? columnId)"
+      :aria-label="labels.filterColumn(labelText)"
       :title="hasFilter ? labels.filterApplied : labels.filter"
       @click="open = !open"
     >
@@ -204,7 +215,7 @@ const onFocusOut = useMenuDismiss(open, contains)
         :data-inline="!teleported || undefined"
         :style="[panelStyle, fontStyle]"
         role="dialog"
-        :aria-label="labels.filterColumn(label ?? columnId)"
+        :aria-label="labels.filterColumn(labelText)"
         @focusout="onFocusOut"
         @keydown.esc="onEscape"
       >

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import ValueListFilter from '../src/components/primitives/ValueListFilter.vue'
 import ColumnFilterPopover from '../src/components/primitives/ColumnFilterPopover.vue'
@@ -119,6 +119,7 @@ describe('ColumnFilterPopover facet ordering', () => {
       source: {
         facets: () => new Promise<FacetValue[]>((r) => resolvers.push(r)),
       },
+      columns: { all: ref([]) },
       state: { filterFor: () => undefined, setFilter: vi.fn() },
     } as unknown as TableContext<never>
     const Host = defineComponent({
@@ -147,6 +148,7 @@ describe('ColumnFilterPopover facet ordering', () => {
     const resolvers: Array<(v: FacetValue[]) => void> = []
     const stub = {
       source: { facets: () => new Promise<FacetValue[]>((r) => resolvers.push(r)) },
+      columns: { all: ref([]) },
       state: { filterFor: () => undefined, setFilter: vi.fn() },
     } as unknown as TableContext<never>
     const Host = defineComponent({
@@ -210,5 +212,51 @@ describe('ValueListFilter window', () => {
     const few = mountList({ facets: [{ value: 'a1', count: 1 }, { value: 'a2', count: 1 }, { value: 'a3', count: 1 }, { value: 'b', count: 1 }] })
     await few.find('.vt-valuelist-search').setValue('a')
     expect(rowsOf(few).length).toBe(3)
+  })
+})
+
+describe('ValueListFilter standalone and draft', () => {
+  const facets: FacetValue[] = [
+    { value: 'Alpha', count: 1 },
+    { value: 'Alpine', count: 1 },
+    { value: 'Beta', count: 1 },
+    { value: null, count: 2 },
+  ]
+  const valueRows = (w: ReturnType<typeof mountList>) =>
+    w.findAll('.vt-valuelist-items .vt-valuelist-row:not(.vt-valuelist-blank)')
+
+  it('renders standalone, with no table context above it', async () => {
+    const w = mountList({ facets })
+    expect(w.findAll('.vt-valuelist-row:not(.vt-valuelist-all)')).toHaveLength(4)
+    await valueRows(w)[2]!.find('input').trigger('click')
+    await apply(w)
+    expect(emitted(w)).toEqual({ kind: 'values', include: ['Alpha', 'Alpine'], includeBlanks: true })
+  })
+
+  it('Select All under a search toggles only the matching rows', async () => {
+    const w = mountList({ facets })
+    await w.find('.vt-valuelist-search').setValue('alp')
+    await w.find('.vt-valuelist-all input').trigger('click')
+    await w.find('.vt-valuelist-search').setValue('')
+    const boxes = valueRows(w).map((row) => (row.find('input').element as HTMLInputElement).checked)
+    // Alpha and Alpine were unchecked; Beta, which the search hid, was left alone.
+    expect(boxes).toEqual([false, false, true])
+  })
+
+  it('unticking the blanks row applies includeBlanks: false', async () => {
+    const w = mountList({ facets })
+    await w.find('.vt-valuelist-blank input').trigger('click')
+    await apply(w)
+    expect(emitted(w)).toEqual({
+      kind: 'values',
+      include: ['Alpha', 'Alpine', 'Beta'],
+      includeBlanks: false,
+    })
+  })
+
+  it('Apply with nothing changed and no incoming filter emits no filter', async () => {
+    const w = mountList({ facets })
+    await apply(w)
+    expect(w.emitted('update:modelValue')).toEqual([[undefined]])
   })
 })

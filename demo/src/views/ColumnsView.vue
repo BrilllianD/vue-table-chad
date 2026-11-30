@@ -167,7 +167,7 @@ const pinned = computed(() => columns.visible.value.filter((column) => column.pi
     blurb="Visibility, order, width and pinning — all in one serialisable object. The panel below
            drives a standalone useColumns; the table has its own, reachable through the built-in
            columns menu, the resize handles on each header edge, and dragging the headers
-           themselves."
+           themselves. ColumnDragGhost needs a <TableRoot> above it, and throws without one."
     :api="[
       'useColumns',
       'toggleVisibility',

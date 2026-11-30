@@ -74,6 +74,7 @@ describe('ColumnFilterPopover with a one-bound between', () => {
     const setFilter = vi.fn()
     const stub = {
       source: { facets: async () => [] },
+      columns: { all: ref([]) },
       state: { filterFor: () => undefined, setFilter },
     } as unknown as TableContext<never>
     const Host = defineComponent({
@@ -150,5 +151,68 @@ describe('ActiveFilters summary', () => {
       ],
     }
     expect(chips(filter)).toBe('equals 3')
+  })
+})
+
+describe('ConditionFilter rules', () => {
+  const conditions = (w: ReturnType<typeof mountNumber>) => w.findAll('.vt-condition')
+
+  it('renders standalone, with no table context above it', async () => {
+    const w = mountNumber()
+    expect(conditions(w)).toHaveLength(1)
+    await w.find('.vt-condition-value').setValue('7')
+    await apply(w)
+    expect(lastEmit(w)).toMatchObject({ kind: 'conditions', op: 'and' })
+    expect(lastEmit(w)!.rules[0]).toMatchObject({ value: 7 })
+  })
+
+  it('emits the operator picked', async () => {
+    const w = mountNumber()
+    await w.find('.vt-condition-operator').setValue('lt')
+    await w.find('.vt-condition-value').setValue('3')
+    await apply(w)
+    expect(lastEmit(w)!.rules[0]).toMatchObject({ operator: 'lt', value: 3 })
+  })
+
+  it('adds a rule, joins it with or, and removes it again', async () => {
+    const w = mountNumber()
+    await w.find('.vt-btn-link').trigger('click')
+    expect(conditions(w)).toHaveLength(2)
+    await w.find('select.vt-condition-op').setValue('or')
+    await w.findAll('.vt-condition-value')[0]!.setValue('1')
+    await w.findAll('.vt-condition-value')[1]!.setValue('2')
+    await apply(w)
+    expect(lastEmit(w)).toMatchObject({ op: 'or' })
+    expect(lastEmit(w)!.rules).toHaveLength(2)
+
+    await w.findAll('.vt-btn-icon')[1]!.trigger('click')
+    expect(conditions(w)).toHaveLength(1)
+  })
+
+  it('emits both bounds of a between', async () => {
+    const w = mountNumber()
+    await w.find('.vt-condition-operator').setValue('between')
+    const inputs = w.findAll('.vt-condition-value')
+    await inputs[0]!.setValue('1')
+    await inputs[1]!.setValue('5')
+    await apply(w)
+    expect(lastEmit(w)!.rules[0]).toMatchObject({ operator: 'between', value: 1, value2: 5 })
+  })
+
+  it('Clear emits no filter', async () => {
+    const w = mountNumber()
+    await w.find('.vt-condition-value').setValue('9')
+    await w.findAll('.vt-btn').find((b) => b.text() === DEFAULT_LABELS.clear)!.trigger('click')
+    expect(w.emitted('update:modelValue')).toEqual([[undefined]])
+  })
+
+  it('is reachable through the conditions tab of a standalone ColumnFilterPopover', async () => {
+    const w = mount(ColumnFilterPopover, {
+      props: { columnId: 'n', type: 'number', teleport: false, facets: [] },
+    })
+    await w.find('.vt-filter-trigger').trigger('click')
+    expect(w.find('.vt-conditions').exists()).toBe(false)
+    await w.findAll('.vt-filter-tab')[1]!.trigger('click')
+    expect(w.find('.vt-conditions').exists()).toBe(true)
   })
 })

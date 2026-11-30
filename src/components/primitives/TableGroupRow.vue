@@ -45,6 +45,11 @@ const props = withDefaults(
     trailingCells?: number
     /** Forces the label cell's span, for standalone use outside a table. */
     colspan?: number
+    /**
+     * The grouped column's label, for standalone use outside a table. Inside one the column's own
+     * `header` is used when this is left off.
+     */
+    columnLabel?: string
     /** Overrides the injected collapse state. */
     collapsed?: boolean
     /**
@@ -112,6 +117,7 @@ const colspan = computed(() =>
 
 /** The grouped column's own header, so "Engineering" reads as a department. */
 const columnLabel = computed(() => {
+  if (props.columnLabel !== undefined) return props.columnLabel
   const column = context?.columns.all.value.find((entry) => entry.id === props.group.columnId)
   return column?.header ?? props.group.columnId
 })
