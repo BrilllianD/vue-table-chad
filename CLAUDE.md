@@ -122,7 +122,9 @@ Two habits keep the pipeline honest, both argued out with their numbers in `src/
 - Public API changes go through `src/index.ts`. Every export carries a doc comment on its
   **declaration** whose first paragraph reads as a one-line summary; `pnpm docs:api` harvests those
   into `demo/src/data/apiReference.ts` and a test fails if the committed copy differs, so the summary
-  is written once in `src/` and never in the demo. Every *value* export except a `@deprecated` one
+  is written once in `src/` and never in the demo. The generator rejects a first paragraph shorter
+  than 20 characters or longer than 160 (`MAX_SUMMARY_LENGTH`); the rationale goes in the paragraph
+  after it. Every *value* export except a `@deprecated` one
   must also be imported from the package by a file under `demo/src` or `playground/` and used there
   (`noUnusedLocals` catches a dead import); a name in a view's `:api` list does not count —
   **`tests/apiSurface.spec.ts` names the offender: demonstrate it, or stop exporting it.** Types are
@@ -225,6 +227,9 @@ purpose; publishing itself stays on GitHub and ungated.
   cannot do for you.
 - `tests/invalidation.spec.ts` — the perf invariants hold. A failure there is a broken feature, not
   a slow one.
+- `make consumer-check` — for anything that touches `exports`, a theme file or
+  `scripts/copy-themes.ts`: it resolves `style.css` and a theme subpath to files on disk, which no
+  unit test can see.
 
 **End to end**
 - `pnpm demo` → **Performance** view: page through, search, toggle groups, push the page size to
