@@ -1623,9 +1623,9 @@ function onPaste(
 
       <!--
         Mounted for as long as the table wants a menu at all, rather than with
-        the menu itself: the panel binds its dismissal listeners when `open`
-        goes true, and a component born open has no such moment. The panel
-        element inside it is what appears and disappears.
+        the menu itself: one menu is moved from cell to cell (see `openMenu`),
+        not born anew per cell. The panel element inside it is what appears and
+        disappears.
       -->
       <TableContextMenu
         v-if="props.contextMenu"

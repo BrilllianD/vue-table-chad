@@ -69,6 +69,17 @@ describe('AsyncSelect', () => {
     dispose()
   })
 
+  it('points aria-controls at the list only while it exists', async () => {
+    const { wrapper, dispose } = select()
+    const trigger = wrapper.find('.vt-select-trigger').element
+    expect(trigger.hasAttribute('aria-controls')).toBe(false)
+    await open(wrapper)
+    const listbox = document.querySelector('[role="listbox"]')!
+    expect(trigger.getAttribute('aria-controls')).toBe(listbox.id)
+    wrapper.unmount()
+    dispose()
+  })
+
   it('renders standalone, with no table context above it', () => {
     const { wrapper, dispose } = select({ label: 'Manager' })
     expect(wrapper.find('.vt-select-trigger').exists()).toBe(true)

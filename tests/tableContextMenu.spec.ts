@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import DataTable from '../src/components/preset/DataTable.vue'
+import TableContextMenu from '../src/components/primitives/TableContextMenu.vue'
+import TableRoot from '../src/components/primitives/TableRoot.vue'
+import { useTableContext, type TableContext } from '../src/core/context'
 import { contextMenuFor } from '../src/core/cellCursor'
 import { useLocalDataSource } from '../src/core/useLocalDataSource'
 import { useTableState, type TableState } from '../src/core/useTableState'
@@ -440,6 +443,168 @@ describe('TableContextMenu actions', () => {
     await rightClick(cell(0, 'department'))
 
     expect(labels().at(-1)).toBe('audit 1')
+    wrapper.unmount()
+  })
+})
+
+/** The menu mounted open under a bare `TableRoot`, the way a hand-assembled table would. */
+describe('TableContextMenu standalone', () => {
+  function mountStandalone() {
+    const anchor = document.createElement('div')
+    document.body.append(anchor)
+    const open = ref(true)
+    const emitted: boolean[] = []
+    let context: TableContext | undefined
+    const Probe = defineComponent({
+      setup() {
+        context = useTableContext() as TableContext
+        return () => null
+      },
+    })
+    const Host = defineComponent({
+      setup() {
+        const tableState = useTableState({ pageSize: 10 })
+        const source = useLocalDataSource<Person>(people, personColumns, tableState.query, {
+          debounceMs: 0,
+        })
+        return () =>
+          h(
+            TableRoot as never,
+            { columns: personColumns, source, state: tableState },
+            {
+              default: () => [
+                h(Probe),
+                h(TableContextMenu as never, {
+                  open: open.value,
+                  anchor,
+                  columnId: 'name',
+                  rowId: people[0]!.id,
+                  'onUpdate:open': (value: boolean) => {
+                    emitted.push(value)
+                    open.value = value
+                  },
+                }),
+              ],
+            },
+          )
+      },
+    })
+    const wrapper = mount(Host, { attachTo: document.body })
+    return { wrapper, anchor, emitted, context: () => context! }
+  }
+
+  it('closes on a pointerdown outside, though it never saw a false-to-true transition', async () => {
+    const { wrapper, emitted } = mountStandalone()
+    await settle()
+    expect(panel()).not.toBeNull()
+
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await settle()
+
+    expect(emitted).toEqual([false])
+    expect(panel()).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('closes when its anchor was detached and the page scrolls', async () => {
+    const { wrapper, anchor } = mountStandalone()
+    await settle()
+    expect(panel()).not.toBeNull()
+
+    anchor.remove()
+    window.dispatchEvent(new Event('scroll'))
+    await settle()
+
+    expect(panel()).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('closes when its column is hidden', async () => {
+    const { wrapper, context } = mountStandalone()
+    await settle()
+    expect(panel()).not.toBeNull()
+
+    context().columns.toggleVisibility('name', false)
+    await settle()
+
+    expect(panel()).toBeNull()
+    wrapper.unmount()
+  })
+})
+
+describe('TableContextMenu focus and clipboard', () => {
+  function shiftF10(target: HTMLElement) {
+    target.focus()
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }),
+    )
+  }
+
+  it('records no unhandled rejection when the clipboard write is refused', async () => {
+    const unhandled: unknown[] = []
+    const onUnhandled = (event: PromiseRejectionEvent) => {
+      unhandled.push(event.reason)
+      event.preventDefault()
+    }
+    window.addEventListener('unhandledrejection', onUnhandled)
+    // happy-dom does not surface the runtime's unhandled rejection to the case, so the rejection
+    // is observed directly: a handler must be attached to it (`catch`) for it not to escape.
+    const rejection = Promise.reject(new Error('denied'))
+    const handled = vi.spyOn(rejection, 'catch')
+    const writeText = vi.fn().mockReturnValue(rejection)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+
+    const wrapper = mountTable()
+    await settle()
+    await rightClick(cell(0, 'name'))
+    itemFor('copy').click()
+    await settle()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(writeText).toHaveBeenCalled()
+    expect(handled).toHaveBeenCalled()
+    expect(unhandled).toEqual([])
+    expect(panel()).toBeNull()
+    window.removeEventListener('unhandledrejection', onUnhandled)
+    wrapper.unmount()
+  })
+
+  it('returns focus to the cell on Escape', async () => {
+    const wrapper = mountTable()
+    await settle()
+    const target = cell(1, 'salary')
+    shiftF10(target)
+    await settle()
+    expect(panel()).not.toBeNull()
+
+    items()[0]!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    )
+    await settle()
+
+    expect(panel()).toBeNull()
+    expect(document.activeElement).toBe(target)
+    wrapper.unmount()
+  })
+
+  it('returns focus to the cell after an item is activated', async () => {
+    const wrapper = mountTable()
+    await settle()
+    const target = cell(1, 'salary')
+    shiftF10(target)
+    await settle()
+
+    // Copy, not a sort: a sort re-renders the rows and takes the anchor cell out of the document,
+    // which `returnFocus` rightly leaves alone.
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+      configurable: true,
+    })
+    itemFor('copy').click()
+    await settle()
+
+    expect(panel()).toBeNull()
+    expect(document.activeElement).toBe(target)
     wrapper.unmount()
   })
 })

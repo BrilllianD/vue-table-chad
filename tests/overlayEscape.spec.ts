@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick } from 'vue'
 import DataTable from '../src/components/preset/DataTable.vue'
@@ -125,6 +125,32 @@ describe.each(overlays)('$name Escape', ({ panel, trigger }) => {
     expect(reachedDocument).toBe(false)
     await settle()
     expect(document.body.querySelector(panel)).toBeNull()
+  })
+
+  it('returns focus to the trigger', async () => {
+    const { button } = await open()
+    const inside = document.body.querySelector(panel)!.querySelector('button')!
+    inside.focus()
+    press(inside)
+    await settle()
+    expect(document.body.querySelector(panel)).toBeNull()
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('marks the trigger as opening a dialog', () => {
+    const wrapper = mountTable()
+    expect((trigger(wrapper) as HTMLElement).getAttribute('aria-haspopup')).toBe('dialog')
+  })
+
+  it('repositions on a scroll outside the panel, not on one inside it', async () => {
+    const { button } = await open()
+    const root = button.closest('.vt-columns-menu, .vt-group-menu, .vt-filter') as HTMLElement
+    const measure = vi.spyOn(root, 'getBoundingClientRect')
+    document.body.querySelector(panel)!.dispatchEvent(new Event('scroll'))
+    expect(measure).not.toHaveBeenCalled()
+    // Positive control: the same event from outside the panel does measure.
+    document.body.dispatchEvent(new Event('scroll'))
+    expect(measure).toHaveBeenCalled()
   })
 
   it('leaves an Escape that closes nothing to the page', () => {

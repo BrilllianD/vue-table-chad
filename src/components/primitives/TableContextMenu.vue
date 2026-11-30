@@ -19,7 +19,7 @@ import { requireTableContext, useTableLabels, useTableTheme, usePortalFontStyle 
 import { valuesFilter } from '../../core/filters/model'
 import { isBlank, toFilterValue } from '../../core/utils/values'
 import type { ColumnDataType, ResolvedColumn, RowId } from '../../core/types'
-import { closeOnEscape, useMenuDismiss } from './useMenuDismiss'
+import { closeOnEscape, returnFocus, useMenuDismiss } from './useMenuDismiss'
 import { usePopoverPosition } from './usePopoverPosition'
 
 const props = withDefaults(
@@ -101,6 +101,7 @@ const { style: panelStyle, update: updatePosition } = usePopoverPosition({
   enabled: teleported,
   width: MENU_WIDTH,
   align: 'start',
+  onAnchorLost: () => close(false),
 })
 
 const column = computed<ResolvedColumn<TRow> | undefined>(() =>
@@ -212,7 +213,9 @@ function copyCell(): void {
   const target = column.value
   const currentRow = row.value
   if (!target || !currentRow) return
-  void navigator.clipboard?.writeText(context.getCellText(currentRow, target))
+  // The menu is already closing and has nowhere to report a refusal into (a denied permission, an
+  // unfocused document); an unhandled rejection is the one outcome that is certainly wrong.
+  void navigator.clipboard?.writeText(context.getCellText(currentRow, target)).catch(() => {})
 }
 
 const items = computed<MenuItem[]>(() => {
@@ -275,8 +278,15 @@ const items = computed<MenuItem[]>(() => {
   return result
 })
 
-function close(): void {
+/**
+ * `focusAnchor` is for the keyboard paths: the anchor is read before the write because the
+ * caller's `update:open` handler (`DataTable`) clears it in the same turn. A close that has lost
+ * its anchor (scrolled away, column hidden) passes `false`.
+ */
+function close(focusAnchor = true): void {
+  const anchor = props.anchor
   open.value = false
+  if (focusAnchor) returnFocus(anchor)
 }
 
 function activate(item: MenuItem): void {
@@ -292,7 +302,8 @@ function contains(node: Node): boolean {
 // The root and the teleported panel both need it: a key pressed in the panel bubbles through
 // <body>, not through the root.
 function onEscape(event: KeyboardEvent): void {
-  closeOnEscape(event, open)
+  const anchor = props.anchor
+  if (closeOnEscape(event, open)) returnFocus(anchor)
 }
 
 const onFocusOut = useMenuDismiss(open, contains)
@@ -342,14 +353,18 @@ watch(
 )
 
 /*
-  A menu anchored to a cell that scrolled away, or a column that was just
-  hidden, is a menu pointing at nothing. Both are reachable from the menu's own
-  items — hiding the column the menu is on is one press — so it closes itself
-  rather than leaving a panel hanging over the table.
+  A menu anchored to a column that was just hidden (or removed) is a menu
+  pointing at nothing, and hiding the column the menu is on is one press of its
+  own items, so this watcher closes it. A cell that scrolled away is the other
+  case, covered by `onAnchorLost` on the position. Neither moves focus: the
+  anchor is gone or about to be.
 */
-watch(column, (current) => {
-  if (!current) close()
-})
+watch(
+  () => !column.value || !column.value.visible,
+  (gone) => {
+    if (gone) close(false)
+  },
+)
 </script>
 
 <template>
@@ -403,7 +418,7 @@ watch(column, (current) => {
         the icon, so an item of yours with no `.vt-context-icon` in it still
         lines its text up with the built-in five instead of hanging left.
       -->
-      <slot v-bind="{ columnId, rowId, close }" />
+      <slot v-bind="{ columnId, rowId, close: () => close() }" />
     </div>
   </Teleport>
 </template>

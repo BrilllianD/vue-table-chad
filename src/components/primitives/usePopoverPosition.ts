@@ -41,6 +41,12 @@ export interface PopoverPositionOptions {
   width: number
   /** `end` right-aligns the panel with the trigger, `start` left-aligns it. */
   align?: 'start' | 'end'
+  /**
+   * Called instead of measuring when the panel is open and the anchor was detached (a virtual
+   * scroll unmounted the cell, the column was hidden): there is nothing to measure, and
+   * `getBoundingClientRect` would return zeros and pin the panel to the top-left corner.
+   */
+  onAnchorLost?: () => void
 }
 
 /** A `style` to bind, and the recomputation for anything this cannot observe. */
@@ -61,6 +67,12 @@ export function usePopoverPosition(options: PopoverPositionOptions): PopoverPosi
    * Flips above the trigger when there is no room below.
    */
   function update(): void {
+    const anchorElement = options.root.value
+    // Before `enabled`, so an inline (`teleport: false`) panel closes on a lost anchor too.
+    if (anchorElement && !anchorElement.isConnected && options.open.value) {
+      options.onAnchorLost?.()
+      return
+    }
     if (!toValue(options.enabled) || !options.root.value) return
     const rect = options.root.value.getBoundingClientRect()
     const width = options.panel.value?.offsetWidth || options.width
@@ -95,14 +107,22 @@ export function usePopoverPosition(options: PopoverPositionOptions): PopoverPosi
     resizeObserver.observe(element)
   })
 
+  /** The panel's own option list scrolling moves nothing the panel is anchored to. */
+  function onScroll(event: Event): void {
+    if (event.target instanceof Node && options.panel.value?.contains(event.target)) return
+    update()
+  }
+
   function bindWindowListeners(active: boolean): void {
+    if (typeof window === 'undefined') return
     const method = active ? 'addEventListener' : 'removeEventListener'
     // Capture, so scrolling any ancestor container repositions the panel too.
-    window[method]('scroll', update, true)
+    window[method]('scroll', onScroll, true)
     window[method]('resize', update)
   }
 
-  watch(options.open, bindWindowListeners)
+  // `immediate`: a panel mounted already open has no false-to-true transition.
+  watch(options.open, bindWindowListeners, { immediate: true })
 
   onBeforeUnmount(() => {
     bindWindowListeners(false)

@@ -453,6 +453,7 @@ defineExpose({ open, focus: () => trigger.value?.focus() })
 
 <template>
   <span ref="root" class="vt-select" :data-open="open || undefined" @focusout="onFocusOut">
+    <!-- `aria-controls` must not name an element that does not exist, so only while the list is up. -->
     <button
       ref="trigger"
       type="button"
@@ -460,7 +461,7 @@ defineExpose({ open, focus: () => trigger.value?.focus() })
       role="combobox"
       :disabled="disabled"
       :aria-expanded="open"
-      :aria-controls="listId"
+      :aria-controls="open ? listId : undefined"
       aria-haspopup="listbox"
       :aria-label="label"
       :aria-invalid="error ? 'true' : undefined"

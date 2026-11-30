@@ -6,7 +6,7 @@
  * when it opens — computing distinct values for every column up front is
  * wasted work, and pointless for a server source.
  */
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useTableContext, useTableLabels, useTableTheme, usePortalFontStyle } from '../../core/context'
 import type {
   ColumnDataType,
@@ -16,7 +16,7 @@ import type {
   FilterValue,
   ValuesFilter,
 } from '../../core/types'
-import { closeOnEscape } from './useMenuDismiss'
+import { closeOnEscape, returnFocus, useMenuDismiss } from './useMenuDismiss'
 import { usePopoverPosition } from './usePopoverPosition'
 import ValueListFilter from './ValueListFilter.vue'
 import ConditionFilter from './ConditionFilter.vue'
@@ -63,6 +63,7 @@ const loading = ref(false)
 const loadedFacets = ref<FacetValue[]>([])
 const facetError = ref<unknown>(null)
 const root = ref<HTMLElement | null>(null)
+const trigger = ref<HTMLButtonElement | null>(null)
 const panel = ref<HTMLElement | null>(null)
 
 /** Named apart from the `teleport` prop so the template cannot confuse them. */
@@ -126,20 +127,7 @@ const { style: panelStyle, update: updatePosition } = usePopoverPosition({
   width: PANEL_WIDTH,
 })
 
-function onPointerDownOutside(event: Event): void {
-  const target = event.target as Node | null
-  if (target && contains(target)) return
-  open.value = false
-}
-
-/** Dismissal only; the panel's own position binds its listeners itself. */
-function bindDismissListener(active: boolean): void {
-  const method = active ? 'addEventListener' : 'removeEventListener'
-  document[method]('pointerdown', onPointerDownOutside, true)
-}
-
 watch(open, (isOpen) => {
-  bindDismissListener(isOpen)
   if (!isOpen) return
   // Start on the tab matching whatever filter already exists.
   tab.value = current.value?.kind === 'conditions' ? 'conditions' : 'values'
@@ -158,14 +146,11 @@ function panelInput(): HTMLInputElement | null {
   return (panel.value ?? root.value)?.querySelector('input') ?? null
 }
 
-onBeforeUnmount(() => {
-  bindDismissListener(false)
-})
-
 function commit(filter: ColumnFilter | undefined): void {
   emit('update:modelValue', filter)
   context?.state.setFilter(props.columnId, filter)
   open.value = false
+  returnFocus(trigger.value)
 }
 
 function clearFilter(): void {
@@ -180,27 +165,19 @@ function contains(node: Node): boolean {
 // The root and the teleported panel both need it: a key pressed in the panel bubbles through
 // <body>, not through the root.
 function onEscape(event: KeyboardEvent): void {
-  closeOnEscape(event, open)
+  if (closeOnEscape(event, open)) returnFocus(trigger.value)
 }
 
-/**
- * Close when focus leaves for somewhere else. A null `relatedTarget` means the
- * click landed on something unfocusable — often the panel's own padding — so
- * that case is left to the outside-pointerdown listener instead of closing a
- * panel the user is still working in.
- */
-function onFocusOut(event: FocusEvent): void {
-  const next = event.relatedTarget as Node | null
-  if (!next || contains(next)) return
-  open.value = false
-}
+const onFocusOut = useMenuDismiss(open, contains)
 </script>
 
 <template>
   <div ref="root" class="vt-filter" @focusout="onFocusOut" @keydown.esc="onEscape">
     <button
+      ref="trigger"
       type="button"
       class="vt-filter-trigger"
+      aria-haspopup="dialog"
       :data-active="hasFilter || undefined"
       :aria-expanded="open"
       :aria-label="labels.filterColumn(label ?? columnId)"

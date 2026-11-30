@@ -11,7 +11,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { requireTableContext, useTableLabels, useTableTheme, usePortalFontStyle } from '../../core/context'
 import SelectionCheckbox from './SelectionCheckbox.vue'
-import { closeOnEscape, refocusAfterMove, useMenuDismiss } from './useMenuDismiss'
+import { closeOnEscape, refocusAfterMove, returnFocus, useMenuDismiss } from './useMenuDismiss'
 import { usePopoverPosition } from './usePopoverPosition'
 
 const props = defineProps<{
@@ -25,6 +25,7 @@ const labels = useTableLabels()
 const triggerLabel = computed(() => props.label ?? labels.value.groupBy)
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
+const trigger = ref<HTMLButtonElement | null>(null)
 const panel = ref<HTMLElement | null>(null)
 
 /** The CSS `min-width`, used until the panel is rendered and can be measured. */
@@ -71,7 +72,7 @@ async function move(event: MouseEvent, columnId: string, delta: number): Promise
 // The root and the teleported panel both need it: a key pressed in the panel bubbles through
 // <body>, not through the root.
 function onEscape(event: KeyboardEvent): void {
-  closeOnEscape(event, open)
+  if (closeOnEscape(event, open)) returnFocus(trigger.value)
 }
 
 const onFocusOut = useMenuDismiss(open, (node) =>
@@ -103,8 +104,10 @@ watch(open, (isOpen) => {
   <div ref="root" class="vt-group-menu" @focusout="onFocusOut" @keydown.esc="onEscape">
     <div class="vt-group-trigger">
       <button
+        ref="trigger"
         type="button"
         class="vt-btn"
+        aria-haspopup="dialog"
         :data-active="state.hasGrouping.value || undefined"
         :aria-expanded="open"
         @click="open = !open"
