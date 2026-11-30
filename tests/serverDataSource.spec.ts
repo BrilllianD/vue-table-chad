@@ -217,6 +217,8 @@ describe('useServerDataSource', () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
 
     state.setPageSize(3)
+    await nextTick()
+    expect(fetcher).toHaveBeenCalledTimes(1)
     state.setPageSize(50)
     await nextTick()
     expect(fetcher).toHaveBeenCalledTimes(1)
