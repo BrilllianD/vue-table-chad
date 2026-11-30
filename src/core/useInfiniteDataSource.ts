@@ -10,7 +10,7 @@ import {
 } from 'vue'
 import type { DataSource, FacetValue, FetchParams, FetchResult, QueryState } from './types'
 import { createRequestLifecycle } from './requestLifecycle'
-import { cloneQuery, createFacetCache, shapeKey } from './remoteQuery'
+import { cloneQuery, createFacetCache, groupCountMap, shapeKey } from './remoteQuery'
 
 /** How many rows one request asks for, when nothing says otherwise. */
 export const INFINITE_PAGE_SIZE = 100
@@ -94,6 +94,8 @@ export function useInfiniteDataSource<TRow>(
   const loading = ref(false)
   const error = shallowRef<unknown>(null)
   const hasLoaded = ref(false)
+  // Whole-group counts of the last response that carried any, with the grouping they answer.
+  const groupTotals = shallowRef<{ groupBy: string; counts: Map<string, number> } | undefined>()
   /** The page a *further* request would ask for. 1 means nothing has arrived. */
   const nextPage = ref(1)
   /** An empty page arrived: the server has nothing more, whatever `total` says. */
@@ -115,6 +117,7 @@ export function useInfiniteDataSource<TRow>(
 
     if (!append) {
       rows.value = []
+      groupTotals.value = undefined
       hasLoaded.value = false
       exhausted.value = false
     }
@@ -125,6 +128,9 @@ export function useInfiniteDataSource<TRow>(
         // one it holds would change the list without telling anyone.
         rows.value = append ? [...rows.value, ...result.rows] : result.rows
         total.value = result.total
+        // A page without `groups` keeps the counts: they describe the whole group, not the page.
+        const counts = groupCountMap(result.groups, snapshot.groupBy)
+        if (counts) groupTotals.value = { groupBy: snapshot.groupBy.join('\u001f'), counts }
         exhausted.value = result.rows.length === 0
         nextPage.value = page + 1
         error.value = null
@@ -209,6 +215,11 @@ export function useInfiniteDataSource<TRow>(
       reset(0)
     },
     facets: facetCache.facets,
+    // Only for the grouping the counts were reported for; see `useServerDataSource`.
+    groupCounts: (groupBy) => {
+      const held = groupTotals.value
+      return held && held.groupBy === groupBy.join('\u001f') ? held.counts : undefined
+    },
     initialLoading: computed(() => loading.value && !hasLoaded.value),
     loadingMore: computed(() => loading.value && hasLoaded.value),
     hasMore,

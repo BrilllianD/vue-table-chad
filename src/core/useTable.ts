@@ -403,7 +403,8 @@ export function useTable<TRow>(
    *
    * `groupCounts` is what a source offers when it holds every row, so a header
    * can say "Engineering (240)" rather than "Engineering (12 of them on page 3)".
-   * Server sources leave it undefined and the count falls back to the page.
+   * Server sources answer it when the fetcher reports `groups`; otherwise the
+   * count falls back to the page.
    */
   const grouping = useRowGrouping<TRow>(
     rows,

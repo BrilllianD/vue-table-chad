@@ -137,7 +137,8 @@ function useStoreDataSource(store: PeopleStore, query: Ref<QueryState>): DataSou
 
 For a fetching source, `FetchParams` and `FetchResult` are the two halves of the fetcher
 `useServerDataSource` and `useInfiniteDataSource` take, and are worth reusing even in a hand-rolled
-one: `{ query, signal }` in, `{ rows, total }` out. The `signal` is the part that matters — without
+one: `{ query, signal }` in, `{ rows, total, groups? }` out (`groups` is whole-group counts for
+`groupMode: 'server'`). The `signal` is the part that matters — without
 it a slow earlier response can overwrite a fast later one.
 
 ## The rule that makes it fast

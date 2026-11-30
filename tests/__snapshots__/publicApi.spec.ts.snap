@@ -1734,6 +1734,7 @@ exports[`public API surface > names every export of both entries 1`] = `
     "FetchParams",
     "FetchResult",
     "FilterValue",
+    "GroupCount",
     "GroupMode",
     "GroupNode",
     "GroupTree",

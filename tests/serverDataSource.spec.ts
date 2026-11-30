@@ -4,6 +4,7 @@ import { useServerDataSource } from '../src/core/useServerDataSource'
 import { useTableState } from '../src/core/useTableState'
 import { usePagination } from '../src/core/usePagination'
 import { valuesFilter } from '../src/core/filters/model'
+import { groupPathKey } from '../src/core/grouping'
 import type { FetchParams, FetchResult } from '../src/core/types'
 
 interface Row {
@@ -368,6 +369,49 @@ describe('useServerDataSource', () => {
     const fetcher = vi.fn(async () => ({ rows: [], total: 0 }))
     const { source, dispose } = setup(fetcher)
     expect(await source.facets('department')).toEqual([])
+    dispose()
+  })
+})
+
+describe('useServerDataSource group counts', () => {
+  const grouped = (options: Record<string, unknown> = {}) => {
+    const scope = effectScope()
+    const result = scope.run(() => {
+      const state = useTableState({ pageSize: 10, groupMode: 'server', initialGroupBy: ['dept'] })
+      const fetcher = vi.fn(async (): Promise<FetchResult<Row>> => ({
+        rows: [{ id: 1 }],
+        total: 9,
+        ...options,
+      }))
+      const source = useServerDataSource<Row>(fetcher, state.query, { debounceMs: 0 })
+      return { state, source }
+    })!
+    return { ...result, dispose: () => scope.stop() }
+  }
+
+  it('answers groupCounts keyed by path, only for the grouping it was reported for', async () => {
+    const { source, dispose } = grouped({
+      groups: [
+        { path: ['Eng'], count: 5 },
+        { path: ['Eng', null], count: 2 },
+        { path: [], count: 1 },
+        { path: ['a', 'b', 'c'], count: 1 },
+      ],
+    })
+    await vi.waitFor(() => expect(source.loading.value).toBe(false))
+
+    const counts = source.groupCounts!(['dept'])!
+    expect(counts.get(groupPathKey(['Eng']))).toBe(5)
+    expect(counts.size).toBe(1)
+    expect(source.groupCounts!(['dept', 'team'])).toBeUndefined()
+    expect(source.groupCounts!(['other'])).toBeUndefined()
+    dispose()
+  })
+
+  it('answers undefined when the fetcher omits groups', async () => {
+    const { source, dispose } = grouped()
+    await vi.waitFor(() => expect(source.loading.value).toBe(false))
+    expect(source.groupCounts!(['dept'])).toBeUndefined()
     dispose()
   })
 })

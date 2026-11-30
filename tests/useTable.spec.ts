@@ -695,3 +695,52 @@ describe('useTable over a server source whose total shrank under the page', () =
     scope.stop()
   })
 })
+
+describe('useTable over a server source that reports group counts', () => {
+  const engineers = people.filter((person) => person.department === 'Engineering')
+
+  function setupGrouped(groupMode: 'client' | 'server') {
+    const scope = effectScope()
+    const result = scope.run(() => {
+      const state = useTableState({ pageSize: 2, groupMode, initialGroupBy: ['department'] })
+      const source = useServerDataSource<Person>(
+        async () => ({
+          rows: engineers,
+          total: 5,
+          groups: [{ path: ['Engineering'], count: 5 }],
+        }),
+        state.query,
+        { debounceMs: 0 },
+      )
+      const table = useTable<Person>({
+        columns: () => personColumns,
+        source: () => source,
+        state,
+        groupMode: () => groupMode,
+      })
+      return { source, table }
+    })!
+    const band = () =>
+      result.table.displayRows.value.flatMap((item) =>
+        item.kind === 'group' && item.group.label === 'Engineering' ? [item.group] : [],
+      )[0]
+    return { ...result, band, dispose: () => scope.stop() }
+  }
+
+  it("reports the fetcher's count as totalCount under 'server'", async () => {
+    const { source, band, dispose } = setupGrouped('server')
+    await vi.waitFor(() => expect(source.loading.value).toBe(false))
+    await nextTick()
+    expect(band()!.count).toBe(2)
+    expect(band()!.totalCount).toBe(5)
+    dispose()
+  })
+
+  it("counts the page under 'client'", async () => {
+    const { source, band, dispose } = setupGrouped('client')
+    await vi.waitFor(() => expect(source.loading.value).toBe(false))
+    await nextTick()
+    expect(band()!.totalCount).toBe(2)
+    dispose()
+  })
+})

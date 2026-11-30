@@ -75,6 +75,25 @@ source performs it:
 Groups then stay whole *across* pages, and counts describe the entire group rather than the visible
 slice. Grouping also resets to page 1, since it decides which rows land on which page.
 
+A fetcher reports those counts itself, because only the server knows them: return `groups`, one
+entry per band at every depth, with the band's values in `query.groupBy` order and a blank as
+`null`. The values are the ones the table groups by (a number column's `5`, not `'5'`; a date
+column's normalised value), or the band falls back to its page count.
+
+```ts
+return {
+  rows,
+  total,
+  groups: [
+    { path: ['Engineering'], count: 240 },
+    { path: ['Engineering', 'Platform'], count: 90 },
+  ],
+}
+```
+
+Without `groups` a band counts the rows on the page. `useInfiniteDataSource` keeps the counts
+across a further page that omits them and drops them when the query changes.
+
 The prop is bound through on every change, so it governs a `state` you built yourself too. Leave it
 unset and the state keeps whatever it was constructed with — `useTableState({ groupMode: 'server' })`.
 

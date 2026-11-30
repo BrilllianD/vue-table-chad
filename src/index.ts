@@ -334,6 +334,7 @@ export type {
   AggregateResult,
   FetchParams,
   FetchResult,
+  GroupCount,
   DataSource,
   AsyncOption,
   OptionPageRequest,

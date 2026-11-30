@@ -1,5 +1,6 @@
 import { toValue, type MaybeRefOrGetter } from 'vue'
-import type { FacetValue, FetchParams, QueryState } from './types'
+import { groupPathKey } from './grouping'
+import type { FacetValue, FetchParams, GroupCount, QueryState } from './types'
 
 /**
  * The parts of a remote source that are about the *query* rather than about
@@ -120,4 +121,24 @@ export function createFacetCache(
   }
 
   return { facets, clear: () => cache.clear(), abort }
+}
+
+/**
+ * A fetcher's whole-group counts, keyed the way `RowGroup.key` is.
+ *
+ * The one place a fetcher's paths become group keys, so a change to the key
+ * format lands here and in no fetcher; `groupBy` is passed for that reason. An
+ * entry with no path, or deeper than `groupBy`, describes no band and is skipped.
+ */
+export function groupCountMap(
+  groups: readonly GroupCount[] | undefined,
+  groupBy: readonly string[],
+): Map<string, number> | undefined {
+  if (!groups) return undefined
+  const counts = new Map<string, number>()
+  for (const entry of groups) {
+    if (entry.path.length === 0 || entry.path.length > groupBy.length) continue
+    counts.set(groupPathKey(entry.path), entry.count)
+  }
+  return counts
 }

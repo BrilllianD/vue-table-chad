@@ -3,6 +3,7 @@ import { effectScope, nextTick, ref } from 'vue'
 import { useInfiniteDataSource } from '../src/core/useInfiniteDataSource'
 import { useTableState } from '../src/core/useTableState'
 import { valuesFilter } from '../src/core/filters/model'
+import { groupPathKey } from '../src/core/grouping'
 import type { FetchParams, FetchResult } from '../src/core/types'
 
 /**
@@ -38,13 +39,14 @@ function pagedServer() {
 function setup(
   fetcher: (params: FetchParams) => Promise<FetchResult<Row>>,
   options: Record<string, unknown> = {},
+  stateOptions: Record<string, unknown> = {},
 ) {
   const scope = effectScope()
   const result = scope.run(() => {
     // A page size of 10 in the *state*, which this source must ignore: virtual
     // mode writes the dataset's length into it, and reading it would ask the
     // server for everything at once.
-    const state = useTableState({ pageSize: 10 })
+    const state = useTableState({ pageSize: 10, ...stateOptions })
     const source = useInfiniteDataSource<Row>(fetcher, state.query, {
       debounceMs: 20,
       pageSize: 100,
@@ -312,6 +314,35 @@ describe('useInfiniteDataSource', () => {
 
     source.loadMore()
     expect(pages).toEqual([1, 2, 1, 1])
+    dispose()
+  })
+
+  it('keeps group counts across a load-more that omits them, and clears them on a query change', async () => {
+    const fetcher = vi.fn(async ({ query }: FetchParams): Promise<FetchResult<Row>> => ({
+      rows: [{ id: query.page }],
+      total: TOTAL,
+      ...(query.page === 1 && query.groupBy[0] === 'dept' ? { groups: [{ path: ['Eng'], count: 7 }] } : {}),
+    }))
+    const { state, source, dispose } = setup(fetcher, {}, { groupMode: 'server', initialGroupBy: ['dept'] })
+    await vi.waitFor(() => expect(source.loading.value).toBe(false))
+    const key = groupPathKey(['Eng'])
+    expect(source.groupCounts!(['dept'])?.get(key)).toBe(7)
+
+    source.loadMore()
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(source.loading.value).toBe(false))
+    expect(source.rows.value).toHaveLength(2)
+    expect(source.groupCounts!(['dept'])?.get(key)).toBe(7)
+
+    state.setGroupBy(['team'])
+    expect(source.groupCounts!(['team'])).toBeUndefined()
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3))
+    await vi.waitFor(() => expect(source.loading.value).toBe(false))
+    // The reset dropped the old counts, and this response carried none: going
+    // back to 'dept' must not resurrect them.
+    expect(source.groupCounts!(['team'])).toBeUndefined()
+    state.setGroupBy(['dept'])
+    expect(source.groupCounts!(['dept'])).toBeUndefined()
     dispose()
   })
 })

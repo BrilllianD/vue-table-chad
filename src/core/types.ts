@@ -471,7 +471,8 @@ export interface AggregateResult<TRow = Record<string, unknown>> {
  *  - `'server'` — the grouping goes into `QueryState.groupBy`, and the data
  *    source performs it: `useServerDataSource` sends it and refetches,
  *    `useLocalDataSource` sorts the whole dataset by it. Groups then stay whole
- *    across pages, and counts describe the entire group.
+ *    across pages, and counts describe the entire group when the fetcher
+ *    reports `FetchResult.groups`; without it a band counts the rows on the page.
  */
 export type GroupMode = 'client' | 'server'
 
@@ -645,11 +646,25 @@ export interface FetchParams {
   signal: AbortSignal
 }
 
-/** What it must return: rows for the page, and the total across all pages. */
+/** One band's row count across every page, as a fetcher reports it. */
+export interface GroupCount {
+  /**
+   * The band's value at each level, in `query.groupBy` order; blank is `null`.
+   * The values are the ones the table groups by, so a date column reports its
+   * normalised value and a number column its number, not its text.
+   */
+  path: FilterValue[]
+  /** Rows in the band across the whole filtered result. */
+  count: number
+}
+
+/** What it must return: rows for the page, the total, and optionally whole-group counts. */
 export interface FetchResult<TRow> {
   rows: TRow[]
   /** Total rows matching the filters, across all pages. */
   total: number
+  /** Whole-group counts under `groupMode: 'server'`, one entry per band at every depth. */
+  groups?: readonly GroupCount[]
 }
 
 /**
@@ -679,7 +694,7 @@ export interface DataSource<TRow = Record<string, unknown>> {
    * can answer it, and a group header degrades to its per-page count when it
    * goes unanswered.
    */
-  groupCounts?: (groupBy: string[]) => Map<string, number>
+  groupCounts?: (groupBy: string[]) => Map<string, number> | undefined
   /**
    * Per-group aggregates across the entire filtered set, keyed the way
    * `RowGroup.key` is, plus the whole-set total under `ROOT_GROUP_KEY`.
