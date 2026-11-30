@@ -131,13 +131,13 @@ you can set from here. The stylesheet also reads seven `--vtc-` names it never d
 ### Per-element channels
 
 Components write these inline on the element, and the stylesheet reads them with `var()`. They are
-not `Theme` fields and not knobs: a value set on `.vt-datatable` never reaches them, because the
-inline write on the element wins.
+not `Theme` fields and not knobs: each is overwritten wherever a component writes it, so do not set
+one on an ancestor.
 
 | Name | Written by | On |
 | --- | --- | --- |
-| `--vtc-column-bg` | `TableCell`, `TableHeaderCell`, `TableHeaderGroupCell` | the cell, from the column's (or group's) `background` |
-| `--vtc-group-depth` | `TableGroupRow`, `TableDetailRow`, `TableRow` | the group or detail cell, and the row's leading cell |
+| `--vtc-column-bg` | `TableCell`, `TableHeaderCell`, `TableHeaderGroupCell` | the cell, from the column's `background` (`headerBackground` on a header cell) or the group's `background` |
+| `--vtc-group-depth` | `TableGroupRow`, `TableDetailRow`, `TableRow` | the group or detail cell, and the `.vt-group-indent` span inside the row's leading cell |
 | `--vtc-header-row` | `TableHeaderCell`, `TableHeaderGroupCell` | the header cell, its band's depth |
 | `--vtc-header-rows` | `DataTable` | `.vt-scroll`, the number of header bands |
 | `--vtc-pin-left`, `--vtc-pin-right` | `DataTable` | `.vt-scroll`, the pinned widths |

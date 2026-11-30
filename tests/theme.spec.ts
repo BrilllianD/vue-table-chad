@@ -461,9 +461,9 @@ describe('delta units', () => {
       resolve(root, 'src/core/theme.ts'),
     ]
     const bare = [
-      /-delta\s*:\s*0(?![\d.%–-])/,
-      /Delta\s*:\s*['"]?0(?![\d.%–-])/,
-      /\b(?:off at|to)\s+`?0`?(?![\d.%–-])/i,
+      /-delta\s*:\s*0(?![\d%–-]|\.\d)/,
+      /Delta\s*:\s*['"]?0(?![\d%–-]|\.\d)/,
+      /\b(?:off at|to)\s+`?0`?(?![\d%–-]|\.\d)/i,
     ]
 
     const flagged = files.flatMap((file) =>
