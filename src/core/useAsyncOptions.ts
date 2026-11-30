@@ -1,5 +1,6 @@
 import { computed, markRaw, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import type { Raw } from 'vue'
+import { createRequestLifecycle } from './requestLifecycle'
 import type {
   AsyncOption,
   AsyncOptionFetcher,
@@ -110,22 +111,7 @@ export function useAsyncOptions(
   const asked = new Set<FilterValue>()
   let resolveTimer: ReturnType<typeof setTimeout> | undefined
   const resolveControllers = new Set<AbortController>()
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let controller: AbortController | undefined
-  // The same monotonic guard the remote sources use, for their sharper reason:
-  // an out-of-order portion would not replace the list, it would *append the
-  // wrong portion to it*, which no later request can undo.
-  let sequence = 0
-  let settled = 0
-
-  function cancelPending(): void {
-    if (timer !== undefined) {
-      clearTimeout(timer)
-      timer = undefined
-    }
-    controller?.abort()
-    controller = undefined
-  }
+  const lifecycle = createRequestLifecycle(loading)
 
   function remember(option: AsyncOption): void {
     labels.set(option.value, option.label)
@@ -207,68 +193,49 @@ export function useAsyncOptions(
    * keeps it and adds to the end.
    */
   async function run(page: number, append: boolean): Promise<void> {
-    controller?.abort()
-    const localController = new AbortController()
-    controller = localController
-    const id = ++sequence
-
-    loading.value = true
     if (!append) {
       loaded.value = []
       hasLoaded.value = false
       cursor = undefined
     }
 
-    try {
-      const result = await fetcher({
-        search: search.value,
-        page,
-        loaded: append ? loaded.value.length : 0,
-        cursor: append ? cursor : undefined,
-        signal: localController.signal,
-      })
-      if (id <= settled || localController.signal.aborted) return
-      settled = id
-      // A fresh array either way: `loaded` is a `shallowRef`, so pushing into
-      // the one it holds would change the list without telling anyone.
-      const next = append ? [...loaded.value, ...result.options] : [...result.options]
-      loaded.value = next
-      for (const option of result.options) remember(option)
-      cursor = result.cursor
-      more.value = resolveHasMore(result, next.length)
-      nextPage.value = page + 1
-      error.value = null
-      hasLoaded.value = true
-    } catch (caught) {
-      if (localController.signal.aborted) return
-      if (id <= settled) return
-      settled = id
-      // The list is left standing. A portion that failed to arrive is a reason
-      // to let the user try again, not to empty what they were reading.
-      error.value = caught
-      options.onError?.(caught)
-    } finally {
-      if (id === sequence) {
-        loading.value = false
-        controller = undefined
-      }
-    }
+    await lifecycle.run(
+      (signal) =>
+        fetcher({
+          search: search.value,
+          page,
+          loaded: append ? loaded.value.length : 0,
+          cursor: append ? cursor : undefined,
+          signal,
+        }),
+      {
+        result(result) {
+          // A fresh array either way: `loaded` is a `shallowRef`, so pushing into
+          // the one it holds would change the list without telling anyone.
+          const next = append ? [...loaded.value, ...result.options] : [...result.options]
+          loaded.value = next
+          for (const option of result.options) remember(option)
+          cursor = result.cursor
+          more.value = resolveHasMore(result, next.length)
+          nextPage.value = page + 1
+          error.value = null
+          hasLoaded.value = true
+        },
+        error(caught) {
+          // The list is left standing. A portion that failed to arrive is a reason
+          // to let the user try again, not to empty what they were reading.
+          error.value = caught
+          options.onError?.(caught)
+        },
+      },
+    )
   }
 
   /** Back to the first portion, which is what a new search term means. */
   function restart(delay: number): void {
-    if (timer !== undefined) clearTimeout(timer)
     nextPage.value = 1
     more.value = true
-    if (delay <= 0) {
-      timer = undefined
-      void run(1, false)
-      return
-    }
-    timer = setTimeout(() => {
-      timer = undefined
-      void run(1, false)
-    }, delay)
+    lifecycle.schedule(delay, () => void run(1, false))
   }
 
   const hasMore = computed(() => !hasLoaded.value || more.value)
@@ -278,7 +245,7 @@ export function useAsyncOptions(
     // every event it gets: one request at a time, nothing while a search is
     // still settling, and nothing at all at the end of the list. That is what
     // lets the caller be a one-line `@end-reached`.
-    if (loading.value || timer !== undefined) return
+    if (loading.value || lifecycle.debouncing) return
     if (!hasMore.value) return
     // Nothing loaded yet is the first portion rather than a further one — so
     // opening a panel and scrolling it are the same call.
@@ -296,7 +263,7 @@ export function useAsyncOptions(
   if (options.immediate ?? false) void run(1, false)
 
   onScopeDispose(() => {
-    cancelPending()
+    lifecycle.cancel()
     if (resolveTimer !== undefined) clearTimeout(resolveTimer)
     for (const controller of resolveControllers) controller.abort()
     resolveControllers.clear()

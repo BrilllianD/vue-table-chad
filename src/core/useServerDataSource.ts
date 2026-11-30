@@ -9,6 +9,7 @@ import {
   type MaybeRefOrGetter,
 } from 'vue'
 import type { DataSource, FacetValue, FetchParams, FetchResult, QueryState } from './types'
+import { createRequestLifecycle } from './requestLifecycle'
 import { cloneQuery, createFacetCache, pageKey, shapeKey } from './remoteQuery'
 
 /** debounceMs, keepPreviousData, immediate, fetchFacets and onError. */
@@ -48,77 +49,39 @@ export function useServerDataSource<TRow>(
   const error = shallowRef<unknown>(null)
   const hasLoaded = ref(false)
 
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let controller: AbortController | undefined
-  // Monotonic counter guards against out-of-order responses: a slow request
-  // fired before a fast one must never overwrite the fast one's result.
-  let sequence = 0
-  let settled = 0
+  const lifecycle = createRequestLifecycle(loading)
   // shapeKey of a settled page-1 response that carried every matching row.
   let heldInFull: string | undefined
 
-  function cancelPending(): void {
-    if (timer !== undefined) {
-      clearTimeout(timer)
-      timer = undefined
-    }
-    controller?.abort()
-    controller = undefined
-  }
-
   async function run(): Promise<void> {
     const snapshot = cloneQuery(toValue(query))
-    controller?.abort()
-    const localController = new AbortController()
-    controller = localController
-    const id = ++sequence
 
-    loading.value = true
     if (!keepPreviousData) rows.value = []
     // An in-flight or failed request holds nothing in full.
     heldInFull = undefined
 
-    try {
-      const result = await fetcher({ query: snapshot, signal: localController.signal })
-      if (id <= settled || localController.signal.aborted) return
-      settled = id
-      rows.value = result.rows
-      total.value = result.total
-      if (snapshot.page === 1 && result.rows.length === result.total) {
-        heldInFull = shapeKey(snapshot)
-      }
-      error.value = null
-      hasLoaded.value = true
-    } catch (caught) {
-      if (localController.signal.aborted) return
-      if (id <= settled) return
-      settled = id
-      // Rows were already cleared at the start; a pager over an empty body
-      // must not still read "1-10 of 42".
-      if (!keepPreviousData) total.value = 0
-      error.value = caught
-      options.onError?.(caught)
-    } finally {
-      // Only the newest request may clear the spinner; an aborted straggler
-      // resolving late must not make a still-running fetch look finished.
-      if (id === sequence) {
-        loading.value = false
-        controller = undefined
-      }
-    }
+    await lifecycle.run((signal) => fetcher({ query: snapshot, signal }), {
+      result(result) {
+        rows.value = result.rows
+        total.value = result.total
+        if (snapshot.page === 1 && result.rows.length === result.total) {
+          heldInFull = shapeKey(snapshot)
+        }
+        error.value = null
+        hasLoaded.value = true
+      },
+      error(caught) {
+        // Rows were already cleared at the start; a pager over an empty body
+        // must not still read "1-10 of 42".
+        if (!keepPreviousData) total.value = 0
+        error.value = caught
+        options.onError?.(caught)
+      },
+    })
   }
 
   function schedule(delay: number): void {
-    if (timer !== undefined) clearTimeout(timer)
-    if (delay <= 0) {
-      timer = undefined
-      void run()
-      return
-    }
-    timer = setTimeout(() => {
-      timer = undefined
-      void run()
-    }, delay)
+    lifecycle.schedule(delay, () => void run())
   }
 
   let lastShape = shapeKey(toValue(query))
@@ -156,7 +119,7 @@ export function useServerDataSource<TRow>(
   const facetCache = createFacetCache(query, options.fetchFacets)
 
   onScopeDispose(() => {
-    cancelPending()
+    lifecycle.cancel()
     facetCache.abort()
   })
 
@@ -168,7 +131,7 @@ export function useServerDataSource<TRow>(
     refresh: () => {
       facetCache.clear()
       facetCache.abort()
-      cancelPending()
+      lifecycle.cancel()
       void run()
     },
     facets: facetCache.facets,

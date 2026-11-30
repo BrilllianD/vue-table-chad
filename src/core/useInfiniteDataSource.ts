@@ -9,6 +9,7 @@ import {
   type MaybeRefOrGetter,
 } from 'vue'
 import type { DataSource, FacetValue, FetchParams, FetchResult, QueryState } from './types'
+import { createRequestLifecycle } from './requestLifecycle'
 import { cloneQuery, createFacetCache, shapeKey } from './remoteQuery'
 
 /** How many rows one request asks for, when nothing says otherwise. */
@@ -98,22 +99,7 @@ export function useInfiniteDataSource<TRow>(
   /** An empty page arrived: the server has nothing more, whatever `total` says. */
   const exhausted = ref(false)
 
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let controller: AbortController | undefined
-  // The same monotonic guard the paging source uses, and for a sharper reason
-  // here: an out-of-order response would not overwrite the list, it would
-  // *append the wrong page to it*, which no later request can undo.
-  let sequence = 0
-  let settled = 0
-
-  function cancelPending(): void {
-    if (timer !== undefined) {
-      clearTimeout(timer)
-      timer = undefined
-    }
-    controller?.abort()
-    controller = undefined
-  }
+  const lifecycle = createRequestLifecycle(loading)
 
   /**
    * One request. `append` is the whole difference between "more of this list"
@@ -127,42 +113,28 @@ export function useInfiniteDataSource<TRow>(
     snapshot.page = page
     snapshot.pageSize = pageSize.value
 
-    controller?.abort()
-    const localController = new AbortController()
-    controller = localController
-    const id = ++sequence
-
-    loading.value = true
     if (!append) {
       rows.value = []
       hasLoaded.value = false
       exhausted.value = false
     }
 
-    try {
-      const result = await fetcher({ query: snapshot, signal: localController.signal })
-      if (id <= settled || localController.signal.aborted) return
-      settled = id
-      // A fresh array either way: `rows` is a `shallowRef`, so pushing into the
-      // one it holds would change the list without telling anyone.
-      rows.value = append ? [...rows.value, ...result.rows] : result.rows
-      total.value = result.total
-      exhausted.value = result.rows.length === 0
-      nextPage.value = page + 1
-      error.value = null
-      hasLoaded.value = true
-    } catch (caught) {
-      if (localController.signal.aborted) return
-      if (id <= settled) return
-      settled = id
-      error.value = caught
-      options.onError?.(caught)
-    } finally {
-      if (id === sequence) {
-        loading.value = false
-        controller = undefined
-      }
-    }
+    await lifecycle.run((signal) => fetcher({ query: snapshot, signal }), {
+      result(result) {
+        // A fresh array either way: `rows` is a `shallowRef`, so pushing into the
+        // one it holds would change the list without telling anyone.
+        rows.value = append ? [...rows.value, ...result.rows] : result.rows
+        total.value = result.total
+        exhausted.value = result.rows.length === 0
+        nextPage.value = page + 1
+        error.value = null
+        hasLoaded.value = true
+      },
+      error(caught) {
+        error.value = caught
+        options.onError?.(caught)
+      },
+    })
   }
 
   /** Back to one page of the new shape, which is what a filter change means. */
@@ -170,17 +142,9 @@ export function useInfiniteDataSource<TRow>(
     // Abort what is in flight, not only the timer: a request from the old shape
     // landing during the debounce would append the old list's page and set
     // `nextPage` past pages the new query never fetched.
-    cancelPending()
+    lifecycle.cancel()
     nextPage.value = 1
-    if (delay <= 0) {
-      timer = undefined
-      void run(1, false)
-      return
-    }
-    timer = setTimeout(() => {
-      timer = undefined
-      void run(1, false)
-    }, delay)
+    lifecycle.schedule(delay, () => void run(1, false))
   }
 
   // `exhausted` because an overstated or estimated `total` would otherwise ask
@@ -193,7 +157,7 @@ export function useInfiniteDataSource<TRow>(
     // Both guards matter to a scroll handler, which will call this on every
     // event it gets: one request at a time, and none at all at the end of the
     // list. That is what lets the caller be a one-line `@end-reached`.
-    if (loading.value || timer !== undefined) return
+    if (loading.value || lifecycle.debouncing) return
     if (!hasMore.value) return
     void run(nextPage.value, true)
   }
@@ -203,7 +167,7 @@ export function useInfiniteDataSource<TRow>(
   watch(
     pageSize,
     () => {
-      if (sequence === 0) return // nothing requested yet; the first request reads the new size
+      if (!lifecycle.started) return // nothing requested yet; the first request reads the new size
       reset(0)
     },
     { flush: 'sync' },
@@ -229,7 +193,7 @@ export function useInfiniteDataSource<TRow>(
   const facetCache = createFacetCache(query, options.fetchFacets)
 
   onScopeDispose(() => {
-    cancelPending()
+    lifecycle.cancel()
     facetCache.abort()
   })
 
@@ -241,7 +205,7 @@ export function useInfiniteDataSource<TRow>(
     refresh: () => {
       facetCache.clear()
       facetCache.abort()
-      cancelPending()
+      lifecycle.cancel()
       reset(0)
     },
     facets: facetCache.facets,
