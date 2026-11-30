@@ -67,6 +67,23 @@ describe('ValueListFilter Apply', () => {
     expect(emitted(w)).toEqual({ kind: 'values', include: ['Alpha'], includeBlanks: false })
   })
 
+  it('under a search drops hidden included values and keeps only the checked matches', async () => {
+    const w = mountList({
+      facets: [
+        { value: 'Alpha', count: 1 },
+        { value: 'Alpine', count: 1 },
+        { value: 'Beta', count: 1 },
+      ],
+      modelValue: { kind: 'values', include: ['Beta'], includeBlanks: false },
+    })
+    await w.find('.vt-valuelist-search').setValue('alp')
+    const rows = w.findAll('.vt-valuelist-row:not(.vt-valuelist-all)')
+    expect(rows).toHaveLength(2)
+    await rows[1]!.find('input').trigger('click')
+    await apply(w)
+    expect(emitted(w)).toEqual({ kind: 'values', include: ['Alpine'], includeBlanks: false })
+  })
+
   it('disables Apply and emits nothing when a search matches nothing', async () => {
     const w = mountList({ facets: [{ value: 'A', count: 1 }] })
     await w.find('input[type="search"]').setValue('zzz')

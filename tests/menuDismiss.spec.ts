@@ -272,6 +272,7 @@ describe('useMenuDismiss listeners', () => {
     remove.mockClear()
     w.unmount()
     expect(pointerdown()).toHaveLength(1)
+    expect(pointerdown()[0]![2]).toBe(true)
     remove.mockRestore()
   })
 })
