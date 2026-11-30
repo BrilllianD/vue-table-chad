@@ -17,11 +17,20 @@ export function toNumber(value: unknown): number | undefined {
     const n = Number(trimmed)
     return Number.isNaN(n) ? undefined : n
   }
-  if (value instanceof Date) return value.getTime()
+  if (value instanceof Date) {
+    const t = value.getTime()
+    return Number.isNaN(t) ? undefined : t
+  }
   return undefined
 }
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
+
+function daysInMonth(year: number, month: number): number {
+  if (month !== 2) return month === 4 || month === 6 || month === 9 || month === 11 ? 30 : 31
+  const y = year < 100 ? 1900 + year : year
+  return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28
+}
 
 /**
  * Milliseconds since epoch, reading bare `YYYY-MM-DD` as local midnight
@@ -39,7 +48,14 @@ export function toTime(value: unknown): number | undefined {
   if (typeof value === 'string') {
     const match = DATE_ONLY.exec(value.trim())
     if (match) {
-      return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).getTime()
+      const year = Number(match[1])
+      const month = Number(match[2])
+      const day = Number(match[3])
+      // `2024-02-31` would roll over to 2 March; a day the calendar lacks is unreadable, not the
+      // next month's. Checked arithmetically: reading `getMonth`/`getDate` back cost ~25% of a
+      // date sort. `new Date(24, ...)` maps to 1924, so the leap rule follows that year.
+      if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return undefined
+      return new Date(year, month - 1, day).getTime()
     }
     const t = Date.parse(value)
     return Number.isNaN(t) ? undefined : t
@@ -67,7 +83,7 @@ export function toIsoDate(value: unknown): string | undefined {
 /** true/false from booleans, numbers, or the usual strings. */
 export function toBoolean(value: unknown): boolean | undefined {
   if (typeof value === 'boolean') return value
-  if (typeof value === 'number') return value !== 0
+  if (typeof value === 'number') return Number.isNaN(value) ? undefined : value !== 0
   if (typeof value === 'string') {
     const v = value.trim().toLowerCase()
     if (v === 'true' || v === 'yes' || v === '1') return true

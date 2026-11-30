@@ -229,8 +229,11 @@ export function sortRows<TRow>(
           ? (column.comparator as (a: unknown, b: unknown) => number)
           : comparatorFor(column.type, options.locale),
         // Present for number, date and boolean columns that did not override
-        // the ordering. See below for why it is worth the extra pass.
-        key: column.comparator ? undefined : sortKeyFor(column.type),
+        // the ordering. See below for why it is worth the extra pass. `orderKeyFor`, not
+        // `sortKeyFor`: an unreadable value is stored as NaN, because the +Infinity of
+        // `sortKeyFor` is indistinguishable from a real Infinity cell and went through
+        // the direction flip, which put nonsense first on `desc`.
+        key: column.comparator ? undefined : orderKeyFor(column.type),
       }
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== undefined)
@@ -268,7 +271,7 @@ export function sortRows<TRow>(
     if (!project) return undefined
     const column = values[planIndex]!
     const projected = new Array<number>(column.length)
-    for (let i = 0; i < column.length; i += 1) projected[i] = project(column[i])
+    for (let i = 0; i < column.length; i += 1) projected[i] = project(column[i]) ?? Number.NaN
     return projected
   })
 
@@ -310,8 +313,15 @@ export function sortRows<TRow>(
       if (projected) {
         const a = projected[left]!
         const b = projected[right]!
-        // Subtraction would yield NaN for two unorderable values, which both
-        // map to +Infinity; comparing instead makes that case the tie it is.
+        // NaN marks an unreadable value. Like a blank it stays outside the direction
+        // flip, so it is last on `asc` and on `desc`, regardless of `nullsLast`; two of
+        // them tie, and comparing rather than subtracting keeps NaN out of `result`.
+        const aUnread = Number.isNaN(a)
+        const bUnread = Number.isNaN(b)
+        if (aUnread || bUnread) {
+          if (aUnread && bUnread) continue
+          return aUnread ? 1 : -1
+        }
         result = a === b ? 0 : a < b ? -1 : 1
       } else {
         result = step.compare(step.values[left], step.values[right])

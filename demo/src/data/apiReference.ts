@@ -205,7 +205,7 @@ export const apiReference: ApiEntry[] = [
   { name: 'valuesFilter', layer: 'filters', kind: 'function', summary: "Excel's checkbox list: which distinct values survive." },
   { name: 'conditionsFilter', layer: 'filters', kind: 'function', summary: "Excel's operator rules, combined with and / or." },
   { name: 'isEmptyFilter', layer: 'filters', kind: 'function', summary: 'True when the filter would keep every row. Used to strip no-op filters out of `QueryState` so it stays small and URL-friendly.' },
-  { name: 'isIncompleteRule', layer: 'filters', kind: 'function', summary: 'A rule that cannot narrow anything yet (operand still blank).' },
+  { name: 'isIncompleteRule', layer: 'filters', kind: 'function', summary: 'A rule that cannot narrow anything yet: an operand still blank, or one the column type cannot read.' },
   { name: 'isUnaryOperator', layer: 'filters', kind: 'function', summary: 'Operators that take no operand: empty, notEmpty.' },
   { name: 'isBinaryOperator', layer: 'filters', kind: 'function', summary: 'Operators that take two: between.' },
   { name: 'normalizeFilter', layer: 'filters', kind: 'function', summary: 'Drops incomplete rules; returns undefined when nothing meaningful remains.' },

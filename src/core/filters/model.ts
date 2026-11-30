@@ -9,6 +9,7 @@ import type {
 } from '../types'
 import { UNARY_OPERATORS, BINARY_OPERATORS } from '../types'
 import { DEFAULT_LABELS } from '../labels'
+import { toBoolean, toNumber, toTime } from '../utils/values'
 
 /**
  * Excel's checkbox list: which distinct values survive.
@@ -36,14 +37,40 @@ export function isBinaryOperator(op: ConditionOperator): boolean {
   return (BINARY_OPERATORS as readonly string[]).includes(op)
 }
 
-/** A rule that cannot narrow anything yet (operand still blank). */
-export function isIncompleteRule(rule: ConditionRule): boolean {
+/**
+ * A rule that cannot narrow anything yet: an operand still blank, or one the column type cannot
+ * read.
+ *
+ * Without `type` only blanks count, which is what `isEmptyFilter` and `normalizeFilter` do since
+ * they have no column. `matchesFilter` and `compileFilter` pass it, so a half-typed `'-'` keeps
+ * every row instead of rejecting all of them.
+ */
+export function isIncompleteRule(rule: ConditionRule, type?: ColumnDataType): boolean {
   if (isUnaryOperator(rule.operator)) return false
-  if (rule.value === undefined || rule.value === null || rule.value === '') return true
-  if (isBinaryOperator(rule.operator)) {
-    return rule.value2 === undefined || rule.value2 === null || rule.value2 === ''
+  if (isBlankOperand(rule.value)) return true
+  const binary = isBinaryOperator(rule.operator)
+  if (binary && isBlankOperand(rule.value2)) return true
+  const read = operandReader(type)
+  if (!read) return false
+  return read(rule.value) === undefined || (binary && read(rule.value2) === undefined)
+}
+
+function isBlankOperand(value: unknown): boolean {
+  return value === undefined || value === null || value === ''
+}
+
+// `toTime` matches `startOfDay`, which the date predicates call.
+function operandReader(type: ColumnDataType | undefined): ((value: unknown) => unknown) | undefined {
+  switch (type) {
+    case 'number':
+      return toNumber
+    case 'date':
+      return toTime
+    case 'boolean':
+      return toBoolean
+    default:
+      return undefined
   }
-  return false
 }
 
 /**

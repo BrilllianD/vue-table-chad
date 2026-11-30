@@ -142,7 +142,7 @@ export function matchesFilter(raw: unknown, filter: ColumnFilter, type: ColumnDa
     return allowed.has(facetKey(value))
   }
 
-  const rules = filter.rules.filter((rule) => !isIncompleteRule(rule))
+  const rules = filter.rules.filter((rule) => !isIncompleteRule(rule, type))
   if (rules.length === 0) return true
   return filter.op === 'or'
     ? rules.some((rule) => matchesRule(raw, rule, type))
@@ -171,7 +171,7 @@ export function compileFilter(
     }
   }
 
-  const rules = filter.rules.filter((rule) => !isIncompleteRule(rule))
+  const rules = filter.rules.filter((rule) => !isIncompleteRule(rule, type))
   if (rules.length === 0) return () => true
   const any = filter.op === 'or'
   return (raw: unknown) =>

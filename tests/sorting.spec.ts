@@ -145,7 +145,7 @@ describe('sortRows key projection', () => {
   it('orders an unparseable value exactly as the comparator did — last', () => {
     // `compareNumber` and `compareDate` both return 1 for an operand that will
     // not coerce, so a non-blank piece of nonsense sorts after everything real.
-    // The projection maps it to +Infinity, which has to mean the same thing.
+    // The projection maps it to NaN, which sorts last in both directions.
     const rows = [
       { id: 1, n: 5, d: '2020-01-01' },
       { id: 2, n: 'not a number', d: 'not a date' },
@@ -165,9 +165,9 @@ describe('sortRows key projection', () => {
   })
 
   it('ties two unparseable values rather than producing NaN', () => {
-    // Both project to +Infinity. Subtracting them would give NaN and leave the
-    // order at the mercy of the engine's sort; comparing makes it a tie, so the
-    // incoming order stands.
+    // Both project to NaN. Subtracting them would give NaN and leave the
+    // order at the mercy of the engine's sort; treating it as a tie keeps the
+    // incoming order.
     const rows = [
       { id: 1, n: 'x' },
       { id: 2, n: 'y' },
@@ -176,6 +176,69 @@ describe('sortRows key projection', () => {
     const columns = [{ id: 'n', type: 'number' as const }]
     expect(sortRows(rows, [{ columnId: 'n', direction: 'asc' }], columns).map((r) => r.id)).toEqual([
       3, 1, 2,
+    ])
+  })
+
+  it('keeps an unreadable value last on desc, for every projected type', () => {
+    const rows = [
+      { id: 1, n: 5, d: '2020-01-01', b: true },
+      { id: 2, n: 'not a number', d: 'not a date', b: 'maybe' },
+      { id: 3, n: 1, d: '2019-01-01', b: false },
+      { id: 4, n: Number.NaN, d: new Date('x'), b: 'perhaps' },
+    ]
+    const columns = [
+      { id: 'n', type: 'number' as const },
+      { id: 'd', type: 'date' as const },
+      { id: 'b', type: 'boolean' as const },
+    ]
+    const desc = (columnId: string) =>
+      sortRows(rows, [{ columnId, direction: 'desc' }], columns).map((r) => r.id)
+    expect(desc('n')).toEqual([1, 3, 2, 4])
+    expect(desc('d')).toEqual([1, 3, 2, 4])
+    expect(desc('b')).toEqual([1, 3, 2, 4])
+  })
+
+  it('puts a NaN cell last on desc', () => {
+    const rows = [{ n: 5 }, { n: Number.NaN }, { n: 1 }]
+    const sorted = sortRows(rows, [{ columnId: 'n', direction: 'desc' }], [{ id: 'n', type: 'number' }])
+    expect(sorted.map((r) => r.n)).toEqual([5, 1, Number.NaN])
+  })
+
+  it('keeps unreadable last while nullsLast: false lifts blanks to the top', () => {
+    const rows = [
+      { id: 1, n: 'x' },
+      { id: 2, n: null },
+      { id: 3, n: 4 },
+    ]
+    const columns = [{ id: 'n', type: 'number' as const }]
+    for (const direction of ['asc', 'desc'] as const) {
+      expect(
+        sortRows(rows, [{ columnId: 'n', direction }], columns, { nullsLast: false }).map((r) => r.id),
+      ).toEqual([2, 3, 1])
+    }
+  })
+
+  it('ties two unreadable values on desc', () => {
+    const rows = [
+      { id: 1, n: 'x' },
+      { id: 2, n: 'y' },
+      { id: 3, n: 2 },
+    ]
+    const columns = [{ id: 'n', type: 'number' as const }]
+    expect(sortRows(rows, [{ columnId: 'n', direction: 'desc' }], columns).map((r) => r.id)).toEqual([
+      3, 1, 2,
+    ])
+  })
+
+  it('orders a real Infinity first on desc, ahead of an unreadable value', () => {
+    const rows = [
+      { id: 1, n: 'x' },
+      { id: 2, n: 7 },
+      { id: 3, n: Number.POSITIVE_INFINITY },
+    ]
+    const columns = [{ id: 'n', type: 'number' as const }]
+    expect(sortRows(rows, [{ columnId: 'n', direction: 'desc' }], columns).map((r) => r.id)).toEqual([
+      3, 2, 1,
     ])
   })
 

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { compileFilter, matchesFilter, matchesSearch } from '../src/core/filters/predicates'
-import { conditionsFilter, isEmptyFilter, normalizeFilter, valuesFilter } from '../src/core/filters/model'
-import { toFilterValue, toIsoDate, toTime } from '../src/core/utils/values'
+import {
+  conditionsFilter,
+  isEmptyFilter,
+  isIncompleteRule,
+  normalizeFilter,
+  valuesFilter,
+} from '../src/core/filters/model'
+import { toBoolean, toFilterValue, toIsoDate, toNumber, toTime } from '../src/core/utils/values'
 
 describe('values filter', () => {
   it('keeps everything when include is null', () => {
@@ -140,6 +146,57 @@ describe('combining rules', () => {
 
     const halfRange = conditionsFilter([{ operator: 'between', value: 100 }])
     expect(matchesFilter(500, halfRange, 'number')).toBe(true)
+  })
+})
+
+describe('operands the column type cannot read', () => {
+  const cases = [
+    ['gt', '-', 5, 'number'],
+    ['gt', '1,5', 5, 'number'],
+    ['on', '2024-02-31', '2024-01-01', 'date'],
+    ['eq', 'maybe', true, 'boolean'],
+  ] as const
+
+  it.each(cases)('ignores %s %j as incomplete and keeps rows', (operator, value, sample, type) => {
+    const filter = conditionsFilter([{ operator, value }])
+    expect(matchesFilter(sample, filter, type)).toBe(true)
+    expect(compileFilter(filter, type)(sample)).toBe(true)
+    expect(isIncompleteRule({ operator, value }, type)).toBe(true)
+  })
+
+  it('ignores a between rule whose second operand is unreadable', () => {
+    const filter = conditionsFilter([{ operator: 'between', value: 1, value2: 'x' }])
+    expect(matchesFilter(500, filter, 'number')).toBe(true)
+    expect(compileFilter(filter, 'number')(500)).toBe(true)
+  })
+
+  it('still applies a readable operand', () => {
+    const filter = conditionsFilter([{ operator: 'gt', value: '3' }])
+    expect(matchesFilter(5, filter, 'number')).toBe(true)
+    expect(matchesFilter(2, filter, 'number')).toBe(false)
+  })
+
+  it('without a type only blanks are incomplete', () => {
+    expect(isIncompleteRule({ operator: 'gt', value: '-' })).toBe(false)
+    expect(isIncompleteRule({ operator: 'gt', value: '' })).toBe(true)
+  })
+})
+
+describe('coercions', () => {
+  it('never return NaN or a rolled-over date', () => {
+    expect(toNumber(new Date('x'))).toBeUndefined()
+    expect(toBoolean(Number.NaN)).toBeUndefined()
+    expect(toTime('2024-02-31')).toBeUndefined()
+    expect(toTime('2023-02-29')).toBeUndefined()
+  })
+
+  it('accepts a leap day', () => {
+    expect(toTime('2024-02-29')).toBeDefined()
+  })
+
+  it('leaves an impossible date without a facet key', () => {
+    expect(toIsoDate('2024-02-31')).toBeUndefined()
+    expect(toFilterValue('2024-02-31', 'date')).toBeNull()
   })
 })
 
