@@ -28,7 +28,7 @@
 .vt-select-list,
 .vt-context-menu {
   scrollbar-width: var(--vtc-scrollbar-width);
-  scrollbar-color: var(--vtc-scrollbar-thumb) var(--vtc-scrollbar-track);
+  scrollbar-color: var(--vtc-scrollbar-thumb-bg) var(--vtc-scrollbar-track-bg);
 }
 
 /*
@@ -54,7 +54,7 @@
 .vt-valuelist-items::-webkit-scrollbar-track,
 .vt-select-list::-webkit-scrollbar-track,
 .vt-context-menu::-webkit-scrollbar-track {
-  background: var(--vtc-scrollbar-track);
+  background: var(--vtc-scrollbar-track-bg);
 }
 
 /*
@@ -68,7 +68,7 @@
 .vt-valuelist-items::-webkit-scrollbar-corner,
 .vt-select-list::-webkit-scrollbar-corner,
 .vt-context-menu::-webkit-scrollbar-corner {
-  background: var(--vtc-scrollbar-track);
+  background: var(--vtc-scrollbar-track-bg);
 }
 
 /*
@@ -83,7 +83,7 @@
 .vt-valuelist-items::-webkit-scrollbar-thumb,
 .vt-select-list::-webkit-scrollbar-thumb,
 .vt-context-menu::-webkit-scrollbar-thumb {
-  background: var(--vtc-scrollbar-thumb);
+  background: var(--vtc-scrollbar-thumb-bg);
   background-clip: padding-box;
   border: var(--vtc-space-1) solid transparent;
   border-radius: var(--vtc-scrollbar-radius);
@@ -106,6 +106,6 @@
 .vt-valuelist-items:hover::-webkit-scrollbar-thumb,
 .vt-select-list:hover::-webkit-scrollbar-thumb,
 .vt-context-menu:hover::-webkit-scrollbar-thumb {
-  background: var(--vtc-scrollbar-thumb-hover);
+  background: var(--vtc-scrollbar-thumb-hover-bg);
   background-clip: padding-box;
 }

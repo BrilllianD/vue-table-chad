@@ -21,7 +21,7 @@ and while grouping is active a **+ / −** pair sits beside the trigger, calling
 A grouped column's own header cell changes job: it stops being a sort control — sorting stays on
 the columns below it — and a left click anywhere in it folds every band that column produced, at
 that level only, leaving any level nested inside it as the user left it. The cell carries
-`data-grouped` and, once folded, `data-groups-collapsed`; the button inside it is `.vt-th-fold`.
+`data-grouped` and, once folded, `data-collapsed`; the button inside it is `.vt-th-fold`.
 
 Group headers are collapsible, count their rows, and name the blank bucket rather than rendering
 an empty band:
@@ -210,7 +210,7 @@ development when written (once per message, not on every write).
 Below that sit the pure functions, usable with no component at all: `groupedSort`,
 `groupSortRules`, `flattenGroups`, `countGroups`, `groupValueOf`, `groupPathKey`.
 
-Styling hooks: `.vt-th[data-grouped][data-groups-collapsed]`, `.vt-th-fold`,
+Styling hooks: `.vt-th[data-grouped][data-collapsed]`, `.vt-th-fold`,
 `.vt-group-row[data-depth][data-collapsed]`, `.vt-group-cell`, `.vt-group-toggle`,
 `.vt-group-label`, `.vt-group-count`, plus `--vtc-group-bg` and `--vtc-group-indent-step`.
 

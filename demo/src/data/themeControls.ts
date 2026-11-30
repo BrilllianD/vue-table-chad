@@ -170,7 +170,7 @@ export const TOKEN_CONTROLS: Record<ThemeToken, TokenControl> = {
   rowOddBg: colour('Surfaces', 'odd rows — equal to --vtc-bg means no stripes'),
   rowEvenBg: colour('Surfaces', 'even rows'),
   rowSelectedBg: { group: 'Surfaces', kind: 'text', hint: 'translucent, so stripes read through it' },
-  loadingScrim: { group: 'Surfaces', kind: 'text', hint: 'the wash over a table mid-fetch' },
+  loadingBg: { group: 'Surfaces', kind: 'text', hint: 'the wash over a table mid-fetch' },
 
   /* --------------------------------------------------- hover and cursor */
   rowHoverDelta: delta('Hover', 'the row under the pointer'),
@@ -198,8 +198,8 @@ export const TOKEN_CONTROLS: Record<ThemeToken, TokenControl> = {
   bodyBorderColor: colour('Rules', 'both body rules'),
   headerBorderWidth: width('Rules', 'the header underline'),
   headerBorderColor: colour('Rules', 'that underline'),
-  headerGroupBorderWidth: width('Rules', 'between header rows, when bands add some'),
-  headerGroupBorderColor: colour('Rules', 'that rule'),
+  bandRuleWidth: width('Rules', 'between header rows, when bands add some'),
+  bandRuleColor: colour('Rules', 'that rule'),
   bandBorderWidth: width('Rules', "where a band's columns end"),
   bandBorderColor: colour('Rules', 'that rule'),
   outerBorderWidth: width('Rules', 'the frame around the scroll box'),
@@ -223,9 +223,9 @@ export const TOKEN_CONTROLS: Record<ThemeToken, TokenControl> = {
   /* --------------------------------------------------------- scrollbars */
   scrollbarWidth: { group: 'Scrollbars', kind: 'text', hint: 'a keyword, not a length — auto, thin or none' },
   scrollbarSize: { group: 'Scrollbars', kind: 'length', unit: 'px', min: 0, max: 24, hint: 'the bar\'s thickness, honoured by Safari and older Chromium only' },
-  scrollbarTrack: { group: 'Scrollbars', kind: 'text', hint: 'the groove behind the thumb — transparent by default' },
-  scrollbarThumb: { group: 'Scrollbars', kind: 'text', hint: 'the bar itself — a wash of --vtc-text, so it follows the palette' },
-  scrollbarThumbHover: { group: 'Scrollbars', kind: 'text', hint: 'and once the pointer is anywhere in the scroller — WebKit only' },
+  scrollbarTrackBg: { group: 'Scrollbars', kind: 'text', hint: 'the groove behind the thumb — transparent by default' },
+  scrollbarThumbBg: { group: 'Scrollbars', kind: 'text', hint: 'the bar itself — a wash of --vtc-text, so it follows the palette' },
+  scrollbarThumbHoverBg: { group: 'Scrollbars', kind: 'text', hint: 'and once the pointer is anywhere in the scroller — WebKit only' },
   scrollbarRadius: { group: 'Scrollbars', kind: 'length', unit: 'px', min: 0, max: 999, hint: 'the thumb\'s corners' },
 }
 

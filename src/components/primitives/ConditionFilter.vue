@@ -134,6 +134,7 @@ defineExpose({ apply, clear })
           :type="inputType"
           class="vt-condition-value"
           :aria-invalid="missing[index] === 'value' ? 'true' : undefined"
+          :data-invalid="missing[index] === 'value' || undefined"
           :placeholder="labels.conditionValue"
           :aria-label="labels.conditionValue"
         />
@@ -143,6 +144,7 @@ defineExpose({ apply, clear })
           :type="inputType"
           class="vt-condition-value"
           :aria-invalid="missing[index] === 'value2' ? 'true' : undefined"
+          :data-invalid="missing[index] === 'value2' || undefined"
           :placeholder="labels.conditionSecondValuePlaceholder"
           :aria-label="labels.conditionSecondValue"
         />

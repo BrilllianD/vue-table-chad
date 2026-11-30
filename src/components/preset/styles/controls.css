@@ -61,7 +61,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  background: var(--vtc-loading-scrim);
+  background: var(--vtc-loading-bg);
   /*
     The rows underneath stay clickable: with `keepPreviousData` the previous
     page is still real data, and a refetch is not a reason to freeze it.

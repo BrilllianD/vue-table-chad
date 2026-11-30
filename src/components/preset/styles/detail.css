@@ -65,4 +65,4 @@
   transition: transform var(--vtc-duration-fast) ease;
 }
 
-.vt-detail-toggle[aria-expanded='true'] .vt-detail-caret { transform: rotate(90deg); }
+.vt-tr[data-expanded] .vt-detail-caret { transform: rotate(90deg); }

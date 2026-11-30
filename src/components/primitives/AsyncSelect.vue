@@ -570,6 +570,7 @@ defineExpose({ open, focus: () => trigger.value?.focus() })
             role="option"
             :aria-selected="isChosen(option)"
             :aria-disabled="option.disabled || undefined"
+            :data-disabled="option.disabled || undefined"
             :data-active="index + blankOffset === activeIndex || undefined"
             :data-chosen="isChosen(option) || undefined"
             @click="choose(option)"

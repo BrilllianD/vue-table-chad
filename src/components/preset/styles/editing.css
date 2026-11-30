@@ -309,7 +309,7 @@
 .vt-select-option[data-active] { background: var(--vtc-header-bg); }
 .vt-select-option[data-chosen] { color: var(--vtc-accent); font-weight: var(--vtc-weight-bold); }
 
-.vt-select-option[aria-disabled] {
+.vt-select-option[data-disabled] {
   opacity: var(--vtc-opacity-disabled);
   cursor: default;
 }

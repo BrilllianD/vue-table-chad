@@ -414,10 +414,15 @@ describe('preset stylesheet', () => {
     ).toEqual([])
   })
 
+  it('keys no rule on an aria-* attribute; state is data-*', () => {
+    const hits = rules().filter((r) => r.selector.includes('[aria-'))
+    expect(hits.map((r) => `${r.file}: ${r.selector}`)).toEqual([])
+  })
+
   it('marks an invalid condition bound with an existing token', () => {
     const all = rules()
     const hits = all.filter(
-      (r) => r.file === 'filters.css' && r.selector === ".vt-condition-value[aria-invalid='true']",
+      (r) => r.file === 'filters.css' && r.selector === ".vt-condition-value[data-invalid]",
     )
     expect(hits, 'filters.css needs exactly one invalid-bound rule').toHaveLength(1)
 

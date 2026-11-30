@@ -647,12 +647,13 @@ describe('DataTable grouping', () => {
 
     await header('department').trigger('click')
     expect(rowCount()).toBe(0)
-    expect(header('department').attributes('data-groups-collapsed')).toBe('true')
+    expect(header('department').attributes('data-collapsed')).toBe('true')
+    expect(header('department').attributes('data-groups-collapsed')).toBeUndefined()
     expect(wrapper.findAll('.vt-group-row')).toHaveLength(4)
 
     await header('department').trigger('click')
     expect(rowCount()).toBe(people.length)
-    expect(header('department').attributes('data-groups-collapsed')).toBeUndefined()
+    expect(header('department').attributes('data-collapsed')).toBeUndefined()
     wrapper.unmount()
   })
 

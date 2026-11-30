@@ -146,7 +146,7 @@
   outline-offset: -2px;
 }
 
-.vt-th[data-groups-collapsed] .vt-group-caret { transform: rotate(0deg); }
+.vt-th[data-collapsed] .vt-group-caret { transform: rotate(0deg); }
 
 .vt-th[data-dragging] {
   cursor: grabbing;

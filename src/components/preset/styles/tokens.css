@@ -134,7 +134,7 @@
     to keep the pill and drop the dimming entirely. Mixed off `--vtc-bg` rather
     than named as a grey, so the dark block below needs no counterpart for it.
   */
-  --vtc-loading-scrim: color-mix(in srgb, var(--vtc-bg) 25%, transparent);
+  --vtc-loading-bg: color-mix(in srgb, var(--vtc-bg) 25%, transparent);
   /*
     Failure. Named here because three places now need it — a filter that could
     not load its facets, a table that could not load at all, and a cell holding
@@ -189,8 +189,8 @@
     Lighter than the underline on purpose: that one divides the header from the
     body, and repeating it at full weight would read as three separate tables.
   */
-  --vtc-header-group-border-width: var(--vtc-stroke-1);
-  --vtc-header-group-border-color: var(--vtc-border);
+  --vtc-band-rule-width: var(--vtc-stroke-1);
+  --vtc-band-rule-color: var(--vtc-border);
   /*
     The rule *beside* a band, where its run of columns ends — drawn the full
     height of the table rather than only in the header.
@@ -289,9 +289,9 @@
   */
   --vtc-scrollbar-width: thin;
   --vtc-scrollbar-size: var(--vtc-space-5);
-  --vtc-scrollbar-track: transparent;
-  --vtc-scrollbar-thumb: color-mix(in srgb, var(--vtc-text) 25%, transparent);
-  --vtc-scrollbar-thumb-hover: color-mix(in srgb, var(--vtc-text) 45%, transparent);
+  --vtc-scrollbar-track-bg: transparent;
+  --vtc-scrollbar-thumb-bg: color-mix(in srgb, var(--vtc-text) 25%, transparent);
+  --vtc-scrollbar-thumb-hover-bg: color-mix(in srgb, var(--vtc-text) 45%, transparent);
   --vtc-scrollbar-radius: var(--vtc-radius-pill);
 }
 

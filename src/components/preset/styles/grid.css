@@ -244,7 +244,7 @@
   reads as three stacked tables.
 */
 .vt-thead tr:not(:last-child) .vt-th {
-  border-bottom: var(--vtc-header-group-border-width) solid var(--vtc-header-group-border-color);
+  border-bottom: var(--vtc-band-rule-width) solid var(--vtc-band-rule-color);
 }
 
 /*

@@ -363,6 +363,19 @@ describe('AsyncSelect', () => {
       return { wrapper, dispose: () => scope.stop() }
     }
 
+    it('marks a disabled option with data-disabled beside aria-disabled, an enabled one with neither', async () => {
+      const { wrapper, dispose } = fixed([1])
+      await open(wrapper)
+      await vi.waitFor(() => expect(document.querySelectorAll('.vt-select-option').length).toBeGreaterThan(2))
+      const [anna, boris] = [...document.querySelectorAll('.vt-select-option')] as HTMLElement[]
+      expect(boris!.hasAttribute('aria-disabled')).toBe(true)
+      expect(boris!.hasAttribute('data-disabled')).toBe(true)
+      expect(anna!.hasAttribute('aria-disabled')).toBe(false)
+      expect(anna!.hasAttribute('data-disabled')).toBe(false)
+      wrapper.unmount()
+      dispose()
+    })
+
     it('does not fetch another portion when the panel is reopened', async () => {
       const { wrapper, calls, dispose } = select()
       await open(wrapper)

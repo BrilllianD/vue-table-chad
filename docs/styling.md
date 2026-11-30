@@ -74,13 +74,11 @@ reaches the panels it teleports to `<body>`, copied when each one opens, so a bi
 
 Token names read **subject first, property last**: `--vtc-row-hover-bg` is the background of a
 hovered row and `--vtc-row-hover-border-color` is that row's outline, so the fill and the outline of
-one state sort next to each other. Every fill ends in `-bg`; every outline is a `-border-width` /
-`-border-color` pair. Four fills predate the rule and do not end in `-bg`: `--vtc-loading-scrim`,
-`--vtc-scrollbar-track`, `--vtc-scrollbar-thumb` and `--vtc-scrollbar-thumb-hover`. And `group` names two
-features: `--vtc-group-bg` and `--vtc-group-indent-step` are row grouping, while
-`--vtc-header-group-border-width` / `-color` is the rule between the header rows that column bands create,
-the feature the rest of the theme calls `band` (`--vtc-band-border-*` is the rule beside a band). The
-classes repeat it: `.vt-group-toggle` folds a row group and `.vt-th-group-toggle` a column band.
+one state sort next to each other. Every fill ends in `-bg`, with no exceptions; every outline is a
+`-border-width` / `-border-color` pair. `group` names row grouping (`--vtc-group-bg`,
+`--vtc-group-indent-step`) and `band` the column bands: `--vtc-band-border-*` is the rule beside a
+band and `--vtc-band-rule-width` / `-color` the rule between the header rows that bands create. The
+one overload left is in the classes: `.vt-group-toggle` folds a row group and `.vt-th-group-toggle` a column band.
 
 A **leading underscore** — `--_vtc-shadow-cursor`, `--_vtc-row-hover-clamped` — marks a property the
 stylesheet computes for itself. Those are machinery, not API: setting one from outside is not
@@ -333,7 +331,7 @@ it moves all of them. To change the header alone, style the class:
 
 The header's underline is `--vtc-header-border-width` / `--vtc-header-border-color`, kept separate
 from the body rules — see [Rules and row striping](#rules-and-row-striping) — and the lighter rule
-between band rows is `--vtc-header-group-border-*`.
+between band rows is `--vtc-band-rule-*`.
 
 ## Hover, selection, and how cell backgrounds stack
 
@@ -488,14 +486,11 @@ attribute set to nothing is a flag: it is there or it is not.
 
 | Attribute | On | Means |
 | --- | --- | --- |
-| `aria-disabled` | `.vt-select-option` | the option cannot be chosen |
-| `aria-expanded` | `.vt-detail-toggle` | the row's detail panel is open (`'true'`); the row itself carries `data-expanded` |
-| `aria-invalid` | `.vt-condition-value` | the bound is empty or unusable, which is why Apply keeps the panel open (`'true'`) |
 | `data-active` | `.vt-btn-icon`, `.vt-filter-tab`, `.vt-filter-trigger`, `.vt-select-option` | the control's state is on: a grouping, a pin, the selected tab, a filter in force; on an option, the keyboard-highlighted one |
 | `data-align` | `.vt-th`, `.vt-td` | the column's alignment (`'center'`, `'right'`) |
 | `data-band-edge` | `.vt-th`, `.vt-td` | the cell sits on the edge of a column band; the value is the band's depth |
 | `data-chosen` | `.vt-select-option` | the option is the current value |
-| `data-collapsed` | `.vt-th-group`, `.vt-group-row` | a column band or a row group is folded |
+| `data-collapsed` | `.vt-th`, `.vt-th-group`, `.vt-group-row` | a column band or a row group is folded; on `.vt-th`, the groups of a grouped column are folded |
 | `data-collapsible` | `.vt-th-group` | the band can be folded by a click |
 | `data-column-bg` | `.vt-th`, `.vt-td` | the column sets its own background |
 | `data-column-hover` | `.vt-th`, `.vt-td` | the pointer is over the column |
@@ -503,13 +498,14 @@ attribute set to nothing is a flag: it is there or it is not.
 | `data-cursor` | `.vt-th`, `.vt-td`, `.vt-tr` | the cell cursor: `'cell'` or `'column'` on a cell, present on the cursor's row |
 | `data-direction` | `.vt-sort` | `'asc'`, `'desc'` or `'none'` |
 | `data-dragging` | `.vt-th`, `.vt-resize` | the header is being dragged, or the resize handle is being dragged |
+| `data-disabled` | `.vt-select-option` | the option cannot be chosen |
 | `data-drop` | `.vt-th` | a dragged column would land `'before'` or `'after'` this one |
+| `data-expanded` | `.vt-tr` | the row's detail panel is open |
 | `data-fill` | `.vt-table` | a fixed layout that stretches to the container |
 | `data-filterable` | `.vt-th` | the column can be filtered |
 | `data-grouped` | `.vt-th` | the rows are grouped by this column |
-| `data-groups-collapsed` | `.vt-th` | the groups of a grouped column are folded |
 | `data-inline` | `.vt-context-menu`, `.vt-filter-panel`, `.vt-select-panel` | the panel renders in place rather than teleported to `<body>` |
-| `data-invalid` | `.vt-cell-editor` | the draft failed validation |
+| `data-invalid` | `.vt-cell-editor`, `.vt-condition-value` | the draft failed validation; on a condition bound, it is empty or unusable, which is why Apply keeps the panel open |
 | `data-kind` | `.vt-cell-editor` | the editor's kind (`'checkbox'` and others); a styling hook, not state |
 | `data-layout` | `.vt-table` | `'fixed'` or `'auto'` |
 | `data-measuring` | `.vt-table` | the column-width probe's own state, not a hook to style |
@@ -524,13 +520,10 @@ attribute set to nothing is a flag: it is there or it is not.
 | `data-sticky` | `.vt-scroll` | the header sticks while the body scrolls |
 | `data-theme` | `.vt-datatable`, `.vt-portal` | `'light'` or `'dark'` forces the palette; absent follows the system |
 
-State is `data-*`, with three `aria-*` exceptions that are hooks exactly as written: `aria-expanded` on
-`.vt-detail-toggle` (the row itself carries `data-expanded`), `aria-disabled` on `.vt-select-option` and
-`aria-invalid` on `.vt-condition-value`.
+State is `data-*`. The `aria-*` attributes beside them are for assistive technology and are not styling
+hooks.
 
-Folds do not share one spelling. `data-collapsed` marks a band's header cell and a group row,
-`data-groups-collapsed` marks the header cell of a grouped column, and a row whose detail panel is open
-carries `data-expanded`, the opposite polarity.
+A fold is `data-collapsed` everywhere, while a detail row's open state is `data-expanded`, the opposite polarity.
 
 ## Per-row classes
 
@@ -627,9 +620,9 @@ from one number, with nothing to restate in the dark block or in any of the
 .vt-datatable {
   --vtc-scrollbar-width: thin;   /* auto | thin | none — a keyword, never a length */
   --vtc-scrollbar-size: 10px;    /* the thickness; Safari and older Chromium only */
-  --vtc-scrollbar-track: transparent;
-  --vtc-scrollbar-thumb: color-mix(in srgb, var(--vtc-text) 25%, transparent);
-  --vtc-scrollbar-thumb-hover: color-mix(in srgb, var(--vtc-text) 45%, transparent);
+  --vtc-scrollbar-track-bg: transparent;
+  --vtc-scrollbar-thumb-bg: color-mix(in srgb, var(--vtc-text) 25%, transparent);
+  --vtc-scrollbar-thumb-hover-bg: color-mix(in srgb, var(--vtc-text) 45%, transparent);
   --vtc-scrollbar-radius: 999px;
 }
 ```
@@ -648,7 +641,7 @@ disagree about what a size is:
 The two paths never both paint: Chromium ignores `::-webkit-scrollbar` entirely
 once `scrollbar-color` is anything but `auto`, so the pseudo-element rules are a
 fallback for Safari and older Chromium rather than a second coat. One
-consequence is visible: `--vtc-scrollbar-thumb-hover` is a WebKit-only
+consequence is visible: `--vtc-scrollbar-thumb-hover-bg` is a WebKit-only
 refinement, because `scrollbar-color` is a single value with no hover form. It
 brightens the thumb when the pointer is anywhere in the scroller, not only when
 it is on the bar — by the time the pointer is on the bar, the bar has been
@@ -658,7 +651,7 @@ To opt out of the whole thing and keep the platform's own scrollbar, name the
 keyword and the colours back to `auto`:
 
 ```css
-.vt-datatable { --vtc-scrollbar-width: auto; --vtc-scrollbar-thumb: auto; --vtc-scrollbar-track: auto; }
+.vt-datatable { --vtc-scrollbar-width: auto; --vtc-scrollbar-thumb-bg: auto; --vtc-scrollbar-track-bg: auto; }
 ```
 
 `scrollbar-color: auto auto` is what the shorthand's initial value resolves to,

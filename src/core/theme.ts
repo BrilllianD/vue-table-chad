@@ -78,7 +78,7 @@ const THEME_TOKENS = [
   'rowOddBg',
   'rowEvenBg',
   'rowSelectedBg',
-  'loadingScrim',
+  'loadingBg',
 
   // Hover and the cell cursor.
   'rowHoverDelta',
@@ -105,8 +105,8 @@ const THEME_TOKENS = [
   'bodyBorderColor',
   'headerBorderWidth',
   'headerBorderColor',
-  'headerGroupBorderWidth',
-  'headerGroupBorderColor',
+  'bandRuleWidth',
+  'bandRuleColor',
   'bandBorderWidth',
   'bandBorderColor',
   'outerBorderWidth',
@@ -131,9 +131,9 @@ const THEME_TOKENS = [
   // keyword the standard property takes, and the length only WebKit reads.
   'scrollbarWidth',
   'scrollbarSize',
-  'scrollbarTrack',
-  'scrollbarThumb',
-  'scrollbarThumbHover',
+  'scrollbarTrackBg',
+  'scrollbarThumbBg',
+  'scrollbarThumbHoverBg',
   'scrollbarRadius',
 ] as const
 

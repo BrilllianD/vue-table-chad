@@ -234,7 +234,7 @@ function onKeydown(event: KeyboardEvent): void {
     :data-filtered="column.hasFilter || undefined"
     :data-sortable="action === 'sort' || undefined"
     :data-grouped="grouped || undefined"
-    :data-groups-collapsed="(grouped && groupsCollapsed) || undefined"
+    :data-collapsed="(grouped && groupsCollapsed) || undefined"
     :data-filterable="column.filterable !== false || undefined"
     :data-reorderable="draggable || undefined"
     :data-dragging="dnd?.isDragged(column.id) || undefined"

@@ -45,12 +45,15 @@ describe('ConditionFilter Apply', () => {
     expect(w.emitted('update:modelValue')).toBeUndefined()
     const second = w.findAll('.vt-condition-value')[1]!
     expect(second.attributes('aria-invalid')).toBe('true')
+    expect(second.attributes('data-invalid')).toBeDefined()
     expect(w.findAll('.vt-condition-value')[0]!.attributes('aria-invalid')).toBeUndefined()
+    expect(w.findAll('.vt-condition-value')[0]!.attributes('data-invalid')).toBeUndefined()
 
     await second.setValue('5')
     await apply(w)
     expect(lastEmit(w)!.rules[0]).toMatchObject({ value: 1, value2: 5 })
     expect(w.findAll('.vt-condition-value')[1]!.attributes('aria-invalid')).toBeUndefined()
+    expect(w.findAll('.vt-condition-value')[1]!.attributes('data-invalid')).toBeUndefined()
   })
 })
 
