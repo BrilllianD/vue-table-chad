@@ -71,9 +71,12 @@ describe('StaticSelect', () => {
     // polls on real timers, and the 700 ms window reads `Date.now()` alone.
     // The fake starts at the real time rather than a fixed date, and only ever
     // moves forward: Vue drops a listener's event whose `Date.now()` stamp is
-    // older than the moment the listener was attached.
+    // older than the moment the listener was attached. The one-millisecond
+    // step keeps every later stamp strictly after a listener attached in the
+    // same millisecond, which Vue would drop as a tie.
     function fakeClock(): void {
       vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(Date.now() + 1)
     }
 
     afterEach(() => {
