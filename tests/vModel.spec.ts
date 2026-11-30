@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { enableAutoUnmount, mount, type VueWrapper } from '@vue/test-utils'
 import AsyncSelect from '../src/components/primitives/AsyncSelect.vue'
 import CellEditor from '../src/components/primitives/CellEditor.vue'
 import ConditionFilter from '../src/components/primitives/ConditionFilter.vue'
@@ -17,6 +17,7 @@ import type { ConditionsFilter, ValuesFilter } from '../src/core/types'
  * back), makes one gesture, and checks the prop moved and the DOM shows it.
  */
 
+enableAutoUnmount(afterEach)
 afterEach(() => {
   document.body.innerHTML = ''
 })

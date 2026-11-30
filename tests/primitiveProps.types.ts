@@ -9,7 +9,10 @@ import type TableHeaderCell from '../src/components/primitives/TableHeaderCell.v
 import type { UseCellCursor } from '../src/core/useCellCursor'
 
 // A generic SFC is a function, not a constructor (see DataTable.vue `TableRootView`).
-type PropsOf<C> = C extends (props: infer P, ...rest: never[]) => unknown ? P : never
+type PropsOf<C> = C extends (props: infer P, ...rest: never[]) => unknown ? Declared<P> : never
+// The props type of an SFC carries an index signature, so any key resolves on it; keep only the
+// declared keys so a removed prop is a type error rather than `unknown`.
+type Declared<T> = { [K in keyof T as string extends K ? never : K]: T[K] }
 
 type Row = { id: number; name: string }
 type RowProps = PropsOf<typeof TableRow<Row>>
@@ -31,5 +34,7 @@ export const toHeader: HeaderProps['cursorMark'] = model
 export const mark: CellProps['cursorMark'] = 'cell'
 export const headerMark: HeaderProps['cursorMark'] = 'column'
 
-// `cursor` being gone from TableCell cannot be asserted here: the props type of an SFC carries
-// an index signature, so `CellProps['cursor']` still resolves. The removal is a grep gate instead.
+// @ts-expect-error `cursor` is gone from TableCell; it was renamed `cursorMark`
+export type CellCursor = CellProps['cursor']
+// @ts-expect-error `cursor` is gone from TableHeaderCell; it was renamed `cursorMark`
+export type HeaderCursor = HeaderProps['cursor']
