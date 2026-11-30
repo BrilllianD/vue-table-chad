@@ -58,6 +58,9 @@ export function createRequestLifecycle(loading: Ref<boolean>): RequestLifecycle 
       settled = id
       handlers.result(value)
     } catch (caught) {
+      // `id <= settled` is defence in depth: a newer run always aborts this one
+      // first, so `signal.aborted` already covers it. It matters only if a
+      // future change stops aborting the older run on a newer start.
       if (signal.aborted || id <= settled) return
       settled = id
       handlers.error(caught)

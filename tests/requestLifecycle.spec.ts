@@ -46,7 +46,6 @@ describe('createRequestLifecycle', () => {
 
   it('keeps loading true until the newest request settles', async () => {
     const { lifecycle, handlers, loading } = setup()
-    const older = deferred<string>()
     const newer = deferred<string>()
     const a = lifecycle.run(
       (signal) =>
@@ -55,7 +54,6 @@ describe('createRequestLifecycle', () => {
         ),
       handlers,
     )
-    void older
     const b = lifecycle.run(() => newer.promise, handlers)
     await a
     expect(loading.value).toBe(true)
@@ -78,14 +76,14 @@ describe('createRequestLifecycle', () => {
     await b
   })
 
-  it('calls no handler for a failure after a newer success', async () => {
+  it('calls no handler for an older failure that lands after a newer success', async () => {
     const { lifecycle, handlers, result, error } = setup()
     const older = deferred<string>()
     const newer = deferred<string>()
     const a = lifecycle.run(() => older.promise, handlers)
     const b = lifecycle.run(() => newer.promise, handlers)
-    // Abort is signalled by the second run, so settle the newer one first and
-    // then fail the older one: neither path may reach the error handler.
+    // The second run aborts the first, so this reaches the `signal.aborted`
+    // branch; the `id <= settled` guard behind it cannot be hit through `run`.
     newer.resolve('ok')
     await b
     older.reject(new Error('stale'))
