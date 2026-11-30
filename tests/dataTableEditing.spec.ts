@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import {
   defineComponent,
   effectScope,
@@ -55,6 +55,7 @@ function mountEditable(
   mode: EditMode = 'cell',
   slots?: Record<string, (props: EditorSlotProps) => VNode>,
   plugins: Plugin[] = [],
+  tableProps: Record<string, unknown> = {},
 ) {
   const rows = shallowRef<Person[]>([...people])
   const editMode = ref<EditMode>(mode)
@@ -75,7 +76,7 @@ function mountEditable(
         },
         ...sessionOptions,
       })
-      return () => h(DataTable as never, { columns, source, state, editing: session }, slots)
+      return () => h(DataTable as never, { columns, source, state, editing: session, ...tableProps }, slots)
     },
   })
 
@@ -156,6 +157,32 @@ describe('a table with no editing session', () => {
 })
 
 describe('cell mode', () => {
+  it('puts focus back on the saved cell once a blur-commit save resolves', async () => {
+    let settle!: () => void
+    const h = mountEditable(
+      { save: () => new Promise<void>((resolve) => (settle = resolve)) },
+      'cell',
+      undefined,
+      [],
+      { cellCursor: true },
+    )
+    await cell(h.wrapper, 'salary').trigger('focusin')
+    await cell(h.wrapper, 'salary').trigger('keydown', { key: 'Enter' })
+    await nextTick()
+    const input = cell(h.wrapper, 'salary').find('input')
+    await input.setValue('1')
+    ;(input.element as HTMLInputElement).focus()
+    await input.trigger('blur')
+    // The editor unmounts while the row saves, and the caret falls to <body>.
+    expect(document.activeElement).toBe(document.body)
+
+    settle()
+    await flushPromises()
+    await nextTick()
+    expect(document.activeElement).toBe(cell(h.wrapper, 'salary').element)
+    h.wrapper.unmount()
+  })
+
   it('offers a trigger on editable columns only', () => {
     const h = mountEditable()
     expect(cell(h.wrapper, 'name').find('.vt-cell-trigger').exists()).toBe(true)

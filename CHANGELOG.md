@@ -5,6 +5,7 @@ Releases up to 0.6.0 are described in their `Release version` commits
 
 ## Unreleased
 
+- Fix: a paste into an editable cell emits `rowSaved` / `rowSaveError` like any other save, saves only the pasted cell (a draft already open is filled, not committed), and pasting a formatted number copied from the table (`$120,000`) saves the number; after a save the caret returns to the cursor cell instead of falling to `<body>`. (#34)
 - Fix: `expandAll(rows)` adds to the open rows instead of closing every row it was not handed; the detail cache no longer copies itself on every write, so `expandAll` with `loadDetail` is linear; a toggle or `collapseAll` that changes nothing no longer re-renders the body; `loadDetail` receives `{ signal }`, aborted when `reload` overtakes a request or the table unmounts. (#36)
 - Fix: with `expandable` and `show-footer` and no selection, the footer reserves the leading cell, so each aggregate sits under its own column. (#32, #64)
 - Fix: a virtual table with `measure-rows` keeps measured row heights when the list changes (opening a detail panel, folding a band) instead of forgetting them and jumping; re-anchoring counts measured heights, so a fold lands on the band; changing `row-height` drops stale measurements and keeps the top row in view; the scroll container is corrected after the spacers resize, so unfolding a band near the bottom no longer clamps it; `VirtualBody` without `item-key` installs no anchoring watcher; the docs say the `rowHeight` prop wins over the `rowHeight` token in virtual mode. (#28)

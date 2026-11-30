@@ -36,6 +36,7 @@ import {
 import { columnGroupPath, foldTargetFor } from '../../core/columnGroups'
 import { editorFor, seedOptionFor } from '../../core/editing'
 import { exportRows } from '../../core/export'
+import { numberSeparators, toMachineNumber } from '../../core/numberMask'
 import type { UsePagination } from '../../core/usePagination'
 import type { UseCellCursor } from '../../core/useCellCursor'
 import type { ColumnLayoutField } from '../../core/columnStorage'
@@ -1002,6 +1003,9 @@ interface TableRootView<T extends Record<string, unknown>> {
  */
 const root = shallowRef<TableRootView<TRow> | null>(null)
 
+/** `DataTableBody`'s `commitRow`, so a paste saves through the guard and emits every other save has. */
+const tableBody = shallowRef<{ commitRow: (row: TRow) => Promise<boolean> } | null>(null)
+
 /**
  * `update:selectedRows`, forwarded only when someone up here is listening.
  *
@@ -1208,8 +1212,9 @@ const openMenu = shallowRef<{ target: ContextMenuTarget; anchor: HTMLElement } |
  *
  * `getCellText` is what the cell renders, `column.format` included, so a date
  * copies as the date the user is looking at rather than as an ISO string they
- * never saw. It is also the inverse of the paste below, which parses text the
- * same way a typed edit does.
+ * never saw. The paste below reads a displayed number back through the same
+ * mask the editor uses, so copying a formatted cell and pasting it saves the
+ * number rather than failing to parse the grouping.
  *
  * No editing session is needed and no `isEditable` check is made: copying is a
  * read, and a table whose cells could be read on screen but not onto the
@@ -1229,6 +1234,21 @@ function onCopy(
   // cell that resolved to nothing leaves the browser's own copy alone.
   event.clipboardData?.setData('text/plain', getCellText(row, column))
   event.preventDefault()
+}
+
+/**
+ * What a paste hands to `setValue`: the clipboard text, minus the one trailing
+ * newline, with a formatted number read back to its machine form.
+ */
+function pasteInput(column: ColumnDef<TRow>, text: string): string {
+  const stripped = text.replace(/\r?\n$/, '')
+  // A column with its own `parse`, or one holding option ids, reads the text
+  // itself; only a plain number column goes through the editor's mask.
+  if (column.type !== 'number' || column.parse || column.asyncOptions) return stripped
+  const machine = toMachineNumber(stripped, numberSeparators(words.value.locale))
+  // No digit means garbage: keep it raw so it fails validation instead of
+  // silently clearing the cell.
+  return /\d/.test(machine) ? machine : stripped
 }
 
 /**
@@ -1261,16 +1281,20 @@ function onPaste(
   // browser's — it will do nothing to a `<td>`, which is the honest outcome.
   if (!row || !column || !session.isEditable(row, column)) return
   event.preventDefault()
+  // A draft the paste did not open — a row being edited, or a cell left open
+  // by a failed save — belongs to the user's own confirm.
+  const opened = !session.isEditing(session.getRowId(row))
   session.begin(row, column.id)
   // Seeded like a typed-open cell: the draft holds what was pasted, not what
   // was there, so a commit that fails must leave that text unselected rather
   // than one keystroke from being wiped.
   seededCell.value = position
   pointerCell.value = null
-  session.setValue(row, column, text.replace(/\r?\n$/, ''))
+  session.setValue(row, column, pasteInput(column, text))
   // Not awaited: a save is the source's business and may take as long as it
-  // likes. A failure is reported through the draft, which stays open.
-  void session.commit(row)
+  // likes. `commitRow` reports it as `rowSaved` or `rowSaveError`, the same
+  // emits every other save makes.
+  if (opened) void tableBody.value?.commitRow(row)
 }
 </script>
 
@@ -1483,6 +1507,7 @@ function onPaste(
             </DataTableHeader>
 
             <DataTableBody
+              ref="tableBody"
               :columns="cols"
               :rows="rows"
               :header-row-count="virtual ? headerRows.length : undefined"

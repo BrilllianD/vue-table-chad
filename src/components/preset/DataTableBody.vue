@@ -509,8 +509,35 @@ async function commitRow(row: TRow): Promise<boolean> {
   else if (session.stateFor(id)?.status === 'error') {
     emit('rowSaveError', row, session.errorFor(id))
   }
+  restoreFocus(id)
   return saved
 }
+
+/**
+ * Puts the caret back on the cursor cell once a save has settled.
+ *
+ * The editor unmounts while its row saves (`isEditable` is false during
+ * `saving`), so a focused input is removed from the document and focus falls
+ * to `<body>`. Only that case is repaired: focus that moved to something real
+ * — the search box, say — is the user's, and a cursor that has already moved
+ * off the saved row (Enter, Tab) is left where it went.
+ */
+function restoreFocus(id: RowId): void {
+  // After the render, not before it: a failed save remounts the editor, which
+  // takes the focus itself, and pulling the caret to the cell first would blur
+  // that editor into a second commit.
+  void nextTick(() => {
+    const cursor = props.cursor
+    if (!cursor || cursor.position.value?.rowId !== id) return
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    cursor.requestFocus()
+  })
+}
+
+// `DataTable`'s paste saves through the same guard and emits as every other
+// commit, rather than through a second copy of them.
+defineExpose({ commitRow })
 
 /**
  * What a closed cell shows.

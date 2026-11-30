@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, shallowRef } from 'vue'
 import DataTable from '../src/components/preset/DataTable.vue'
@@ -35,15 +35,18 @@ const columns: ColumnDef<Person>[] = personColumns.map((column) => {
 
 type SessionOptions = Partial<Parameters<typeof useRowEditing<Person>>[2]>
 
-function mountTable(options: { editable?: boolean; session?: SessionOptions } = {}) {
+function mountTable(
+  options: { editable?: boolean; session?: SessionOptions; props?: Record<string, unknown> } = {},
+) {
   const rows = shallowRef<Person[]>([...people])
   const saves: RowChange<Person>[] = []
+  let session!: ReturnType<typeof useRowEditing<Person>>
 
   const Host = defineComponent({
     setup() {
       const state = useTableState({ pageSize: 25 })
       const source = useLocalDataSource<Person>(rows, columns, state.query, { debounceMs: 0 })
-      const session = useRowEditing<Person>(source, columns, {
+      session = useRowEditing<Person>(source, columns, {
         save: async (change) => {
           saves.push(change)
         },
@@ -61,11 +64,12 @@ function mountTable(options: { editable?: boolean; session?: SessionOptions } = 
           // A table with a cursor and no editing session at all: copy must
           // still work, since copying is a read.
           ...(options.editable === false ? {} : { editing: session }),
+          ...options.props,
         })
     },
   })
 
-  return { wrapper: mount(Host, { attachTo: document.body }), rows, saves }
+  return { wrapper: mount(Host, { attachTo: document.body }), rows, saves, session: () => session }
 }
 
 type Wrapper = ReturnType<typeof mountTable>['wrapper']
@@ -201,6 +205,63 @@ describe('paste', () => {
     const input = cell(wrapper, 1, 'name').find('input')
     expect(input.exists()).toBe(true)
     expect(input.attributes('title')).toBe('Required')
+    wrapper.unmount()
+  })
+
+  it('saves the number a copy of a formatted cell put on the clipboard', async () => {
+    const { wrapper, rows, saves } = mountTable()
+    const { read } = await clipboardAt(wrapper, 1, 'salary', 'copy')
+    expect(read()).toBe('$120,000')
+
+    // Row 2 holds a different salary: pasting into row 1 would be an empty
+    // patch and save nothing.
+    await clipboardAt(wrapper, 2, 'salary', 'paste', read())
+
+    expect(saves).toHaveLength(1)
+    expect(saves[0]!.patch).toEqual({ salary: 120000 })
+    expect(rows.value[1]!.salary).toBe(120000)
+    wrapper.unmount()
+  })
+
+  it('emits rowSaved once when the pasted save resolves', async () => {
+    const onRowSaved = vi.fn()
+    const onRowSaveError = vi.fn()
+    const { wrapper } = mountTable({ props: { onRowSaved, onRowSaveError } })
+    await clipboardAt(wrapper, 1, 'salary', 'paste', '150000')
+
+    expect(onRowSaved).toHaveBeenCalledTimes(1)
+    expect(onRowSaveError).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('emits rowSaveError once when the pasted save rejects', async () => {
+    const onRowSaved = vi.fn()
+    const onRowSaveError = vi.fn()
+    const { wrapper } = mountTable({
+      props: { onRowSaved, onRowSaveError },
+      session: {
+        save: async () => {
+          throw new Error('Simulated server error (503)')
+        },
+      },
+    })
+    await clipboardAt(wrapper, 1, 'salary', 'paste', '150000')
+
+    expect(onRowSaveError).toHaveBeenCalledTimes(1)
+    expect(onRowSaved).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('fills a draft that is already open and leaves the save to the user', async () => {
+    const { wrapper, saves, session } = mountTable({ session: { mode: 'row' } })
+    session().begin(people[0]!, 'salary')
+    await nextTick()
+    await clipboardAt(wrapper, 1, 'salary', 'paste', '150000')
+
+    expect(saves).toEqual([])
+    const salary = columns.find((column) => column.id === 'salary')!
+    expect(session().inputFor(people[0]!, salary)).toBe('150000')
+    expect(session().isEditing(1)).toBe(true)
     wrapper.unmount()
   })
 
