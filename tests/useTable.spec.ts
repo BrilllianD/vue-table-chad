@@ -4,6 +4,7 @@ import { useTable, type UseTableOptions } from '../src/core/useTable'
 import { ru } from '../src/locales'
 import type { TableLabels } from '../src/core/labels'
 import { useLocalDataSource } from '../src/core/useLocalDataSource'
+import { useInfiniteDataSource } from '../src/core/useInfiniteDataSource'
 import { useServerDataSource } from '../src/core/useServerDataSource'
 import { useTableState } from '../src/core/useTableState'
 import { valuesFilter } from '../src/core/filters/model'
@@ -81,6 +82,23 @@ describe('useTable blank group label', () => {
 })
 
 describe('useTable without a component', () => {
+  it('gives a source that owns its paging a one-page pager', async () => {
+    const scope = effectScope()
+    const { table, source } = scope.run(() => {
+      const state = useTableState({ pageSize: 10 })
+      const source = useInfiniteDataSource<Person>(
+        async () => ({ rows: people, total: 250 }),
+        state.query,
+      )
+      const table = useTable<Person>({ columns: () => personColumns, source: () => source, state })
+      return { table, source }
+    })!
+    await vi.waitFor(() => expect(source.total.value).toBe(250))
+
+    expect(table.pagination.pageCount.value).toBe(1)
+    scope.stop()
+  })
+
   it('assembles a context from nothing but options', () => {
     const { table, dispose } = setup()
 

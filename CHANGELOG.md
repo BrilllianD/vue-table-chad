@@ -7,6 +7,7 @@ Releases up to 0.6.0 are described in their `Release version` commits
 
 - Fix: a server-backed table whose page lies past the end of a shrunken result now moves to the last page instead of showing an empty body under the old count; a failed fetch with `keepPreviousData: false` clears the total with the rows; a virtual server table no longer refetches the same rows after a filter; a pager ellipsis never stands for a single page. (#24)
 - Fix: `useAsyncOptions` labels every id a cell holds: a second label lookup no longer aborts the first and leaves its cells showing raw ids, and a lookup that failed is retried the next time a cell reads the id. (#29)
+- Fix: `useInfiniteDataSource` starts the list over when its `pageSize` changes instead of fetching overlapping offsets, ends the list on an empty page even when `total` says more, and cancels an in-flight page when the query changes so a late append cannot skip pages of the new query; it declares the new optional `DataSource.ownsPaging`, so `useTable` gives it a one-page pager without `virtual`. (#25)
 
 ## 0.7.1
 

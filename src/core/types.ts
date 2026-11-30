@@ -657,7 +657,10 @@ export interface FetchResult<TRow> {
  * consume this and never learn which implementation they were handed.
  */
 export interface DataSource<TRow = Record<string, unknown>> {
-  /** Rows for the current page only, ready to render. */
+  /**
+   * Rows for the current page only, ready to render — or every row loaded so
+   * far, when `ownsPaging` is true.
+   */
   rows: Readonly<Ref<TRow[]>> | ComputedRef<TRow[]>
   /** Row count after filtering — drives pagination. */
   total: Readonly<Ref<number>> | ComputedRef<number>
@@ -689,6 +692,13 @@ export interface DataSource<TRow = Record<string, unknown>> {
   ) => Map<string, Record<string, AggregateResult<TRow>>>
   /** True for server sources; lets the UI warn that facets are remote. */
   readonly remote: boolean
+  /**
+   * True for a source that advances itself, like the infinite one.
+   *
+   * Such a source ignores `query.page` and `query.pageSize`, so `useTable` gives
+   * it a one-page pager. Absent means false.
+   */
+  readonly ownsPaging?: boolean
 }
 
 /* ------------------------------------------------------------------ *

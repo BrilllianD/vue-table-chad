@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick } from 'vue'
+import { effectScope, nextTick, ref } from 'vue'
 import { useInfiniteDataSource } from '../src/core/useInfiniteDataSource'
 import { useTableState } from '../src/core/useTableState'
 import { valuesFilter } from '../src/core/filters/model'
@@ -242,6 +242,77 @@ describe('useInfiniteDataSource', () => {
 
     expect(source.rows.value).toHaveLength(100)
     expect(calls[calls.length - 1]).toEqual({ page: 1, pageSize: 100 })
+    dispose()
+  })
+
+  it('starts the list over when the page size changes, so offsets never overlap', async () => {
+    const { fetcher, calls } = pagedServer()
+    const size = ref(100)
+    const { source, dispose } = setup(fetcher, { pageSize: size })
+    await vi.waitFor(() => expect(source.rows.value).toHaveLength(100))
+    source.loadMore()
+    await vi.waitFor(() => expect(source.rows.value).toHaveLength(200))
+
+    size.value = 50
+    // The reset is in flight, so this is a no-op rather than page 3 at size 50.
+    source.loadMore()
+    await vi.waitFor(() => expect(source.loading.value).toBe(false))
+    source.loadMore()
+    await vi.waitFor(() => expect(source.rows.value).toHaveLength(100))
+    await vi.waitFor(() => expect(source.loading.value).toBe(false))
+
+    const ids = source.rows.value.map((row) => row.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(calls[calls.length - 1]).toEqual({ page: 2, pageSize: 50 })
+    dispose()
+  })
+
+  it('ends the list on an empty page, whatever total says', async () => {
+    const server = pagedServer()
+    const fetcher = async (params: FetchParams): Promise<FetchResult<Row>> => {
+      if (params.query.page === 3) {
+        server.calls.push({ page: 3, pageSize: params.query.pageSize })
+        return { rows: [], total: TOTAL }
+      }
+      return server.fetcher(params)
+    }
+    const { source, dispose } = setup(fetcher)
+    await vi.waitFor(() => expect(source.rows.value).toHaveLength(100))
+    source.loadMore()
+    await vi.waitFor(() => expect(source.rows.value).toHaveLength(200))
+    source.loadMore()
+    await vi.waitFor(() => expect(server.calls).toHaveLength(3))
+    await vi.waitFor(() => expect(source.loading.value).toBe(false))
+
+    expect(source.hasMore.value).toBe(false)
+    source.loadMore()
+    expect(server.calls).toHaveLength(3)
+    dispose()
+  })
+
+  it('cancels an in-flight page on reset, so a late append cannot skip pages', async () => {
+    const server = pagedServer()
+    const pages: number[] = []
+    let release!: (result: FetchResult<Row>) => void
+    let call = 0
+    const fetcher = (params: FetchParams): Promise<FetchResult<Row>> => {
+      call += 1
+      pages.push(params.query.page)
+      if (call === 2) return new Promise((resolve) => (release = resolve))
+      if (call === 3) return Promise.reject(new Error('reset failed'))
+      return server.fetcher(params)
+    }
+    const { source, state, dispose } = setup(fetcher)
+    await vi.waitFor(() => expect(source.rows.value).toHaveLength(100))
+
+    source.loadMore()
+    state.setFilter('department', valuesFilter(['Engineering']))
+    release({ rows: Array.from({ length: 100 }, (_, id) => ({ id: 100 + id })), total: TOTAL })
+    await vi.waitFor(() => expect(source.error.value).toBeInstanceOf(Error))
+
+    expect(source.rows.value).not.toHaveLength(200)
+    source.loadMore()
+    expect(pages[pages.length - 1]).toBe(1)
     dispose()
   })
 })

@@ -766,7 +766,13 @@ export function useTable<TRow>(
 
   const pagination = usePagination(
     () => state.page.value,
-    () => state.pageSize.value,
+    // The pager's page size, not `state.pageSize`, so the query stays what was
+    // asked for and the source still ignores it. `Math.max(1, …)` covers the 0 a
+    // server source reports before its first answer.
+    () =>
+      options.source().ownsPaging
+        ? Math.max(1, options.source().total.value)
+        : state.pageSize.value,
     () => options.source().total.value,
     { siblingCount: () => options.siblingCount?.(), onChange: pagedState.setPage },
   )

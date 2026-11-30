@@ -63,7 +63,8 @@ export interface InfiniteDataSource<TRow> extends DataSource<TRow> {
  * - **It owns its paging.** `query.page` and `query.pageSize` are ignored,
  *   because virtual mode writes the dataset's length into the second one and
  *   the pager is not what advances this source. Each request asks for the page
- *   after the last one that arrived.
+ *   after the last one that arrived. It declares this as `ownsPaging`, so
+ *   `useTable` gives it a one-page pager.
  * - **`rows` is every row loaded so far, and `total` is the server's count of
  *   the rows that match.** They differ, on purpose: `total` is what a header
  *   says and what `aria-rowcount` needs, and `loaded` is how far down the list
@@ -94,6 +95,8 @@ export function useInfiniteDataSource<TRow>(
   const hasLoaded = ref(false)
   /** The page a *further* request would ask for. 1 means nothing has arrived. */
   const nextPage = ref(1)
+  /** An empty page arrived: the server has nothing more, whatever `total` says. */
+  const exhausted = ref(false)
 
   let timer: ReturnType<typeof setTimeout> | undefined
   let controller: AbortController | undefined
@@ -133,6 +136,7 @@ export function useInfiniteDataSource<TRow>(
     if (!append) {
       rows.value = []
       hasLoaded.value = false
+      exhausted.value = false
     }
 
     try {
@@ -143,6 +147,7 @@ export function useInfiniteDataSource<TRow>(
       // one it holds would change the list without telling anyone.
       rows.value = append ? [...rows.value, ...result.rows] : result.rows
       total.value = result.total
+      exhausted.value = result.rows.length === 0
       nextPage.value = page + 1
       error.value = null
       hasLoaded.value = true
@@ -162,7 +167,10 @@ export function useInfiniteDataSource<TRow>(
 
   /** Back to one page of the new shape, which is what a filter change means. */
   function reset(delay: number): void {
-    if (timer !== undefined) clearTimeout(timer)
+    // Abort what is in flight, not only the timer: a request from the old shape
+    // landing during the debounce would append the old list's page and set
+    // `nextPage` past pages the new query never fetched.
+    cancelPending()
     nextPage.value = 1
     if (delay <= 0) {
       timer = undefined
@@ -175,7 +183,11 @@ export function useInfiniteDataSource<TRow>(
     }, delay)
   }
 
-  const hasMore = computed(() => !hasLoaded.value || rows.value.length < total.value)
+  // `exhausted` because an overstated or estimated `total` would otherwise ask
+  // for empty pages forever.
+  const hasMore = computed(
+    () => !hasLoaded.value || (!exhausted.value && rows.value.length < total.value),
+  )
 
   function loadMore(): void {
     // Both guards matter to a scroll handler, which will call this on every
@@ -185,6 +197,17 @@ export function useInfiniteDataSource<TRow>(
     if (!hasMore.value) return
     void run(nextPage.value, true)
   }
+
+  // `sync` so a `loadMore` in the same tick cannot use the new size against
+  // offsets counted in the old one.
+  watch(
+    pageSize,
+    () => {
+      if (sequence === 0) return // nothing requested yet; the first request reads the new size
+      reset(0)
+    },
+    { flush: 'sync' },
+  )
 
   let lastShape = shapeKey(toValue(query))
 
@@ -228,5 +251,6 @@ export function useInfiniteDataSource<TRow>(
     loaded: computed(() => rows.value.length),
     loadMore,
     remote: true,
+    ownsPaging: true,
   }
 }

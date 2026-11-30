@@ -93,9 +93,10 @@ The obligations that go beyond the types:
   Left unimplemented, a group header degrades to the count of the rows it was handed, which is right
   for a page and understated for a group split across two.
 - **`remote`** is not decoration: the filter panel uses it to say facets come from the server.
+- **`ownsPaging`** is optional, and true for a source that advances itself. Such a source ignores `query.page` and `query.pageSize` and its `rows` is every row loaded so far, so `useTable` gives it a one-page pager instead of one that offers pages changing nothing.
 
 `useLocalDataSource`, `useServerDataSource` and `useInfiniteDataSource` all satisfy this, so swapping
-one for another changes nothing above them. The local one widens it — `filteredRows`, a synchronous
+one for another changes nothing above them. The infinite one's `rows` is every loaded row rather than a page, which it declares as `ownsPaging`. The local one widens it — `filteredRows`, a synchronous
 `facetsSync`, and both group methods non-optional, because it holds every row. See
 [Local, server and infinite data](./data-sources.md) for what each adds.
 

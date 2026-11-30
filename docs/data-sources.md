@@ -76,7 +76,12 @@ else follows from it: a page **adds to** the list rather than replacing it.
 
 - **It owns its paging.** `query.page` and `query.pageSize` are ignored — `virtual` writes the
   dataset's length into the second one, and a source that read it would ask the server for
-  everything at once. `pageSize` is an option of its own, defaulting to `INFINITE_PAGE_SIZE`.
+  everything at once. `pageSize` is an option of its own, defaulting to `INFINITE_PAGE_SIZE`; a
+  changed value restarts the list, because offsets counted in the old size mean nothing in the new
+  one. The source declares this as `ownsPaging`, so without `virtual` `useTable` gives it a one-page
+  pager.
+- **An empty page ends the list.** If the server returns no rows, `hasMore` turns false even when
+  `total` says more, so an overstated count cannot ask for empty pages forever.
 - **`rows` and `total` are different numbers.** `rows` is what has been loaded, `total` is what the
   server says matches; `loaded` and `hasMore` are the two derived from them. That is what makes the
   scrollbar grow as you go: it describes the list you have.
