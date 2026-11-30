@@ -238,7 +238,7 @@ describe('useTable over a hand-rolled source that declares filteredRows', () => 
         refresh: () => {},
         facets: () => Promise.resolve([]),
         remote: false,
-      } as unknown as DataSource<Person>
+      } satisfies DataSource<Person>
       return useTable<Person>({
         columns: () => personColumns,
         source: () => source,

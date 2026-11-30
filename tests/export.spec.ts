@@ -203,10 +203,13 @@ describe('exportRows', () => {
       facets: () => Promise.resolve([]),
       remote: false,
     } as unknown as DataSource<Person>
-    const text = await exportRows(custom, personColumns, { header: false })
-    expect(lines(text)).toHaveLength(people.length)
-    expect(warn).not.toHaveBeenCalled()
-    warn.mockRestore()
+    try {
+      const text = await exportRows(custom, personColumns, { header: false })
+      expect(lines(text)).toHaveLength(people.length)
+      expect(warn).not.toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it('prefers fetchAll over a local source, so a caller can override the set', async () => {
