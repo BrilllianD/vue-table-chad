@@ -26,8 +26,10 @@
  *     `nextPosition` would be reading a row list its caller was about to
  *     replace.
  *   - **A move that changes nothing returns `undefined`.** The caller then
- *     writes no state, so holding ArrowDown at the last row re-renders exactly
- *     zero times.
+ *     writes no position, so holding ArrowDown at the last row moves nothing
+ *     and re-renders no cell; it still makes a focus request
+ *     (`useCellCursor`'s `move` bumps `focusRequests` either way, so the ring
+ *     is pulled back into view after a scroll away).
  */
 import type { CellEditorKind, RowId } from './types'
 

@@ -163,5 +163,5 @@ export const OPERATOR_LABELS: Record<ConditionOperator, string> = DEFAULT_LABELS
 
 /** The operator a fresh rule on this type starts with. */
 export function defaultOperator(type: ColumnDataType): ConditionOperator {
-  return operatorsFor(type)[0]!
+  return operatorsFor(type)[0]! // operatorsFor() returns a non-empty list for every type
 }

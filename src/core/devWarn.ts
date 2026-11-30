@@ -60,7 +60,14 @@ export const devChecksEnabled = (): boolean => {
  * Messages already emitted, so a warning raised inside a computed does not
  * repeat on every re-evaluation. Keyed by the full message: two columns with
  * different duplicate ids are two different problems and both deserve saying.
+ *
+ * The set is process-wide, so under SSR in development it is shared by every
+ * request, and messages can carry caller ids (the unknown-sort warning carries
+ * URL-restored column ids). Past `SEEN_LIMIT` it is cleared rather than evicted
+ * per entry, because a warning said twice in a dev server costs nothing and an
+ * LRU costs code.
  */
+export const SEEN_LIMIT = 500
 const seen = new Set<string>()
 
 /** Forgets what has been warned about. Exported for tests, which need each case fresh. */
@@ -71,13 +78,14 @@ export function resetDevWarnings(): void {
 /**
  * Warns once per distinct message, in development only.
  *
- * Silent in production, and cheap there: the `isDev()` call is the whole cost,
+ * Silent in production, and cheap there: the `devChecksEnabled()` call is the whole cost,
  * and a consumer's bundler that replaces `process.env.NODE_ENV` removes even
  * that along with the call site.
  */
 export function devWarn(message: string): void {
   if (!devChecksEnabled()) return
   if (seen.has(message)) return
+  if (seen.size >= SEEN_LIMIT) seen.clear()
   seen.add(message)
   console.warn(`[vue-table-chad] ${message}`)
 }

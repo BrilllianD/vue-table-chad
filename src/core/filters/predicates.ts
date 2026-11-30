@@ -134,27 +134,16 @@ export function matchesRule(raw: unknown, rule: ConditionRule, type: ColumnDataT
  * callers rely on this so a half-built filter never blanks the table.
  */
 export function matchesFilter(raw: unknown, filter: ColumnFilter, type: ColumnDataType = 'text'): boolean {
-  if (filter.kind === 'values') {
-    if (filter.include === null) return true
-    const value = toFilterValue(raw, type)
-    if (value === null) return filter.includeBlanks
-    const allowed = new Set(filter.include.map(facetKey))
-    return allowed.has(facetKey(value))
-  }
-
-  const rules = filter.rules.filter((rule) => !isIncompleteRule(rule, type))
-  if (rules.length === 0) return true
-  return filter.op === 'or'
-    ? rules.some((rule) => matchesRule(raw, rule, type))
-    : rules.every((rule) => matchesRule(raw, rule, type))
+  return compileFilter(filter, type)(raw)
 }
 
 /**
  * Pre-builds a filter into a predicate once, instead of rebuilding its value
  * set per row.
  *
- * `matchesFilter` rebuilds that set on every call, which is O(rows × values)
- * on a 10k-row local dataset.
+ * One value is `matchesFilter`, which compiles and applies once. A caller
+ * testing many values compiles once and reuses the predicate, because building
+ * the value set per call is O(rows × values) on a 10k-row dataset.
  */
 export function compileFilter(
   filter: ColumnFilter,

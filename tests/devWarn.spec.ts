@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { effectScope, ref, shallowRef } from 'vue'
 import { useColumns, useLocalDataSource, useTable, useTableState, type ColumnDef } from '@brillliand/vue-table-chad'
-import { resetDevWarnings } from '../src/core/devWarn'
+import { devWarn, resetDevWarnings, SEEN_LIMIT } from '../src/core/devWarn'
 import { people, personColumns, type Person } from './fixtures'
 
 /**
@@ -155,5 +155,17 @@ describe('a table built without a state', () => {
     const { dispose } = build(true)
     expect(messages().join('\n')).not.toContain('no `state` was passed')
     dispose()
+  })
+})
+
+describe('the memory of what was warned', () => {
+  it('forgets what it said once the memory is full, so it cannot grow without bound', () => {
+    devWarn('first')
+    devWarn('first')
+    expect(warn).toHaveBeenCalledTimes(1)
+    for (let i = 0; i < SEEN_LIMIT; i++) devWarn(`distinct ${i}`)
+    devWarn('first')
+    // 'first' once, SEEN_LIMIT distinct, then 'first' again after the memory was cleared.
+    expect(warn).toHaveBeenCalledTimes(SEEN_LIMIT + 2)
   })
 })

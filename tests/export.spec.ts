@@ -115,12 +115,15 @@ describe('toDelimited columnIds', () => {
 
   it('drops an id naming no column, and warns', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const text = toDelimited(people.slice(0, 1), personColumns, {
-      columnIds: ['name', 'nope'],
-    })
-    expect(lines(text)[0]).toBe('Name')
-    expect(warn).toHaveBeenCalled()
-    warn.mockRestore()
+    try {
+      const text = toDelimited(people.slice(0, 1), personColumns, {
+        columnIds: ['name', 'nope'],
+      })
+      expect(lines(text)[0]).toBe('Name')
+      expect(warn).toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
   })
 })
 
@@ -176,19 +179,22 @@ describe('exportRows', () => {
 
   it('falls back to the page and warns when a remote source has no fetchAll', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const remote = {
-      rows: { value: [people[0]!] },
-      total: { value: 7 },
-      loading: { value: false },
-      error: { value: null },
-      refresh: () => {},
-      facets: () => Promise.resolve([]),
-      remote: true,
-    } as unknown as DataSource<Person>
-    const text = await exportRows(remote, personColumns, { header: false })
-    expect(lines(text)).toHaveLength(1)
-    expect(warn).toHaveBeenCalled()
-    warn.mockRestore()
+    try {
+      const remote = {
+        rows: { value: [people[0]!] },
+        total: { value: 7 },
+        loading: { value: false },
+        error: { value: null },
+        refresh: () => {},
+        facets: () => Promise.resolve([]),
+        remote: true,
+      } as unknown as DataSource<Person>
+      const text = await exportRows(remote, personColumns, { header: false })
+      expect(lines(text)).toHaveLength(1)
+      expect(warn).toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it('exports the filteredRows of a hand-rolled source without fetchAll or a warning', async () => {
