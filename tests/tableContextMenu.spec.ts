@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import DataTable from '../src/components/preset/DataTable.vue'
@@ -540,13 +540,51 @@ describe('TableContextMenu focus and clipboard', () => {
     )
   }
 
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  afterEach(() => {
+    if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard)
+    else delete (navigator as { clipboard?: unknown }).clipboard
+  })
+
+  it('returns focus to the cell after a custom slot item closes the menu from the keyboard', async () => {
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          state = useTableState({ pageSize: 10 })
+          const source = useLocalDataSource<Person>(people, personColumns, state.query, {
+            debounceMs: 0,
+          })
+          return () =>
+            h(
+              DataTable as never,
+              { columns: personColumns, source, state, contextMenu: true, cellCursor: true },
+              {
+                contextMenu: ({ close }: { close: () => void }) =>
+                  h(
+                    'button',
+                    { class: 'vt-context-item', role: 'menuitem', 'data-action': 'audit', onClick: close },
+                    'audit',
+                  ),
+              },
+            )
+        },
+      }),
+      { attachTo: document.body },
+    )
+    await settle()
+    const target = cell(1, 'salary')
+    shiftF10(target)
+    await settle()
+
+    itemFor('audit').click()
+    await settle()
+
+    expect(panel()).toBeNull()
+    expect(document.activeElement).toBe(target)
+    wrapper.unmount()
+  })
+
   it('records no unhandled rejection when the clipboard write is refused', async () => {
-    const unhandled: unknown[] = []
-    const onUnhandled = (event: PromiseRejectionEvent) => {
-      unhandled.push(event.reason)
-      event.preventDefault()
-    }
-    window.addEventListener('unhandledrejection', onUnhandled)
     // happy-dom does not surface the runtime's unhandled rejection to the case, so the rejection
     // is observed directly: a handler must be attached to it (`catch`) for it not to escape.
     const rejection = Promise.reject(new Error('denied'))
@@ -563,9 +601,7 @@ describe('TableContextMenu focus and clipboard', () => {
 
     expect(writeText).toHaveBeenCalled()
     expect(handled).toHaveBeenCalled()
-    expect(unhandled).toEqual([])
     expect(panel()).toBeNull()
-    window.removeEventListener('unhandledrejection', onUnhandled)
     wrapper.unmount()
   })
 
@@ -594,8 +630,9 @@ describe('TableContextMenu focus and clipboard', () => {
     shiftF10(target)
     await settle()
 
-    // Copy, not a sort: a sort re-renders the rows and takes the anchor cell out of the document,
-    // which `returnFocus` rightly leaves alone.
+    // Copy, not a sort: rows are keyed, so a sort moves the cell rather than replacing it, but it
+    // can push the row off the rendered page, and the anchor is then detached, which
+    // `returnFocus` rightly leaves alone.
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: vi.fn().mockResolvedValue(undefined) },
       configurable: true,

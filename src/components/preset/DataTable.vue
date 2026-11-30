@@ -1635,20 +1635,14 @@ function onPaste(
         :row-id="openMenu?.target.rowId"
         @update:open="(open) => !open && (openMenu = null)"
       >
-        <template v-if="$slots.contextMenu">
+        <template #default="menu">
           <!--
-            One `v-bind` object rather than three bindings: a slot's props are
-            passed under the names they are written with, and `:row-id` would
-            hand the consumer a `row-id` key to destructure.
+            The primitive's own slot props, `close` included: that `close` returns
+            focus to the anchor cell, which a bare `openMenu = null` would skip and
+            leave a keyboard user on `<body>`. The primitive binds one object, so
+            `columnId` and `rowId` arrive under the names a consumer destructures.
           -->
-          <slot
-            name="contextMenu"
-            v-bind="{
-              columnId: openMenu?.target.columnId,
-              rowId: openMenu?.target.rowId,
-              close: () => (openMenu = null),
-            }"
-          />
+          <slot v-if="$slots.contextMenu" name="contextMenu" v-bind="menu" />
         </template>
       </TableContextMenu>
 
