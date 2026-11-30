@@ -123,6 +123,21 @@ const sample = useVirtualRows(() => source.rows.value, {
   viewportHeight: 400,
   enabled: () => virtual.value,
 })
+/**
+ * The sample is fed the scroll offset of the very box it describes: the table's
+ * own scroll parent, found through `tableBox`. A passive listener, one number
+ * written per event — the composable floors it to a row, so a scroll that does
+ * not move the window propagates nothing.
+ */
+let sampledBox: Element | null = null
+function onSampleScroll(event: Event): void {
+  sample.setScrollOffset((event.currentTarget as HTMLElement).scrollTop)
+}
+onMounted(() => {
+  sampledBox = tableBox.value?.querySelector('.vt-scroll') ?? null
+  sampledBox?.addEventListener('scroll', onSampleScroll, { passive: true })
+})
+onUnmounted(() => sampledBox?.removeEventListener('scroll', onSampleScroll))
 const sampleWindow = computed(() => ({
   start: sample.start.value,
   end: sample.end.value,

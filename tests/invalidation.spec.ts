@@ -1228,9 +1228,12 @@ describe('what an interaction is allowed to recompute', () => {
       expect(h.virtual.items.value[0]).not.toBe(firstBefore)
 
       // The shipped resize after the search re-sizes the page and re-filters nothing.
+      const sortsBefore = counters.sort
       await nextTick()
+      h.source.rows.value
       expect(h.state.pageSize.value).toBe(h.source.total.value)
       expect(counters.filter).toBe(1)
+      expect(counters.sort).toBe(sortsBefore)
       h.stop()
     })
   })

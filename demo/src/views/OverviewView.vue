@@ -116,8 +116,15 @@ function onExport(payload: TableExportPayload): void {
  * `downloadText` hands it to the browser as a file; the toolbar button is these
  * two calls with the `@export` event between them.
  */
+const exportError = ref('')
+
 async function exportByHand(): Promise<void> {
-  downloadText('employees-by-hand.csv', await exportRows(source, tableColumns.value))
+  exportError.value = ''
+  try {
+    downloadText('employees-by-hand.csv', await exportRows(source, tableColumns.value))
+  } catch (error) {
+    exportError.value = error instanceof Error ? error.message : String(error)
+  }
 }
 
 /** Rows are keyed by `id` by default; this shows the hook for anything else. */
@@ -377,6 +384,7 @@ function forgetLayout(): void {
 
     <p>
       <button type="button" @click="exportByHand()">Export CSV from outside the table</button>
+      <span v-if="exportError" class="hint" role="alert"> Export failed: {{ exportError }}</span>
     </p>
 
     <StateInspector label="QueryState emitted by @update:query" :value="lastQuery" />

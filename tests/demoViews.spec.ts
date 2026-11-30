@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { createQueryState, useServerDataSource } from '@brillliand/vue-table-chad'
+import { DEFAULT_LABELS, createQueryState, useServerDataSource } from '@brillliand/vue-table-chad'
 import ComposedView from '../demo/src/views/ComposedView.vue'
+import LabelsView from '../demo/src/views/LabelsView.vue'
 import HeadlessView from '../demo/src/views/HeadlessView.vue'
 import EditingView from '../demo/src/views/EditingView.vue'
 import OverviewView from '../demo/src/views/OverviewView.vue'
@@ -50,6 +51,24 @@ describe('VirtualView', () => {
     wrapper.unmount()
     wrapper = undefined
     expect(vi.getTimerCount()).toBe(baseline)
+  })
+
+  it('moves the sampled window when the table box scrolls', async () => {
+    wrapper = mount(VirtualView, { attachTo: document.body })
+    const inspector = (): { start: number } =>
+      JSON.parse(
+        wrapper!
+          .findAll('details.inspector')
+          .find((node) => node.find('summary').text() === 'useVirtualRows over the rows held now')!
+          .find('pre')
+          .text(),
+      ) as { start: number }
+    expect(inspector().start).toBe(0)
+
+    const box = wrapper.find('.vt-scroll')
+    ;(box.element as HTMLElement).scrollTop = 38 * 500
+    await box.trigger('scroll')
+    expect(inspector().start).toBeGreaterThan(0)
   })
 })
 
@@ -382,5 +401,19 @@ describe('accessible state', () => {
     option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     await wrapper.vm.$nextTick()
     expect(option.getAttribute('aria-selected')).toBe('true')
+  })
+})
+
+describe('LabelsView', () => {
+  it('prints the merged pagination label from the injected labels, not the English fallback', async () => {
+    wrapper = mount(LabelsView, { attachTo: document.body })
+    await wrapper.find('select').setValue('ru')
+
+    const injected = wrapper.find('[data-test="labels-injected"]').text()
+    const keyed = wrapper.find('[data-test="labels-keyed"]').text()
+    expect(injected).not.toBe('')
+    expect(injected).not.toBe(DEFAULT_LABELS.pagination)
+    // The same string by the raw key, not an empty <code>.
+    expect(keyed).toBe(injected)
   })
 })

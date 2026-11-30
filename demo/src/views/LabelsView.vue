@@ -19,7 +19,6 @@ import {
   computed,
   createApp,
   h,
-  inject,
   onBeforeUnmount,
   onMounted,
   ref,
@@ -29,13 +28,11 @@ import {
 import {
   DEFAULT_LABELS,
   DataTable,
-  TableLabelsKey,
   TablePagination,
   createTable,
   mergeLabels,
   provideTableLabels,
   useLocalDataSource,
-  useTableLabels,
   useTableState,
   type TableLabels,
   type TableState,
@@ -45,6 +42,7 @@ import { employeeColumns } from '../columns'
 import { employees, type Employee } from '../data/dataset'
 import DemoSection from '../components/DemoSection.vue'
 import ControlGroup from '../components/ControlGroup.vue'
+import LabelsReadout from '../components/LabelsReadout.vue'
 
 const rows = shallowRef(employees.slice(0, 240))
 const state: TableState = useTableState({ pageSize: 10 })
@@ -103,13 +101,6 @@ const merged = computed(() => mergeLabels(overrides.value))
  * the locale re-renders them with no remount.
  */
 provideTableLabels(merged)
-
-/** And back out again — what a primitive sees when it asks. */
-const injected = useTableLabels()
-
-/** The same thing by the raw key, for a consumer whose own default is not English. */
-const injectedByKey = inject(TableLabelsKey, undefined)
-const keyedPagination = computed(() => injectedByKey?.value.pagination)
 
 /**
  * The app-wide route, shown by running it: a second Vue app, mounted into the
@@ -221,11 +212,7 @@ const sampled = computed(() => [
           :total="standaloneTotal"
           @update:page="standalonePage = $event"
         />
-        <p class="hint">
-          <code>useTableLabels().value.pagination</code> is
-          <code>{{ injected.pagination }}</code>, and injected straight off
-          <code>TableLabelsKey</code>: <code>{{ keyedPagination }}</code>
-        </p>
+        <LabelsReadout />
       </div>
 
       <div class="panel">

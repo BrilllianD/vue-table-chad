@@ -181,11 +181,19 @@ const dnd = useColumnDnd({
 })
 
 /** Which half of the chip the pointer is over decides the side of the drop. */
-function overChip(id: string, event: PointerEvent): void {
-  if (!dnd.dragging.value) return
+function overChip(
+  target: Pick<typeof dnd, 'dragging' | 'over'>,
+  id: string,
+  event: PointerEvent,
+): void {
+  if (!target.dragging.value) return
   const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  dnd.over(id, event.clientX < box.left + box.width / 2 ? 'before' : 'after')
+  target.over(id, event.clientX < box.left + box.width / 2 ? 'before' : 'after')
 }
+
+/** Stable references for the `WiredRoot` below: a `.slice()` in the template is a new array per render. */
+const ghostColumns = employeeColumns.slice(0, 4)
+const ghostRows = employees.slice(0, 3)
 
 const pinned = computed(() => columns.visible.value.filter((column) => column.pinned))
 </script>
@@ -282,18 +290,21 @@ const pinned = computed(() => columns.visible.value.filter((column) => column.pi
           :data-dragged="dnd.isDragged(column.id) || undefined"
           :data-drop="dnd.dropSideFor(column.id) || undefined"
           @pointerdown="dnd.start(column.id, $event)"
-          @pointermove="overChip(column.id, $event)"
+          @pointermove="overChip(dnd, column.id, $event)"
         >
           {{ column.header }}
         </span>
       </div>
-      <WiredRoot v-slot="{ table }" :columns="employeeColumns.slice(0, 4)" :rows="rows.slice(0, 3)">
+      <WiredRoot v-slot="{ table }" :columns="ghostColumns" :rows="ghostRows">
         <div class="chips">
           <span
             v-for="column in table.columns.visible.value"
             :key="column.id"
             class="chip"
+            :data-dragged="table.dnd.isDragged(column.id) || undefined"
+            :data-drop="table.dnd.dropSideFor(column.id) || undefined"
             @pointerdown="table.dnd.start(column.id, $event)"
+            @pointermove="overChip(table.dnd, column.id, $event)"
           >
             {{ column.header }}
           </span>

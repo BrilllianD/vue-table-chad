@@ -25,6 +25,8 @@ import StateInspector from '../components/StateInspector.vue'
 import WiredRoot from '../components/WiredRoot.vue'
 
 const rows = shallowRef(employees.slice(0, 200))
+/** A stable slice for `WiredRoot`: a `.slice()` in the template is a new array per render. */
+const wiredRows = shallowRef(employees.slice(0, 5))
 const state = useTableState({ pageSize: 8 })
 const source = useLocalDataSource<Employee>(rows, employeeColumns, state.query)
 
@@ -181,7 +183,7 @@ function onProbe(event: KeyboardEvent): void {
       </template>
     </DataTable>
 
-    <WiredRoot :columns="columns" :rows="rows.slice(0, 5)">
+    <WiredRoot :columns="columns" :rows="wiredRows">
       <p class="hint">
         <code>TableContextMenu</code> opened by hand, on the Department column of the first row,
         from a plain button. Everything the table's own menu offers is here, because the table's
