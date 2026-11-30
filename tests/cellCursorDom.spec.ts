@@ -617,7 +617,7 @@ describe('TableGrid', () => {
     wrapper.unmount()
   })
 
-  it('leaves a click on an ARIA button or a summary inside the cell to it', async () => {
+  it('leaves a click on an ARIA button or a summary inside the cell to it', () => {
     const cursor = cursorOver()
     const { wrapper, activated } = mountGrid(cursor)
     const cell = cellAt(wrapper, 1, 'city')
@@ -636,6 +636,34 @@ describe('TableGrid', () => {
 
     expect(activated).toEqual([])
     wrapper.unmount()
+  })
+
+  it('activates on a plain cell click even inside an interactive ancestor', async () => {
+    const ancestor = document.createElement('summary')
+    document.body.appendChild(ancestor)
+    const cursor = cursorOver()
+    const activated: unknown[] = []
+    const host = defineComponent({
+      setup() {
+        return () =>
+          h(
+            TableGrid,
+            { columns, cursor, onActivate: (position: unknown) => activated.push(position) },
+            () => [
+              h(
+                'tbody',
+                rows.map((row) => h(TableRow, { key: row.id as number, row, columns, cursor })),
+              ),
+            ],
+          )
+      },
+    })
+    const wrapper = mount(host, { attachTo: ancestor })
+
+    await cellAt(wrapper, 1, 'city').trigger('click')
+    expect(activated).toEqual([{ rowId: 1, columnId: 'city' }])
+    wrapper.unmount()
+    ancestor.remove()
   })
 
   it('handles only its own cells when another grid is nested in a row', async () => {

@@ -38,7 +38,7 @@ import {
 } from '../../core/cellCursor'
 import type { UseCellCursor } from '../../core/useCellCursor'
 import type { ResolvedColumn, RowId } from '../../core/types'
-import { INTERACTIVE_SELECTOR, isPlainLeftClick, resolveCellTarget } from '../interactive'
+import { hitsInteractiveWithin, isPlainLeftClick, resolveCellTarget } from '../interactive'
 
 const props = defineProps<{
   /** Overrides the injected columns, for standalone use. */
@@ -533,7 +533,7 @@ function onClick(event: MouseEvent): void {
    * The same rule the keyboard follows: `cursorCell` refuses a key press that
    * did not come from the `<td>` itself.
    */
-  if (target && target.closest(INTERACTIVE_SELECTOR)) return
+  if (target && hitsInteractiveWithin(target, cell)) return
   /*
    * The tail of a drag across the cell's text is a click too, and swallowing it
    * into an editor is how the selection the user just made disappears. Only a

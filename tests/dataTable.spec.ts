@@ -31,7 +31,7 @@ const columns = personColumns.map((column) =>
   column.id === 'name' ? { ...column, accessor: (row: Person) => row.name } : column,
 )
 
-function mountTable(props: Record<string, unknown> = {}) {
+function mountTable(props: Record<string, unknown> = {}, attachTo: Element = document.body) {
   const Host = defineComponent({
     setup() {
       const state = useTableState({ pageSize: 3 })
@@ -45,7 +45,7 @@ function mountTable(props: Record<string, unknown> = {}) {
       return () => h(DataTable as never, { columns, source, state, ...rest })
     },
   })
-  return mount(Host, { attachTo: document.body })
+  return mount(Host, { attachTo })
 }
 
 function bodyText(wrapper: ReturnType<typeof mountTable>): string[] {
@@ -1462,6 +1462,21 @@ describe('row-click selection', () => {
       .findAll('tbody tr')
       .flatMap((row, index) => (row.attributes('data-selected') ? [index] : []))
   }
+
+  it('selects on a modified cell click even inside an interactive ancestor', async () => {
+    // The row's own controls are left alone, but an ancestor's `closest` match
+    // is not a control of this row: a table in a <summary> must still select.
+    const ancestor = document.createElement('summary')
+    document.body.appendChild(ancestor)
+    const wrapper = mountTable({ selectable: true, rowClickSelect: true }, ancestor)
+
+    await wrapper.findAll('tbody tr')[1]!.find('td.vt-td:not(.vt-td-selection)').trigger('click', { ctrlKey: true })
+    await nextTick()
+
+    expect(selectedRowIndexes(wrapper)).toEqual([1])
+    wrapper.unmount()
+    ancestor.remove()
+  })
 
   it('extends a range on shift-click', async () => {
     const wrapper = mountTable({ selectable: true, rowClickSelect: true })

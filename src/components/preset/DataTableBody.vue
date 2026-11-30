@@ -25,7 +25,7 @@ import TableRow from '../primitives/TableRow.vue'
 import TableGroupRow from '../primitives/TableGroupRow.vue'
 import TableDetailRow from '../primitives/TableDetailRow.vue'
 import SelectionCheckbox from '../primitives/SelectionCheckbox.vue'
-import { INTERACTIVE_SELECTOR, isPlainLeftClick } from '../interactive'
+import { INTERACTIVE_SELECTOR, hitsInteractiveWithin, isPlainLeftClick } from '../interactive'
 import { useTableLabels } from '../../core/context'
 import type {
   DataSource,
@@ -418,8 +418,10 @@ function rowState(row: TRow): 'dirty' | 'saving' | 'error' | undefined {
  */
 function ownsItsClick(event: MouseEvent): boolean {
   const target = event.target
-  if (!(target instanceof Element)) return false
-  return Boolean(target.closest(`${INTERACTIVE_SELECTOR}, .vt-td-selection`))
+  const row = event.currentTarget
+  if (!(target instanceof Element) || !(row instanceof Element)) return false
+  // Bounded by the row: an ancestor the table is rendered in is not its control.
+  return hitsInteractiveWithin(target, row, `${INTERACTIVE_SELECTOR}, .vt-td-selection`)
 }
 
 /**

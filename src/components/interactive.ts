@@ -25,6 +25,24 @@ export const INTERACTIVE_SELECTOR =
   'button, input, select, textarea, a, label, summary, [contenteditable], [role="button"]'
 
 /**
+ * Whether `target` sits in an interactive element that lies inside `boundary`.
+ *
+ * A bare `target.closest(selector)` walks past the cell or row and finds an
+ * ancestor the grid is merely rendered in — a `<summary>`, a `<label>`, a
+ * `[role="button"]` card — and would then swallow every click as though a
+ * control of the table's own had owned it. The match only counts when
+ * `boundary` contains it.
+ */
+export function hitsInteractiveWithin(
+  target: Element,
+  boundary: Element,
+  selector: string = INTERACTIVE_SELECTOR,
+): boolean {
+  const hit = target.closest(selector)
+  return hit !== null && boundary.contains(hit)
+}
+
+/**
  * An unmodified click of the primary button — the only click that opens an
  * editor.
  *
