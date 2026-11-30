@@ -18,6 +18,7 @@
  */
 import type { CellEditorKind, ColumnDef, FilterValue, RowId } from './types'
 import { DEFAULT_LABELS, type TableLabels } from './labels'
+import { readValue } from './sorting'
 import { isBlank, toBoolean, toIsoDate, toNumber } from './utils/values'
 
 /** Error messages by column id — the shape both validators and a rejected save produce. */
@@ -130,12 +131,45 @@ export function isColumnEditable<TRow>(column: ColumnDef<TRow>, row: TRow): bool
 }
 
 /**
+ * A typed day, in the kind of value the cell already holds.
+ *
+ * An edit must not change what a cell is: a `Date` column that turned into a
+ * `YYYY-MM-DD` string after one edit would break every consumer that calls
+ * `getTime()` on it. And the picker only knows a day, so the time of day the
+ * user never saw is carried over from the previous value rather than reset to
+ * midnight. A time that falls in a DST gap on the new day shifts the way
+ * `Date` shifts it.
+ */
+function dateLike(input: unknown, previous: unknown): string | number | Date | undefined {
+  const day = toIsoDate(input)
+  if (day === undefined) return undefined
+  if (!(previous instanceof Date) && typeof previous !== 'number') return day
+  const [y = 0, m = 1, d = 1] = day.split('-').map(Number)
+  const before = new Date(previous)
+  const known = !Number.isNaN(before.getTime())
+  const next = new Date(
+    y,
+    m - 1,
+    d,
+    known ? before.getHours() : 0,
+    known ? before.getMinutes() : 0,
+    known ? before.getSeconds() : 0,
+    known ? before.getMilliseconds() : 0,
+  )
+  return previous instanceof Date ? next : next.getTime()
+}
+
+/**
  * Coerces what an editor produced into the column's own value: `column.parse`,
  * or the coercion its `type` implies.
  *
  * Blank input becomes `null` rather than a failure — the same collapse
  * `toFilterValue` makes, so a cleared cell and an absent one read alike.
  * `undefined` comes back only when a non-blank value will not coerce at all.
+ *
+ * On a `date` column the result keeps the cell's own kind: a `Date` cell gets
+ * a `Date` on the typed day at its old local time of day, a timestamp cell a
+ * timestamp, anything else the `YYYY-MM-DD` string.
  */
 export function parseCellInput<TRow>(
   input: unknown,
@@ -158,7 +192,7 @@ export function parseCellInput<TRow>(
     case 'number':
       return toNumber(input)
     case 'date':
-      return toIsoDate(input)
+      return dateLike(input, readValue(row, column))
     case 'boolean':
       return toBoolean(input)
     case 'enum':

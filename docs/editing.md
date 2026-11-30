@@ -83,6 +83,10 @@ the value somewhere nothing reads it back from. `applyCellValue` throws rather t
 | any column with `asyncOptions` | `async-select`, whatever its `type` |
 | anything else | `text` |
 
+A `date` column's default parse keeps the cell's kind: a `Date` cell gets a `Date` on the chosen day
+at its old local time of day, a timestamp cell a timestamp, anything else the `YYYY-MM-DD` string. A
+`column.parse` overrides it.
+
 `textarea` exists but is never derived; ask for it with `editor: 'textarea'`.
 
 The option labels come from `column.groupLabel` — the grouping label function, borrowed for a second

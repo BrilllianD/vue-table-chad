@@ -180,6 +180,54 @@ describe('parseCellInput', () => {
     expect(parseCellInput('maybe', column('active'), row)).toBeUndefined()
   })
 
+  describe('on a date column, the cell keeps its kind', () => {
+    interface Stamped {
+      id: number
+      at: Date | number | string | null
+    }
+    const at: ColumnDef<Stamped> = { id: 'at', header: 'At', type: 'date' }
+    const stamped = (value: Stamped['at']): Stamped => ({ id: 1, at: value })
+
+    it('returns a Date on the typed day at the old local time of day', () => {
+      const cell = stamped(new Date(2024, 0, 2, 15, 30))
+      const next = parseCellInput('2024-01-05', at, cell)
+      expect(next).toEqual(new Date(2024, 0, 5, 15, 30))
+      // A new object: the cell is not mutated.
+      expect(next).not.toBe(cell.at)
+      expect(cell.at).toEqual(new Date(2024, 0, 2, 15, 30))
+    })
+
+    it('returns a timestamp for a timestamp cell', () => {
+      const cell = stamped(new Date(2024, 0, 2, 15, 30).getTime())
+      expect(parseCellInput('2024-01-05', at, cell)).toBe(new Date(2024, 0, 5, 15, 30).getTime())
+    })
+
+    it('returns the day string for a string or empty cell', () => {
+      expect(parseCellInput('2024-01-05', at, stamped('2024-01-02'))).toBe('2024-01-05')
+      expect(parseCellInput('2024-01-05', at, stamped(null))).toBe('2024-01-05')
+    })
+
+    it('falls back to local midnight when the previous time is invalid', () => {
+      expect(parseCellInput('2024-01-05', at, stamped(new Date(NaN)))).toEqual(new Date(2024, 0, 5))
+      expect(parseCellInput('2024-01-05', at, stamped(NaN))).toBe(new Date(2024, 0, 5).getTime())
+    })
+
+    it('reads the previous value through the accessor', () => {
+      interface Nested {
+        meta: { at: Date }
+      }
+      const nested: ColumnDef<Nested> = { id: 'at', type: 'date', accessor: (r) => r.meta.at }
+      const next = parseCellInput('2024-01-05', nested, { meta: { at: new Date(2024, 0, 2, 9, 15) } })
+      expect(next).toEqual(new Date(2024, 0, 5, 9, 15))
+    })
+
+    it('keeps the blank and unparseable rules', () => {
+      const cell = stamped(new Date(2024, 0, 2, 15, 30))
+      expect(parseCellInput('not a date', at, cell)).toBeUndefined()
+      expect(parseCellInput('', at, cell)).toBeNull()
+    })
+  })
+
   it('maps a select string back onto the declared option', () => {
     const priority: ColumnDef<Person> = { id: 'priority', type: 'enum', options: [1, 2, 3] }
     // A `<select>` hands back "2"; the column declared the number.
