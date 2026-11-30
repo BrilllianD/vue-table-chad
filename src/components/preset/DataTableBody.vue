@@ -530,6 +530,9 @@ function restoreFocus(id: RowId): void {
     const cursor = props.cursor
     if (!cursor || cursor.position.value?.rowId !== id) return
     const active = document.activeElement
+    // Limit: a click on unfocusable page space during the save also leaves
+    // `activeElement` on <body>, and the caret is pulled back all the same;
+    // that click is indistinguishable here from the editor's own unmount.
     if (active && active !== document.body) return
     cursor.requestFocus()
   })

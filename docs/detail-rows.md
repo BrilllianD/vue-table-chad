@@ -145,15 +145,18 @@ What the rules are:
   transition.
 - **`reload(row)` asks again**, cache or no cache. That is the Retry button above, and it is also
   what to call when the children changed underneath an open panel.
-- **An overtaken response is discarded.** Each request carries a token per row id, and one that is
-  no longer the current token for its row never reaches the cache — so a slow first answer cannot
-  land on top of the retry that replaced it.
+- **An overtaken response is discarded.** `loadDetail(row, { signal })` gets an `AbortSignal` that
+  aborts when `reload(row)` asks again for the same row and when the table's scope is disposed, so
+  pass it on to `fetch` and the stale request is cancelled rather than merely ignored. A response
+  that arrives anyway, after its signal aborted, never reaches the cache — a slow first answer
+  cannot land on top of the retry that replaced it.
 - **`expandAll(rows)` fetches for each row it opens** that has nothing cached. Every panel it opens
   is on screen, so every one of them needs its children; opening thousands of rows is asking for
   thousands of requests.
 - **None of it touches the table's own data.** The fetch is yours, the cache is a `Map` keyed by row
-  id held in a `shallowRef` and replaced rather than mutated, so one row's arrival re-renders that
-  panel and not the table. `tests/invalidation.spec.ts` asserts zero filter, sort, group and
+  id held in a `shallowRef`, so one row's arrival re-renders that panel and not the table. The
+  cache keeps every row it has loaded and evicts none, so a long session over many rows holds all
+  their answers. `tests/invalidation.spec.ts` asserts zero filter, sort, group and
   aggregate passes for both the expand that starts a load and the response that settles it.
 
 ## A subtable of child entities

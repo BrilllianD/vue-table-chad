@@ -5,6 +5,7 @@ Releases up to 0.6.0 are described in their `Release version` commits
 
 ## Unreleased
 
+- Fix: pasting a plain number (`1234.5`, as copied from a number column with no `format`) into a number cell saves it as is where the table locale groups with `.` (es-ES, tr-TR) instead of ten times too large; a value formatted for display still reads back through the locale. `docs/detail-rows.md` documents the `{ signal }` argument of `loadDetail` and that the detail cache evicts nothing. (#34, #36)
 - Fix: a paste into an editable cell emits `rowSaved` / `rowSaveError` like any other save, saves only the pasted cell (a draft already open is filled, not committed), and pasting a formatted number copied from the table (`$120,000`) saves the number; after a save the caret returns to the cursor cell instead of falling to `<body>`. (#34)
 - Fix: `expandAll(rows)` adds to the open rows instead of closing every row it was not handed; the detail cache no longer copies itself on every write, so `expandAll` with `loadDetail` is linear; a toggle or `collapseAll` that changes nothing no longer re-renders the body; `loadDetail` receives `{ signal }`, aborted when `reload` overtakes a request or the table unmounts. (#36)
 - Fix: with `expandable` and `show-footer` and no selection, the footer reserves the leading cell, so each aggregate sits under its own column. (#32, #64)

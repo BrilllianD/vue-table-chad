@@ -1245,6 +1245,14 @@ function pasteInput(column: ColumnDef<TRow>, text: string): string {
   // A column with its own `parse`, or one holding option ids, reads the text
   // itself; only a plain number column goes through the editor's mask.
   if (column.type !== 'number' || column.parse || column.asyncOptions) return stripped
+  // Text that already reads as a machine number (a copy of a column with no
+  // `format` is `String(value)`) goes through as it is: the mask would take the
+  // '.' of `1234.5` for a group separator in es-ES and save 12345. A number
+  // formatted for display carries a separator or a symbol `Number` refuses, so
+  // it still reaches the mask. Limit: a dotted integer such as `1.234` is
+  // taken as the machine number, not as es-ES's thousand.
+  const trimmed = stripped.trim()
+  if (trimmed !== '' && Number.isFinite(Number(trimmed))) return trimmed
   const machine = toMachineNumber(stripped, numberSeparators(words.value.locale))
   // No digit means garbage: keep it raw so it fails validation instead of
   // silently clearing the cell.

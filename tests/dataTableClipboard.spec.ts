@@ -223,6 +223,26 @@ describe('paste', () => {
     wrapper.unmount()
   })
 
+  it('saves a plain machine number as it is where the locale groups with a dot', async () => {
+    // es-ES groups with '.', so a mask that read "1234.5" as grouped gave 12345.
+    // A column with no `format` copies as `String(value)`.
+    const { wrapper, saves } = mountTable({ props: { labels: { locale: 'es-ES' } } })
+    await clipboardAt(wrapper, 2, 'salary', 'paste', '1234.5\n')
+
+    expect(saves).toHaveLength(1)
+    expect(saves[0]!.patch).toEqual({ salary: 1234.5 })
+    wrapper.unmount()
+  })
+
+  it('still reads a value formatted in the table locale back to its number', async () => {
+    const { wrapper, saves } = mountTable({ props: { labels: { locale: 'es-ES' } } })
+    await clipboardAt(wrapper, 2, 'salary', 'paste', '1.234,5')
+
+    expect(saves).toHaveLength(1)
+    expect(saves[0]!.patch).toEqual({ salary: 1234.5 })
+    wrapper.unmount()
+  })
+
   it('emits rowSaved once when the pasted save resolves', async () => {
     const onRowSaved = vi.fn()
     const onRowSaveError = vi.fn()
