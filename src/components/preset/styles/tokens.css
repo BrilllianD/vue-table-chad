@@ -60,7 +60,7 @@
     its row's own hover, and a header or footer cell, which have no row hover to
     sit on and would otherwise answer the pointer with nothing at all. Under the
     row delta so a hovered body cell reads as a refinement of its row rather
-    than as a second row. Off at 0.
+    than as a second row. Off at `0%`.
   */
   --vtc-cell-hover-delta: 4%;
   --vtc-cell-hover-bg: color-mix(
@@ -72,7 +72,7 @@
     The whole column under the pointer, header included — the vertical guide a
     wide table needs to keep your eye on one field. Under the row delta on
     purpose: it is ambient, and must not compete with the row you are actually
-    on. Off at 0.
+    on. Off at `0%`.
   */
   --vtc-column-hover-delta: 3%;
   --vtc-column-hover-bg: color-mix(
@@ -85,7 +85,10 @@
     does not degrade gracefully: it invalidates the layer, which invalidates the
     whole `background-image` declaration and takes every *other* layer down with
     it. Clamping keeps a stray `--vtc-row-hover-delta: 120%` to a saturated hover
-    instead of a table that loses its stripes and column tints.
+    instead of a table that loses its stripes and column tints. It bounds a
+    stray percentage; it does not rescue a missing unit. A bare `0` is a
+    `<number>`, so `clamp(0%, 0, 100%)` is itself invalid and takes every layer
+    down the same way.
 
     Machinery, not API: the delta above is the knob, and clamping it is this
     file's business rather than a consumer's.
@@ -98,7 +101,7 @@
     its row and its column. The two tints are deltas for the same reason hover
     is — one number that reads in both themes — but the ring is `--vtc-accent`,
     because it is a focus indicator and has to hold contrast against whatever
-    the row underneath it happens to be doing. Set either delta to 0 to keep
+    the row underneath it happens to be doing. Set either delta to `0%` to keep
     the ring and drop that arm of the crosshair.
   */
   --vtc-cursor-row-delta: 4%;

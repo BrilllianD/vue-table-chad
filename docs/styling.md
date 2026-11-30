@@ -124,8 +124,24 @@ Numbers pass through verbatim, which is what the unitless tokens want (`zPopover
 `calc()` behind the hover outlines, and an invalid value there takes the whole `box-shadow` with it.
 
 The field list is the token list: `tests/theme.spec.ts` compares the two against the stylesheet and
-fails if either grows a name the other has not heard of, so a token you can see in the CSS is one
-you can set from here.
+fails if either grows a name the other has not heard of, so a token the stylesheet *declares* is one
+you can set from here. The stylesheet also reads seven `--vtc-` names it never declares; those are
+[per-element channels](#per-element-channels), not tokens.
+
+### Per-element channels
+
+Components write these inline on the element, and the stylesheet reads them with `var()`. They are
+not `Theme` fields and not knobs: a value set on `.vt-datatable` never reaches them, because the
+inline write on the element wins.
+
+| Name | Written by | On |
+| --- | --- | --- |
+| `--vtc-column-bg` | `TableCell`, `TableHeaderCell`, `TableHeaderGroupCell` | the cell, from the column's (or group's) `background` |
+| `--vtc-group-depth` | `TableGroupRow`, `TableDetailRow`, `TableRow` | the group or detail cell, and the row's leading cell |
+| `--vtc-header-row` | `TableHeaderCell`, `TableHeaderGroupCell` | the header cell, its band's depth |
+| `--vtc-header-rows` | `DataTable` | `.vt-scroll`, the number of header bands |
+| `--vtc-pin-left`, `--vtc-pin-right` | `DataTable` | `.vt-scroll`, the pinned widths |
+| `--vtc-scrollport-width` | `DataTable` | `.vt-scroll`, the measured client width |
 
 ## Picking a palette
 
@@ -330,8 +346,8 @@ lightens a dark one from the same number:
 ```css
 .vt-datatable {
   --vtc-row-hover-delta: 6%;        /* the row under the pointer */
-  --vtc-cell-hover-delta: 4%;   /* the cell under it — head, body and foot alike; off at 0 */
-  --vtc-column-hover-delta: 3%; /* the whole column under it, header included; off at 0 */
+  --vtc-cell-hover-delta: 4%;   /* the cell under it — head, body and foot alike; off at 0% */
+  --vtc-column-hover-delta: 3%; /* the whole column under it, header included; off at 0% */
 }
 ```
 
@@ -354,6 +370,10 @@ const tint = (color: string, pct: number) =>
   `color-mix(in srgb, ${color} ${Math.min(Math.max(pct, 0), 100)}%, transparent)`
 ```
 
+Give the deltas a `%`. A bare `0` is a number, not a percentage, so `clamp(0%, 0, 100%)` is invalid
+and takes every other layer with it; the clamp bounds a stray percentage, it does not rescue a
+missing unit.
+
 Name a colour instead if you'd rather — the delta only feeds the default:
 
 ```css
@@ -366,7 +386,7 @@ Name a colour instead if you'd rather — the delta only feeds the default:
 An opaque value works too; it simply hides the layers below it. Either way the two mechanisms are
 exclusive per variable — set the colour and the delta stops being consulted, since the delta exists
 only to derive that colour. `--vtc-row-hover-delta: 0%` turns row hover off altogether, and
-`--vtc-column-hover-delta: 0` the column guide.
+`--vtc-column-hover-delta: 0%` the column guide.
 
 **Hover outlines** are separate from the fills, and off by default:
 
@@ -415,7 +435,7 @@ clamped for you like the others. The ring is not a delta: it is a focus indicato
 Three things about it are deliberate:
 
 - **The ring is on by default**, unlike the hover outlines. A focus indicator you have to switch on
-  is not a focus indicator. Set either delta to `0` to keep the ring and drop that arm of the
+  is not a focus indicator. Set either delta to `0%` to keep the ring and drop that arm of the
   crosshair.
 - **The cursor cell has no fill layer of its own.** It sits in both the cursor row and the cursor
   column, so it takes both washes and comes out the darkest cell on screen without a third layer
@@ -438,7 +458,9 @@ view, and the browser's idea of "in view" knows nothing about a sticky header, s
 .vt-scroll { --vtc-header-rows: 1; }   /* the preset writes this from headerRows.length */
 ```
 
-Only override it if you are assembling a header of your own from primitives.
+`--vtc-header-rows` is one of the [per-element channels](#per-element-channels): `DataTable`
+overwrites it inline on `.vt-scroll`, so a value you set there is lost. Set it only on a
+`.vt-scroll` you assembled from primitives, with a header of your own.
 
 ## Per-row classes
 

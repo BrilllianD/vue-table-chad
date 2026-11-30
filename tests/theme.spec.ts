@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
@@ -317,6 +317,24 @@ function declaredTokens(): Set<string> {
   return names
 }
 
+/**
+ * The `--vtc-` names the stylesheet reads and nothing declares: components
+ * write each one inline, per element (a column's background, a row's group
+ * depth, the pinned offsets), and the partitions read them with `var()`. They
+ * are channels, not tokens, so they are not `Theme` fields and a value set on
+ * `.vt-datatable` never reaches them. `docs/styling.md` lists them under
+ * "Per-element channels"; a new one is added there and here together.
+ */
+const ELEMENT_CHANNELS = [
+  '--vtc-column-bg',
+  '--vtc-group-depth',
+  '--vtc-header-row',
+  '--vtc-header-rows',
+  '--vtc-pin-left',
+  '--vtc-pin-right',
+  '--vtc-scrollport-width',
+] as const
+
 describe('defineTheme', () => {
   it('emits the custom property for each field it is given', () => {
     expect(defineTheme({ accent: '#7c3aed', rowHeight: '44px' })).toEqual({
@@ -393,5 +411,68 @@ describe('defineTheme', () => {
       [...declared].filter((name) => !mapped.has(name)).sort(),
       'tokens the stylesheet declares that no Theme field can set',
     ).toEqual([])
+  })
+})
+
+describe('stylesheet reads', () => {
+  it('reads no --vtc- name it neither declares nor lists as a channel', () => {
+    const styles = resolve(import.meta.dirname, '../src/components/preset/styles')
+    const reads = new Set<string>()
+    for (const file of readdirSync(styles).filter((n) => n.endsWith('.css'))) {
+      const css = readFileSync(resolve(styles, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+      for (const m of css.matchAll(/var\(\s*(--vtc-[\w-]+)/g)) reads.add(m[1]!)
+    }
+    const declared = declaredTokens()
+    const channels: readonly string[] = ELEMENT_CHANNELS
+
+    expect(
+      [...reads].filter((n) => !declared.has(n) && !channels.includes(n)).sort(),
+      'read but neither declared in scales.css/tokens.css nor a listed element channel',
+    ).toEqual([])
+    expect(
+      channels.filter((n) => declared.has(n) || Object.values(themeProperties).includes(n)),
+      'a channel that is also a declared token or a Theme field',
+    ).toEqual([])
+
+    const docs = readFileSync(resolve(import.meta.dirname, '../docs/styling.md'), 'utf8')
+    expect(
+      channels.filter((n) => !docs.includes('`' + n + '`')),
+      'channels docs/styling.md does not name',
+    ).toEqual([])
+  })
+})
+
+/**
+ * A delta is a percentage, and a bare `0` is a `<number>`. It reaches
+ * `clamp(0%, 0, 100%)`, which mixes a length-percentage with a number and is
+ * invalid, and an invalid value takes every other background layer of the cell
+ * with it. So prose that says "off at 0" teaches the one value that breaks the
+ * table; it has to say `0%`. The patterns read paragraphs that mention a delta,
+ * and are not to be loosened to let a sentence through: reword the sentence.
+ */
+describe('delta units', () => {
+  it('never pairs a delta with a bare 0', () => {
+    const root = resolve(import.meta.dirname, '..')
+    const docs = resolve(root, 'docs')
+    const styles = resolve(root, 'src/components/preset/styles')
+    const files = [
+      ...readdirSync(docs).filter((n) => n.endsWith('.md')).map((n) => resolve(docs, n)),
+      ...readdirSync(styles).filter((n) => n.endsWith('.css')).map((n) => resolve(styles, n)),
+      resolve(root, 'src/core/theme.ts'),
+    ]
+    const bare = [
+      /-delta\s*:\s*0(?![\d.%–-])/,
+      /Delta\s*:\s*['"]?0(?![\d.%–-])/,
+      /\b(?:off at|to)\s+`?0`?(?![\d.%–-])/i,
+    ]
+
+    const flagged = files.flatMap((file) =>
+      readFileSync(file, 'utf8')
+        .split(/\n\s*\n/)
+        .filter((p) => /delta/i.test(p) && bare.some((re) => re.test(p)))
+        .map((p) => `${file.slice(root.length + 1)}: ${p.trim().slice(0, 60)}`),
+    )
+
+    expect(flagged, 'a delta set or switched off with a bare 0 instead of 0%').toEqual([])
   })
 })

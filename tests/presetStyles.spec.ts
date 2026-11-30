@@ -306,6 +306,63 @@ describe('preset stylesheet', () => {
   })
 
   /**
+   * The test above strips every pseudo suffix, so it cannot see a selector that
+   * names the right container with the wrong part. That is how the select list
+   * came to read `::-webkit-scrollbar` in the track, corner and thumb rules:
+   * the container was listed, the bar was sized by it, and its thumb was never
+   * styled. Here each WebKit rule keeps its suffix, and has to use one suffix
+   * over the containers the standard rule names.
+   */
+  it('names one pseudo-element per WebKit rule, over the same containers', () => {
+    const all = rules().filter((r) => r.file === 'scrollbars.css')
+    const standard = all
+      .filter((r) => /scrollbar-color\s*:/.test(r.body))
+      .flatMap((r) => r.selector.split(',').map((s) => s.trim()))
+      .sort()
+    const parts = /^(\.[\w-]+)((?::hover)?::-webkit-scrollbar(?:-[a-z]+)?)$/
+
+    for (const rule of all.filter((r) => r.selector.includes('::-webkit-scrollbar'))) {
+      const selectors = rule.selector.split(',').map((s) => s.trim())
+      const matched = selectors.map((s) => parts.exec(s))
+      expect(
+        selectors.filter((_, i) => matched[i] === null),
+        `selectors in the WebKit rule "${rule.selector.slice(0, 40)}" the pattern cannot read`,
+      ).toEqual([])
+      const suffixes = [...new Set(matched.map((m) => m![2]!))]
+      expect(suffixes, `one rule, several scrollbar parts: ${rule.selector.slice(0, 40)}`).toHaveLength(1)
+      expect(
+        matched.map((m) => m![1]!).sort(),
+        `containers of the WebKit rule ending ${suffixes[0]} differ from the scrollbar-color rule`,
+      ).toEqual(standard)
+    }
+  })
+
+  /**
+   * The one class a primitive puts on an element and ships no rule for. Primitives
+   * carry no CSS, so a table built from them alone shows the screen-reader text
+   * unless its author defines the class; `docs/composing.md` says so, and this
+   * keeps that paragraph and the emitters in step. A new emitter is added here
+   * and to the docs together.
+   */
+  it('lists the primitives that need .vt-visually-hidden from the consumer', () => {
+    const dir = resolve(import.meta.dirname, '../src/components/primitives')
+    const emitters = readdirSync(dir)
+      .filter((n) => n.endsWith('.vue'))
+      .filter((n) => readFileSync(resolve(dir, n), 'utf8').includes('vt-visually-hidden'))
+      .map((n) => n.replace(/\.vue$/, ''))
+      .sort()
+
+    expect(emitters).toEqual(['AsyncSelect', 'CellEditor', 'TablePagination'])
+
+    const composing = readFileSync(resolve(import.meta.dirname, '../docs/composing.md'), 'utf8')
+    expect(composing).toContain('.vt-visually-hidden')
+    expect(
+      emitters.filter((n) => !composing.includes(n)),
+      'emitters docs/composing.md does not name',
+    ).toEqual([])
+  })
+
+  /**
    * The theme is settable from one place. A rule elsewhere that assigns a
    * public `--vtc-` token outranks whatever the consumer wrote on
    * `.vt-datatable`, so the token stops being a knob and starts being a lie —

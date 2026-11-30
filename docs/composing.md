@@ -71,6 +71,22 @@ them itself. Reach for them when you assemble the rows and headers from the prim
 | `TableGroupRow` | `aggregate` | `column`, `result`, `text` | One aggregate figure inside a group header row. |
 | `TablePagination` | `summary` | `pagination`, `total` | The "X–Y of Z" text. `pagination` is the whole `UsePagination`, so `firstRow` and `lastRow` are there. |
 
+Primitives ship no CSS, with one exception you have to supply: `CellEditor` (the error alert),
+`TablePagination` ("Rows per page") and `AsyncSelect` (the loading status) put screen-reader-only
+text behind `.vt-visually-hidden`. The preset defines that class; a table built from primitives
+alone must define it too, or the text shows on screen:
+
+```css
+.vt-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+```
+
 Two primitives carry no slot of their own worth naming and are easy to miss. `TableCell` is one
 `<td>` sharing the header's sticky and pin logic, so a hand-built row that uses it stays aligned
 with a pinned header; `TableRow` renders one per column, and a row built without `TableRow` can

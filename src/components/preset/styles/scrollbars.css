@@ -52,7 +52,7 @@
 .vt-group-panel::-webkit-scrollbar-track,
 .vt-columns-panel::-webkit-scrollbar-track,
 .vt-valuelist-items::-webkit-scrollbar-track,
-.vt-select-list::-webkit-scrollbar,
+.vt-select-list::-webkit-scrollbar-track,
 .vt-context-menu::-webkit-scrollbar-track {
   background: var(--vtc-scrollbar-track);
 }
@@ -66,7 +66,7 @@
 .vt-group-panel::-webkit-scrollbar-corner,
 .vt-columns-panel::-webkit-scrollbar-corner,
 .vt-valuelist-items::-webkit-scrollbar-corner,
-.vt-select-list::-webkit-scrollbar,
+.vt-select-list::-webkit-scrollbar-corner,
 .vt-context-menu::-webkit-scrollbar-corner {
   background: var(--vtc-scrollbar-track);
 }
@@ -81,7 +81,7 @@
 .vt-group-panel::-webkit-scrollbar-thumb,
 .vt-columns-panel::-webkit-scrollbar-thumb,
 .vt-valuelist-items::-webkit-scrollbar-thumb,
-.vt-select-list::-webkit-scrollbar,
+.vt-select-list::-webkit-scrollbar-thumb,
 .vt-context-menu::-webkit-scrollbar-thumb {
   background: var(--vtc-scrollbar-thumb);
   background-clip: padding-box;
@@ -104,7 +104,8 @@
 .vt-group-panel:hover::-webkit-scrollbar-thumb,
 .vt-columns-panel:hover::-webkit-scrollbar-thumb,
 .vt-valuelist-items:hover::-webkit-scrollbar-thumb,
-.vt-select-list:hover::-webkit-scrollbar-thumb {
+.vt-select-list:hover::-webkit-scrollbar-thumb,
+.vt-context-menu:hover::-webkit-scrollbar-thumb {
   background: var(--vtc-scrollbar-thumb-hover);
   background-clip: padding-box;
 }

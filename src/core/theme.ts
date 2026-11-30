@@ -147,7 +147,10 @@ export type ThemeToken = (typeof THEME_TOKENS)[number]
  * including the light/dark switch. Numbers pass through verbatim, which is
  * right for the unitless tokens (`zPopover`, `weightBold`, `opacityBusy`) and
  * wrong for every length: a width needs its unit, because `0` alone is not a
- * length once it reaches the `calc()` the hover outlines are built from.
+ * length once it reaches the `calc()` the hover outlines are built from. Every
+ * `*Delta` is a percentage and needs its `%` too (`'0%'`, not `0`): a bare `0`
+ * is a number, `clamp(0%, 0, 100%)` is invalid, and the invalid value takes
+ * every other background layer of the cell with it.
  */
 export type Theme = Partial<Record<ThemeToken, string | number>>
 
