@@ -169,7 +169,7 @@ describe('theme', () => {
     }
   })
 
-  // A panel left on usePortalFontStyle drops the inline theme silently.
+  // A panel left on a removed helper (usePortalFontStyle was one) rather than usePortalStyle drops the inline theme silently.
   it('binds usePortalStyle in every teleporting panel', () => {
     for (const name of [
       'ColumnFilterPopover',
@@ -194,7 +194,11 @@ describe('theme', () => {
   // A theme property name in core would make the layer know what the preset owns.
   it('keeps theme property names out of core code', () => {
     const dir = resolve(import.meta.dirname, '../src/core')
-    for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts') && f !== 'theme.ts')) {
+    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter(
+      (f) => f.endsWith('.ts') && f !== 'theme.ts',
+    )
+    expect(files.length, 'core files found').toBeGreaterThan(10)
+    for (const file of files) {
       const code = readFileSync(resolve(dir, file), 'utf8')
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/\/\/.*$/gm, '')
