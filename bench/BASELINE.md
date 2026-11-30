@@ -259,6 +259,13 @@ lays out at 38**. The window assumed one height for both; the error was bounded 
 than by the dataset, which is why it was polish rather than correctness. P2-3e answered it with
 `measureRows`, opt-in, so the default path still pays nothing to assume a uniform height.
 
+**The keyed, measured path**, which is what `DataTable` runs: 100k rows, an `itemKey`, 200 rows
+measured, one list change (the first row removed, then restored) and the anchoring watcher flushed.
+Mean per swap, two runs each way: **19.6 and 17.1ms** before the same-tick fix to `reanchor`, **17.1
+and 13.8ms** after. Inside the run-to-run spread, as it should be: the rebuild of the old offsets is
+skipped unless a measurement landed after the watcher last ran. Without that guard it measured
+34 and 39ms, because every list change then paid a second 100k-entry prefix sum.
+
 ## Choices the bench argued *against*
 
 Bench-gating cuts both ways. These looked worth doing and measurably were not:

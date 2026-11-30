@@ -1,6 +1,6 @@
 import { describe } from 'vitest'
 import { bench } from './measure'
-import { effectScope, ref, shallowRef } from 'vue'
+import { effectScope, nextTick, ref, shallowRef } from 'vue'
 import {
   filterRows,
   sortRows,
@@ -269,6 +269,41 @@ describe('virtual scroll · 100k rows, filtered and sorted', () => {
   bench('selection toggle at a page size of everything', () => {
     selecting.selection.toggle(selecting.source.rows.value[0]!)
     selecting.selection.headerState.value
+  })
+})
+
+/**
+ * What a list change costs the keyed, measured window — the path `DataTable`
+ * actually runs, because it always passes an `itemKey`.
+ *
+ * 100k rows, 200 of them measured taller, scrolled deep. Each iteration swaps
+ * between two lists that differ by their first row, so `adopt` remaps by key
+ * and the watcher re-anchors over the whole dataset, then waits for the
+ * watcher to flush. Harness construction is outside the measured region.
+ */
+describe('keyed, measured list change · 100k rows', () => {
+  const COUNT = 100_000
+  const ROW_HEIGHT = 38
+  const full = makeRows(COUNT)
+  const trimmed = full.slice(1)
+
+  const scope = effectScope()
+  const list = shallowRef<readonly Employee[]>(full)
+  const virtual = scope.run(() =>
+    useVirtualRows(list, {
+      rowHeight: ROW_HEIGHT,
+      viewportHeight: 640,
+      itemKey: (row) => row.id,
+    }),
+  )!
+  for (let i = 0; i < 200; i += 1) virtual.measureItem(1000 + i, ROW_HEIGHT + 12)
+  virtual.setScrollOffset(virtual.offsetFor(50_000))
+  virtual.items.value
+
+  bench('swap the list under 200 measured rows, anchored by key', async () => {
+    list.value = list.value === full ? trimmed : full
+    virtual.items.value
+    await nextTick()
   })
 })
 

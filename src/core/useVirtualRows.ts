@@ -172,6 +172,10 @@ export function useVirtualRows<TItem>(
   // `itemKey`; `measuredAt` is the `rowHeight` they were taken at.
   let byKey = new Map<unknown, number>()
   let measuredAt = 0
+  // The previous list's index measurements, taken when `adopt` replaced the list.
+  let superseded:
+    | { list: readonly TItem[]; heights: Map<number, number>; revision: number }
+    | undefined
 
   /**
    * Brings the index map in line with `list` and `height`: a new `rowHeight`
@@ -184,11 +188,16 @@ export function useVirtualRows<TItem>(
    */
   function adopt(list: readonly TItem[], height: number): void {
     if (list === measuredFor && height === measuredAt) return
+    // A measurement and a list write in one tick reach the geometry watcher as
+    // one change, whose `previous` predates the measurement. Keep what the old
+    // list measured so `reanchor` can rebuild the offsets it was scrolled in.
+    if (list !== measuredFor && height === measuredAt && heights.size > 0 && measuredFor) {
+      superseded = { list: measuredFor, heights: new Map(heights), revision: revision.value }
+    }
+    heights.clear()
     if (height !== measuredAt) {
-      heights.clear()
       byKey = new Map()
     } else {
-      heights.clear()
       const keyOf = options.itemKey
       if (keyOf && byKey.size > 0) {
         const kept = new Map<unknown, number>()
@@ -338,6 +347,25 @@ export function useVirtualRows<TItem>(
     if (next.list === previous.list && next.height === previous.height) return
 
     const before = previous.list
+    // The watcher coalesces: a measurement and a list write in one tick arrive
+    // as one change, and `previous.running` then predates the measurement.
+    // Rebuilt from what `adopt` kept, so the offset is read in the geometry the
+    // user was actually scrolled in. O(n), only on a list change.
+    if (
+      superseded &&
+      superseded.list === before &&
+      superseded.revision !== previous.revision &&
+      previous.height === measuredAt
+    ) {
+      const base = previous.height
+      const running = new Array<number>(before.length + 1)
+      running[0] = 0
+      for (let i = 0; i < before.length; i += 1) {
+        running[i + 1] = running[i]! + (superseded.heights.get(i) ?? base)
+      }
+      previous = { ...previous, running }
+    }
+    superseded = undefined
     const firstVisible = indexIn(
       previous.running,
       previous.height,
@@ -400,6 +428,7 @@ export function useVirtualRows<TItem>(
       list: all.value,
       height: rowHeight.value,
       running: offsets.value,
+      revision: revision.value,
     }))
     watch(geometry, (next, previous) => {
       if (previous) reanchor(next, previous)
@@ -428,6 +457,8 @@ interface Geometry<TItem> {
   list: readonly TItem[]
   height: number
   running: number[] | undefined
+  /** The measurement count `running` was built from. */
+  revision: number
 }
 
 function offsetIn(

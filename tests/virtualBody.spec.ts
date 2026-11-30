@@ -442,4 +442,33 @@ describe('VirtualBody', () => {
       wrapper.unmount()
     })
   })
+
+  describe('item-key', () => {
+    /** Scrolled to row 500, then the first ten rows removed: where does the window land? */
+    async function firstAfterDroppingTen(props: Record<string, unknown>): Promise<number> {
+      const items = shallowRef(makeItems(1000))
+      const wrapper = mountBody({ get items() { return items.value }, ...props })
+      await wrapper.attach()
+      await wrapper.scrollTo(ROW_HEIGHT * 500)
+      const before = firstIndex(wrapper)
+
+      items.value = items.value.slice(10)
+      await nextTick()
+      await nextTick()
+
+      const after = firstIndex(wrapper)
+      wrapper.unmount()
+      // Rows are named by their old index, so an anchored window keeps showing
+      // the same names and an unanchored one shows names ten later.
+      return after - before
+    }
+
+    it('without the prop, passes no itemKey: the offset stays and the rows under it change', async () => {
+      expect(await firstAfterDroppingTen({})).toBeGreaterThanOrEqual(10)
+    })
+
+    it('with the prop, anchors on the item that was at the top', async () => {
+      expect(await firstAfterDroppingTen({ itemKey: (item: string) => item })).toBe(0)
+    })
+  })
 })

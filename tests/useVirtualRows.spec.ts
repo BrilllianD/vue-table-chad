@@ -288,6 +288,24 @@ describe('useVirtualRows', () => {
       dispose()
     })
 
+    it('anchors on heights measured in the same tick as the list change', async () => {
+      const { virtual, items, dispose } = anchored()
+      virtual.setScrollOffset(ROW_HEIGHT * 300)
+      virtual.items.value
+      await nextTick()
+
+      // No tick between the measurement and the list write: the watcher has not
+      // seen the measured geometry, so the old offsets must be rebuilt from it.
+      for (let i = 0; i < 100; i += 1) virtual.measureItem(i, ROW_HEIGHT + 10)
+      items.value = items.value.filter((_, index) => index < 50 || index > 59)
+      await nextTick()
+
+      // The offset sat in the measured geometry (100 rows 10px taller), where it
+      // pointed at row 275, not at row 300 as the unmeasured geometry has it.
+      expect(virtual.items.value[OVERSCAN_ROWS]).toBe('row-275')
+      dispose()
+    })
+
     it('anchors on measured heights when rows above the window are removed', async () => {
       const { virtual, dispose } = await measuredAnchor((list) =>
         list.filter((_, index) => index < 50 || index > 59),
@@ -449,6 +467,9 @@ describe('useVirtualRows', () => {
       virtual.measureItem(2, ROW_HEIGHT + 200)
       const original = items.value
 
+      // Pruning happens because `totalSize` is read between the two list writes:
+      // `adopt` is lazy, so A to B to A inside one tick would never see B and
+      // would keep row-2's measurement.
       items.value = original.filter((item) => item !== 'row-2')
       expect(virtual.totalSize.value).toBe(999 * ROW_HEIGHT)
       items.value = original
