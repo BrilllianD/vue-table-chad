@@ -401,10 +401,10 @@ export function useTable<TRow>(
    * Grouping sits above the source and below the markup: it groups the page the
    * source produced, which is why it works the same for local and server data.
    *
-   * `groupCounts` is what a source offers when it holds every row, so a header
-   * can say "Engineering (240)" rather than "Engineering (12 of them on page 3)".
-   * Server sources answer it when the fetcher reports `groups`; otherwise the
-   * count falls back to the page.
+   * `groupCounts` lets a header say "Engineering (240)" rather than
+   * "Engineering (12 of them on page 3)". A local source counts the rows it
+   * holds; server and infinite sources answer it when the fetcher reports
+   * `groups`; otherwise the count falls back to the page.
    */
   const grouping = useRowGrouping<TRow>(
     rows,

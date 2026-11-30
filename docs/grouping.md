@@ -92,7 +92,7 @@ return {
 ```
 
 Without `groups` a band counts the rows on the page. `useInfiniteDataSource` keeps the counts
-across a further page that omits them and drops them when the query changes.
+across a further page that omits them and clears them with the rows when the query changes.
 
 The prop is bound through on every change, so it governs a `state` you built yourself too. Leave it
 unset and the state keeps whatever it was constructed with — `useTableState({ groupMode: 'server' })`.

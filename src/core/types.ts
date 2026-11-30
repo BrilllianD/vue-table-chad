@@ -690,9 +690,10 @@ export interface DataSource<TRow = Record<string, unknown>> {
   facets: (columnId: string) => Promise<FacetValue[]>
   /**
    * Row counts per group path across the entire filtered set, keyed the way
-   * `RowGroup.key` is. Optional on purpose: only a source holding all the rows
-   * can answer it, and a group header degrades to its per-page count when it
-   * goes unanswered.
+   * `RowGroup.key` is. Optional on purpose, and it may return `undefined` when
+   * the source has no counts for that `groupBy`; a group header then degrades
+   * to its per-page count. A local source counts its rows; a remote source
+   * answers from `FetchResult.groups`.
    */
   groupCounts?: (groupBy: string[]) => Map<string, number> | undefined
   /**
