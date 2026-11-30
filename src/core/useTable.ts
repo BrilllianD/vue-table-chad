@@ -873,7 +873,9 @@ export function useTable<TRow>(
        * second run of a burst is not skipped but redone from the first run's
        * place — `lastPlace` has already moved to wherever the first landed — and
        * without a second focus request when the first one already made one.
-       * Reset on a microtask: everything after it is a new burst.
+       * Reset on a microtask: everything after it is a new burst. The place is
+       * the burst's first, so a cursor move between two writes of one tick
+       * (`setPage(2); moveTo(y); setPage(3)`) is not seen by the later write.
        */
       const first = burst === undefined
       if (first) {

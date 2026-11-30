@@ -786,7 +786,7 @@ describe('useTable hands back the caller\'s state', () => {
 
       external.value = { ...external.value, pageSize: 4 }
 
-      expect(table.cellCursor.position.value?.columnId).toBe('salary')
+      expect(table.cellCursor.position.value).toEqual({ rowId: people[5]!.id, columnId: 'salary' })
       expect(table.cellCursor.focusRequests.value).toBe(requests + 1)
       dispose()
     })
@@ -805,6 +805,22 @@ describe('useTable hands back the caller\'s state', () => {
       expect(table.cellCursor.focusRequests.value).toBe(requests + 1)
       dispose()
     })
+  })
+
+  it('forgets where the cursor sat once it is cleared', async () => {
+    const { state, table, dispose } = placed()
+    await nextTick()
+    table.cellCursor.moveTo({ rowId: people[1]!.id, columnId: 'salary' })
+    await nextTick()
+    table.cellCursor.clear()
+    // A row on page 2 while page 1 shows: no offset, so nothing rewrites the
+    // place the cursor sat at before the clear.
+    table.cellCursor.moveTo({ rowId: people[4]!.id, columnId: 'salary' })
+
+    state.setPage(2)
+
+    expect(table.cellCursor.position.value).toEqual({ rowId: people[3]!.id, columnId: 'salary' })
+    dispose()
   })
 
   describe('stays silent for the implicit changes', () => {
