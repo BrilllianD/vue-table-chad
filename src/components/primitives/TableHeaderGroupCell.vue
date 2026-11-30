@@ -12,6 +12,7 @@
  * down and rebuilt by the very reorder that split the band in two.
  */
 import { computed } from 'vue'
+import { createPressTracker, isHeaderControl } from '../interactive'
 import { useTableContext, useTableLabels } from '../../core/context'
 import { paintBandEdge, type BandEdge } from '../../core/columnGroups'
 import type { HeaderGroupCell } from '../../core/types'
@@ -97,33 +98,18 @@ function toggle(): void {
  * it does not also read as a click that folds it. The cell is not a drag source
  * the way a column header is, but text selection is a gesture all the same.
  */
-let pressedAt: { x: number; y: number } | undefined
-
-/** Past this many pixels the gesture was a drag, whatever it ended up doing. */
-const CLICK_SLOP = 4
+const press = createPressTracker()
 
 function onPointerDown(event: PointerEvent): void {
-  pressedAt = { x: event.clientX, y: event.clientY }
+  press.press(event)
 }
 
 function onClick(event: MouseEvent): void {
   if (event.button !== 0 || !collapsible.value) return
-  const moved = pressedAt
-    ? Math.abs(event.clientX - pressedAt.x) > CLICK_SLOP ||
-      Math.abs(event.clientY - pressedAt.y) > CLICK_SLOP
-    : false
-  pressedAt = undefined
-  if (moved) return
+  if (press.moved(event)) return
   // The toggle button's own click bubbles through here, as does anything a
   // caller put in the slot. Acting on those would fold and immediately unfold.
-  const target = event.target as HTMLElement | null
-  if (
-    target?.closest(
-      'button, a, input, select, textarea, label, [role="separator"], [role="button"], .vt-filter',
-    )
-  ) {
-    return
-  }
+  if (isHeaderControl(event.target)) return
   toggle()
 }
 </script>

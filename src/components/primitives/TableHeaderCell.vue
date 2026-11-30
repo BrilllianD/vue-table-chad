@@ -8,6 +8,7 @@
  * rather than making the table search the DOM for what is under the pointer.
  */
 import { computed } from 'vue'
+import { TEXT_ENTRY_SELECTOR, createPressTracker, isHeaderControl } from '../interactive'
 import { useTableContext } from '../../core/context'
 import { paintBandEdge, type BandEdge } from '../../core/columnGroups'
 import type { ResolvedColumn } from '../../core/types'
@@ -121,13 +122,10 @@ function sideOf(event: PointerEvent): 'before' | 'after' {
  * read as a click on it. `dnd.dragging` is already false by the time `click`
  * fires, so the distance has to be remembered rather than asked for.
  */
-let pressedAt: { x: number; y: number } | undefined
-
-/** Past this many pixels the gesture was a drag, whatever it ended up doing. */
-const CLICK_SLOP = 4
+const press = createPressTracker()
 
 function onPointerDown(event: PointerEvent): void {
-  pressedAt = { x: event.clientX, y: event.clientY }
+  press.press(event)
   if (!draggable.value) return
   // No preventDefault: the sort button and filter trigger still need their
   // click. A drag only actually starts once the pointer clears the threshold.
@@ -170,23 +168,8 @@ function fold(): void {
 function onClick(event: MouseEvent): void {
   if (event.button !== 0 || action.value === undefined) return
 
-  const moved = pressedAt
-    ? Math.abs(event.clientX - pressedAt.x) > CLICK_SLOP ||
-      Math.abs(event.clientY - pressedAt.y) > CLICK_SLOP
-    : false
-  pressedAt = undefined
-  if (moved) return
-
-  const target = event.target as HTMLElement | null
-  // `.vt-filter` is the popover root rather than a control: its panel is full
-  // of inputs and labels, and it is inside this cell.
-  if (
-    target?.closest(
-      'button, a, input, select, textarea, label, [role="separator"], [role="button"], .vt-filter',
-    )
-  ) {
-    return
-  }
+  if (press.moved(event)) return
+  if (isHeaderControl(event.target)) return
 
   if (action.value === 'group') {
     fold()
@@ -205,7 +188,10 @@ function onClick(event: MouseEvent): void {
  * for anyone not using one. Alt keeps it clear of caret and scroll bindings.
  */
 function onKeydown(event: KeyboardEvent): void {
-  if (!draggable.value || !event.altKey) return
+  if (!draggable.value || !event.altKey || event.defaultPrevented) return
+  // Option+Arrow is word navigation in a text field on macOS; a field a caller
+  // put in the header keeps its keys.
+  if ((event.target as Element | null)?.closest(TEXT_ENTRY_SELECTOR)) return
   const delta = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
   if (delta === 0) return
   event.preventDefault()
@@ -225,6 +211,14 @@ function onKeydown(event: KeyboardEvent): void {
     goes through `action` instead, because a grouped column is sortable by its
     definition and still does not sort here: its click folds its bands, and
     `data-grouped` is what says so.
+  -->
+  <!--
+    `aria-sort` belongs to a header a click sorts (APG): a `sortable: false` or
+    grouped column, whose click folds, carries none.
+
+    `tabindex="0"` only when the header has no focusable control inside it: a
+    column that neither sorts nor filters has none, so Alt+Arrow reorder could
+    not reach it. A resize handle does not count, since it swallows Alt+Arrow.
   -->
   <th
     class="vt-th"
@@ -248,12 +242,15 @@ function onKeydown(event: KeyboardEvent): void {
     :data-cursor="cursor"
     :data-column-hover="columnHovered || undefined"
     :aria-sort="
-      column.sortDirection === 'asc'
-        ? 'ascending'
-        : column.sortDirection === 'desc'
-          ? 'descending'
-          : 'none'
+      action !== 'sort'
+        ? undefined
+        : column.sortDirection === 'asc'
+          ? 'ascending'
+          : column.sortDirection === 'desc'
+            ? 'descending'
+            : 'none'
     "
+    :tabindex="draggable && column.sortable === false && column.filterable === false ? 0 : undefined"
     @click="onClick"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"

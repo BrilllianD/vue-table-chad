@@ -341,4 +341,45 @@ describe('DataTable column drag-and-drop', () => {
     expect(headerIds(wrapper)).toEqual(['department', 'name', 'salary', 'hiredAt', 'active'])
     wrapper.unmount()
   })
+
+  it('puts aria-sort on a sortable header only', async () => {
+    const columns = personColumns.map((c) => (c.id === 'name' ? { ...c, sortable: false } : c))
+    const wrapper = mountTable({ columns })
+    expect(headerFor(wrapper, 'name').attributes('aria-sort')).toBeUndefined()
+    expect(headerFor(wrapper, 'salary').attributes('aria-sort')).toBe('none')
+    wrapper.unmount()
+  })
+
+  it('makes a header with no sort or filter focusable so Alt+Arrow reaches it', async () => {
+    const columns = personColumns.map((c) =>
+      c.id === 'name' ? { ...c, sortable: false, filterable: false } : c,
+    )
+    const wrapper = mountTable({ columns })
+    const th = headerFor(wrapper, 'name')
+    expect(th.attributes('tabindex')).toBe('0')
+    expect(headerFor(wrapper, 'salary').attributes('tabindex')).toBeUndefined()
+
+    await th.trigger('keydown', { key: 'ArrowRight', altKey: true })
+    expect(headerIds(wrapper)).toEqual(['department', 'name', 'salary', 'hiredAt', 'active'])
+    wrapper.unmount()
+  })
+
+  it('leaves Alt+Arrow typed into a field inside a header alone', async () => {
+    const wrapper = mountTable()
+    const th = headerFor(wrapper, 'name')
+    const input = document.createElement('input')
+    th.element.appendChild(input)
+    const event = new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    input.dispatchEvent(event)
+    await nextTick()
+
+    expect(headerIds(wrapper)).toEqual(['name', 'department', 'salary', 'hiredAt', 'active'])
+    expect(event.defaultPrevented).toBe(false)
+    wrapper.unmount()
+  })
 })
