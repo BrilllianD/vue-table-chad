@@ -419,25 +419,8 @@ describe('TableContextMenu actions', () => {
   })
 
   it('renders a consumer slot after the built-in items', async () => {
-    const wrapper = mount(
-      defineComponent({
-        setup() {
-          state = useTableState({ pageSize: 10 })
-          const source = useLocalDataSource<Person>(people, personColumns, state.query, {
-            debounceMs: 0,
-          })
-          return () =>
-            h(
-              DataTable as never,
-              { columns: personColumns, source, state, contextMenu: true },
-              {
-                contextMenu: ({ rowId }: { rowId: unknown }) =>
-                  h('button', { class: 'vt-context-item', role: 'menuitem', 'data-action': 'audit' }, `audit ${String(rowId)}`),
-              },
-            )
-        },
-      }),
-      { attachTo: document.body },
+    const wrapper = mountWithMenu(people, {}, ({ rowId }) =>
+      h('button', { class: 'vt-context-item', role: 'menuitem', 'data-action': 'audit' }, `audit ${String(rowId)}`),
     )
     await settle()
     await rightClick(cell(0, 'department'))
@@ -446,8 +429,13 @@ describe('TableContextMenu actions', () => {
     wrapper.unmount()
   })
 
-  /** Mounts a `DataTable` whose `contextMenu` slot records the `rowId` it is handed. */
-  function mountRecording(rows: unknown[], extra: Record<string, unknown>, seen: unknown[], errorHandler?: () => void) {
+  /** Mounts a `DataTable` with the menu on and `slot` as its `contextMenu` slot. */
+  function mountWithMenu(
+    rows: unknown[],
+    extra: Record<string, unknown>,
+    slot: (scope: { rowId: unknown }) => unknown,
+    errorHandler?: () => void,
+  ) {
     return mount(
       defineComponent({
         setup() {
@@ -459,12 +447,7 @@ describe('TableContextMenu actions', () => {
             h(
               DataTable as never,
               { columns: personColumns, source, state, contextMenu: true, ...extra },
-              {
-                contextMenu: ({ rowId }: { rowId: unknown }) => {
-                  seen.push(rowId)
-                  return []
-                },
-              },
+              { contextMenu: slot },
             )
         },
       }),
@@ -473,19 +456,19 @@ describe('TableContextMenu actions', () => {
   }
 
   it('hands the slot the same rowId type with and without a cell cursor', async () => {
-    const seen: unknown[] = []
     for (const cellCursor of [true, false]) {
+      // Recorded per run: the slot may render more than once while the menu is open, so a
+      // shared log's last two entries could both belong to the second mount.
+      const seen: unknown[] = []
       document.body.innerHTML = ''
-      const wrapper = mountRecording(people, { cellCursor }, seen)
+      const wrapper = mountWithMenu(people, { cellCursor }, ({ rowId }) => (seen.push(rowId), []))
       await settle()
       await rightClick(cell(0, 'name'))
       wrapper.unmount()
-    }
 
-    expect(seen.at(-2)).toBe(1)
-    expect(seen.at(-1)).toBe(1)
-    expect(typeof seen.at(-2)).toBe('number')
-    expect(typeof seen.at(-1)).toBe('number')
+      expect(seen.length, `cellCursor: ${cellCursor}`).toBeGreaterThan(0)
+      expect(seen.every((rowId) => rowId === 1), `cellCursor: ${cellCursor}`).toBe(true)
+    }
   })
 
   it('opens on an id-less row without throwing', async () => {
@@ -494,19 +477,22 @@ describe('TableContextMenu actions', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const rows = people.map(({ id: _id, ...rest }) => rest)
-    const wrapper = mountRecording(rows, {}, seen, errorHandler)
-    await settle()
-    await rightClick(cell(0, 'name'))
+    const wrapper = mountWithMenu(rows, {}, ({ rowId }) => (seen.push(rowId), []), errorHandler)
+    try {
+      await settle()
+      await rightClick(cell(0, 'name'))
 
-    expect(panel()).not.toBeNull()
-    expect(seen.at(-1)).toBeUndefined()
-    expect(items().some((item) => item.dataset.action === 'filter')).toBe(false)
-    expect(items().some((item) => item.dataset.action === 'copy')).toBe(false)
-    expect(errorHandler).not.toHaveBeenCalled()
-    expect(error).not.toHaveBeenCalled()
-    error.mockRestore()
-    warn.mockRestore()
-    wrapper.unmount()
+      expect(panel()).not.toBeNull()
+      expect(seen.at(-1)).toBeUndefined()
+      expect(items().some((item) => item.dataset.action === 'filter')).toBe(false)
+      expect(items().some((item) => item.dataset.action === 'copy')).toBe(false)
+      expect(errorHandler).not.toHaveBeenCalled()
+      expect(error).not.toHaveBeenCalled()
+    } finally {
+      error.mockRestore()
+      warn.mockRestore()
+      wrapper.unmount()
+    }
   })
 })
 
