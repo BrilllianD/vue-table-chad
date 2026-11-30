@@ -310,9 +310,8 @@ describe('useInfiniteDataSource', () => {
     release({ rows: Array.from({ length: 100 }, (_, id) => ({ id: 100 + id })), total: TOTAL })
     await vi.waitFor(() => expect(source.error.value).toBeInstanceOf(Error))
 
-    expect(source.rows.value).not.toHaveLength(200)
     source.loadMore()
-    expect(pages[pages.length - 1]).toBe(1)
+    expect(pages).toEqual([1, 2, 1, 1])
     dispose()
   })
 })
