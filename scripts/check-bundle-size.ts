@@ -70,7 +70,11 @@ for (const budget of BUDGETS) {
   let actualKb: number
   try {
     actualKb = budget.file.endsWith('/')
-      ? readdirSync(path).reduce((total, name) => total + gzippedKb(resolve(path, name)), 0)
+      ? // Recursive, like the unbudgeted check below: `dist/themes/` as a prefix covers nested
+        // directories there, so weighing only the top level would read a subdirectory as a file.
+        readdirSync(path, { recursive: true, withFileTypes: true })
+          .filter((entry) => entry.isFile())
+          .reduce((total, entry) => total + gzippedKb(resolve(entry.parentPath, entry.name)), 0)
       : gzippedKb(path)
   } catch {
     // A missing file must fail rather than pass vacuously: `files: ["dist"]`
@@ -93,9 +97,9 @@ for (const budget of BUDGETS) {
 
 // Everything under `dist/` ships (`files: ["dist"]`), so a file no budget covers is a file shipped
 // unweighed: a chunk vite splits out of the two entries would otherwise pass with the check green.
-// `.d.ts` files are types, never downloaded by a page.
+// `.d.ts` files and their `.d.ts.map` maps are types, never downloaded by a page.
 const unbudgeted = readdirSync(resolve(ROOT, 'dist'), { recursive: true, withFileTypes: true })
-  .filter((entry) => entry.isFile() && !entry.name.endsWith('.d.ts'))
+  .filter((entry) => entry.isFile() && !entry.name.endsWith('.d.ts') && !entry.name.endsWith('.d.ts.map'))
   .map((entry) => `dist/${relative(resolve(ROOT, 'dist'), resolve(entry.parentPath, entry.name)).split(sep).join('/')}`)
   .filter((file) => !BUDGETS.some((budget) => (budget.file.endsWith('/') ? file.startsWith(budget.file) : file === budget.file)))
 for (const file of unbudgeted) {

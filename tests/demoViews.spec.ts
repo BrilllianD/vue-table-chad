@@ -459,10 +459,20 @@ describe('every demo tab', () => {
     expect(wrapper.get('nav.tabs button[data-active]').text()).toBe(label)
 
     await vi.advanceTimersByTimeAsync(SETTLE_MS)
+    // The nav label proves the hash was read; this proves the view behind it drew something. Every
+    // view opens in a `DemoSection` (`ServerTable.vue` hands one to its child), so an empty or
+    // title-less section is a view that rendered nothing.
+    const section = wrapper.find('main .demo-section')
+    const rendered = {
+      title: section.exists() ? section.get('h2').text() : '',
+      children: section.exists() ? section.element.children.length : 0,
+    }
     wrapper.unmount()
     wrapper = undefined
     await flushPromises()
 
+    expect(rendered.title, `${id} rendered no view title`).not.toBe('')
+    expect(rendered.children, `${id} rendered a header and nothing else`).toBeGreaterThan(1)
     expect(errors, `${id} threw`).toEqual([])
     expect(warnings, `${id} raised Vue warnings`).toEqual([])
     expect(warn.mock.calls.map(String), `${id} called console.warn`).toEqual([])

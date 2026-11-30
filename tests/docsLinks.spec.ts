@@ -135,8 +135,20 @@ describe('docs links', () => {
         }
       }
     }
+    // JSDoc `import('…').Name` types, which the JS guide teaches in place of an import statement.
+    let jsdoc = 0
+    for (const file of files) {
+      const text = readFileSync(file, 'utf8')
+      for (const match of text.matchAll(/import\(\s*['"]@brillliand\/vue-table-chad['"]\s*\)\.(\w+)/g)) {
+        jsdoc++
+        const line = text.slice(0, match.index).split('\n').length
+        if (!exported.has(match[1]!)) unknown.push(`${show(file)}:${line} -> ${match[1]}`)
+      }
+    }
     // Floors measured when this was written: 25 statements, three of them wrapped
-    // (docs/getting-started.md:123 and :396, docs/getting-started-js.md:214).
+    // (docs/getting-started.md:123 and :396, docs/getting-started-js.md:214), and two JSDoc forms
+    // (docs/getting-started-js.md:174 and :204).
+    expect(jsdoc, "JSDoc import('…').Name forms checked").toBeGreaterThanOrEqual(2)
     expect(checked, 'import statements checked').toBeGreaterThanOrEqual(25)
     expect(multiLine, 'wrapped import statements checked').toBeGreaterThanOrEqual(3)
     expect(unknown, 'names imported in docs that src/index.ts does not export').toEqual([])

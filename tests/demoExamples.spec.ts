@@ -134,9 +134,22 @@ describe('demo examples', () => {
 
   it('renders every recipe from the map', () => {
     const wrapper = mount(RecipesView)
-    const shown = wrapper.findAll('.code-example .code-file').map((node) => node.text())
-    expect(shown).toEqual(examplesByTab.recipes!.files)
-    expect(shown.filter((file) => !(file in exampleFiles))).toEqual([])
-    wrapper.unmount()
+    try {
+      const panels = wrapper.findAll('.code-example')
+      const shown = panels.map((panel) => panel.get('.code-file').text())
+      expect(shown).toEqual(examplesByTab.recipes!.files)
+      expect(shown.filter((file) => !(file in exampleFiles))).toEqual([])
+      // Each panel opens with its own file's source, not another's and not nothing. A prefix, since
+      // the highlighter's text for a long HTML comment is not the file's character for character.
+      const squash = (text: string) => text.replace(/\s+/g, '')
+      const mismatched = panels.flatMap((panel, index) => {
+        const file = shown[index]!
+        const body = squash(panel.get('.code-body').text())
+        return body.length > 0 && body.startsWith(squash(exampleFiles[file]!.code).slice(0, 200)) ? [] : [file]
+      })
+      expect(mismatched, 'recipe panels whose body is not their file source').toEqual([])
+    } finally {
+      wrapper.unmount()
+    }
   })
 })
