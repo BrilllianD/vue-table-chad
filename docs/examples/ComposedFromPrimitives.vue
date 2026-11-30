@@ -5,8 +5,9 @@
   of reading an injected context — CLAUDE.md names TableRow and TableGrid
   among the primitives `tests/tableGrid.spec.ts` and friends pin to this.
 
-  This is what "headless" buys: the markup, right down to the <table>
-  element, is entirely this file's.
+  This is what "headless" buys: the markup — the header cells, the sort
+  controls, the rows, the pager — is entirely this file's. TableGrid renders
+  the <table> element itself.
 -->
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
@@ -44,11 +45,6 @@ function makePeople(count: number): Person[] {
   }))
 }
 
-// useColumns is a composable, not a component — it works with no TableRoot
-// above it, and is what turns a ColumnDef[] into the ResolvedColumn[] every
-// primitive below wants (pin offsets, sort state, and the rest).
-const { visible: resolved } = useColumns<Person>(columns)
-
 const all = shallowRef<Person[]>(makePeople(300))
 const sort = shallowRef<SortRule[]>([])
 const page = shallowRef(1)
@@ -65,37 +61,41 @@ function directionFor(columnId: string): 'asc' | 'desc' | false {
   return sort.value.find((rule) => rule.columnId === columnId)?.direction ?? false
 }
 
+// useColumns is a composable, not a component — it works with no TableRoot
+// above it, and is what turns a ColumnDef[] into the ResolvedColumn[] every
+// primitive below wants (pin offsets, sort state, and the rest). `sortFor` is
+// what puts the sort on the header cells' `aria-sort` and `data-sorted`.
+const { visible: resolved } = useColumns<Person>(columns, { sortFor: directionFor })
+
 function onToggle(columnId: string, additive: boolean): void {
   sort.value = applySortRule(sort.value, columnId, nextDirection(directionFor(columnId)), additive)
 }
 </script>
 
 <template>
-  <table>
-    <TableGrid :columns="resolved">
-      <thead>
-        <tr>
-          <TableHeaderCell v-for="column in resolved" :key="column.id" :column="column">
-            <SortTrigger
-              :column-id="column.id"
-              :label="column.header ?? column.id"
-              :direction="directionFor(column.id)"
-              @toggle="onToggle"
-            />
-          </TableHeaderCell>
-        </tr>
-      </thead>
-      <tbody>
-        <TableRow
-          v-for="(row, index) in pageRows"
-          :key="row.id"
-          :row="row"
-          :columns="resolved"
-          :index="index"
-        />
-      </tbody>
-    </TableGrid>
-  </table>
+  <TableGrid :columns="resolved">
+    <thead>
+      <tr>
+        <TableHeaderCell v-for="column in resolved" :key="column.id" :column="column">
+          <SortTrigger
+            :column-id="column.id"
+            :label="column.header ?? column.id"
+            :direction="directionFor(column.id)"
+            @toggle="onToggle"
+          />
+        </TableHeaderCell>
+      </tr>
+    </thead>
+    <tbody>
+      <TableRow
+        v-for="(row, index) in pageRows"
+        :key="row.id"
+        :row="row"
+        :columns="resolved"
+        :index="index"
+      />
+    </tbody>
+  </TableGrid>
 
   <TablePagination
     :page="page"

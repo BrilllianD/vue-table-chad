@@ -5,7 +5,7 @@ import {
   useLocalDataSource,
   useTableState,
   type ColumnDef,
-  type TableLabels,
+  type TableLabelOverrides,
 } from '@brillliand/vue-table-chad'
 import { es, ja, ru, tr, zhCN } from '@brillliand/vue-table-chad/locales'
 import '@brillliand/vue-table-chad/style.css'
@@ -51,11 +51,11 @@ const locales = { en: undefined, ru, tr, es, ja, zhCN }
 type Locale = keyof typeof locales | 'de'
 const locale = ref<Locale>('ru')
 
-// A hand-written `Partial` takes the same prop, for a language that is not
+// A hand-written `TableLabelOverrides` takes the same prop, for a language that is not
 // shipped or for rewording a few labels. What it leaves out falls back to
 // `DEFAULT_LABELS`; the interpolating keys are functions because German puts
 // `von` where English puts `of`.
-const german: Partial<TableLabels> = {
+const german: TableLabelOverrides = {
   search: 'Suchen…',
   noRows: 'Keine Zeilen',
   rowsPerPage: 'Zeilen pro Seite',

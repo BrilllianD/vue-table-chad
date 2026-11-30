@@ -22,8 +22,10 @@ reports the subpath as a failure on those grounds alone.
 
 `make consumer-check` (`scripts/consumer-check.sh`) is the other half: it builds, packs the tarball
 into a temporary directory, installs it into a scratch app there and typechecks a `.ts` file and an
-SFC that import `DataTable`, `StaticSelect`, a locale and `style.css`, under both `bundler` and
-`nodenext` resolution with `skipLibCheck: false`. It writes nothing into the repository except the
+SFC that import `DataTable`, `StaticSelect`, a locale, `style.css` and a theme
+(`@brillliand/vue-table-chad/themes/ayu-dark.css`), under both `bundler` and `nodenext` resolution
+with `skipLibCheck: false`, then resolves the `style.css` and theme subpaths to files on disk, since
+tsc never resolves a CSS import. It writes nothing into the repository except the
 ignored `dist/`, needs the npm registry for the scratch install, and `CONSUMER_KEEP=1` keeps the
 scratch directory.
 
@@ -94,6 +96,14 @@ in the commit that makes it.
   `make consumer-check`; `afterDiagnostic` in `vite.config.ts` also fails the build on any
   declaration diagnostic. Rule: a primitive takes a child component's instance through a function
   ref, never a static `ref`, until the dts build uses the language-core `vue-tsc` uses.
+- **Palettes are copied, not built, and opt-in.** `scripts/copy-themes.ts` copies
+  `src/components/preset/styles/themes/*.css` into `dist/themes/` after the library build, and
+  `exports['./themes/*.css']` maps them. Vite's library build only emits CSS that something imports,
+  and nothing does on purpose: folding a preset into `vue-table-chad.css` would ship every palette to
+  every consumer to give one of them the one they asked for. They are plain files with no build step,
+  so a copy is the whole job, and an empty copy fails the build rather than leaving the export
+  pointing at nothing. The consumer check imports one and resolves it, so a broken `exports` entry
+  fails the checklist.
 - **The CHANGELOG is kept by hand; changesets are not adopted.** One package, published by
   the owner from a terminal with passkey 2FA, so a release is one commit and one `npm publish`,
   and an automated version step would save nothing. The other three chad libraries keep theirs

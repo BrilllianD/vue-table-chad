@@ -76,9 +76,11 @@ export function provideTableContext<TRow>(
  * The table context, or `undefined` — which is what lets a primitive work
  * standalone.
  *
- * Every primitive calls this, but each also accepts explicit props that
+ * Most primitives call this, and each also accepts explicit props that
  * override it, so `<TablePagination>` or a filter popover can be used on its
- * own, outside any `<TableRoot>`.
+ * own, outside any `<TableRoot>`. The five that cannot (`ColumnVisibilityMenu`,
+ * `RowGroupMenu`, `ActiveFilters`, `TableContextMenu` and `ColumnDragGhost`)
+ * call `requireTableContext` instead.
  */
 export function useTableContext<TRow = Record<string, unknown>>(): TableContext<TRow> | undefined {
   return inject(TableContextKey, undefined) as TableContext<TRow> | undefined
@@ -159,10 +161,12 @@ export function useDefaultTableTheme(): Readonly<Ref<TableTheme | undefined>> | 
 }
 
 /**
- * The label record, published on its own key rather than as a field on
- * `TableContext`, for the reason the theme is: a hand-built context has to
- * satisfy that interface in full, and a caller assembling a table out of
- * primitives should not have to hand over ~120 strings to render a pager.
+ * The injection key the table's label record is published on.
+ *
+ * It is a key of its own rather than a field on `TableContext`, for the
+ * reason the theme is: a hand-built context has to satisfy that interface in
+ * full, and a caller assembling a table out of primitives should not have to
+ * hand over ~120 strings to render a pager.
  */
 export const TableLabelsKey: InjectionKey<Readonly<Ref<TableLabels>>> = Symbol(
   'vue-table-chad:labels',
@@ -187,6 +191,11 @@ export function useTableLabels(): ComputedRef<TableLabels> {
 
 /**
  * The context, or a thrown error, for the primitives that genuinely need one.
+ *
+ * Five do: `ColumnVisibilityMenu`, `RowGroupMenu`, `ActiveFilters`,
+ * `TableContextMenu` and `ColumnDragGhost`. None takes explicit props in the
+ * context's place, so the remedy is a `<TableRoot>` above, or a
+ * `provideTableContext()` call.
  */
 export function requireTableContext<TRow = Record<string, unknown>>(
   component: string,
@@ -194,7 +203,7 @@ export function requireTableContext<TRow = Record<string, unknown>>(
   const context = useTableContext<TRow>()
   if (!context) {
     throw new Error(
-      `[vue-table-chad] <${component}> needs a <TableRoot> ancestor, or explicit props to stand in for one.`,
+      `[vue-table-chad] <${component}> needs a <TableRoot> ancestor, or a provideTableContext() call above it.`,
     )
   }
   return context

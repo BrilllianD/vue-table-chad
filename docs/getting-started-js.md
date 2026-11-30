@@ -2,8 +2,8 @@
 
 **Short answer: it is easier from JavaScript than from TypeScript.** The one real friction point in
 the [TypeScript guide](getting-started.md) — every component constraining
-`TRow extends Record<string, unknown>`, which a plain `interface` fails to satisfy — is a
-compile-time rule and does not exist for you. Nothing else about the library needs TypeScript.
+`TRow extends Record<string, unknown>`, a choice the library made that a plain `interface` fails to
+satisfy — is compile-time only and does not exist for you. Nothing else about the library needs TypeScript.
 
 The package ships `dist/vue-table-chad.js`: plain ESM JavaScript whose only import is `vue`. The
 TypeScript types live in separate `.d.ts` files that your bundler never reads. No build step of ours
@@ -276,9 +276,10 @@ And below that, `core/` is pure functions with no Vue components anywhere near t
 `sortRows`, `buildGroupTree`, `flattenTree`, `aggregateGroups`, `computeFacets`, `compileFilter` and
 the comparators are all exported and all usable in a worker, a test or a Node route.
 
-Three primitives genuinely require a `TableRoot` above them — `ColumnVisibilityMenu`, `RowGroupMenu`
-and `ActiveFilters` — because each reads the whole column, group or filter model rather than taking
-it as props. Without one they throw a named error rather than rendering wrong. Every other primitive
+Five primitives genuinely require a `TableRoot` above them — `ColumnVisibilityMenu`, `RowGroupMenu`,
+`ActiveFilters`, `TableContextMenu` and `ColumnDragGhost`. The first four read the whole column,
+group or filter model rather than taking it as props; `ColumnDragGhost` reads the dragged column
+from the root's drag state. Without a root they throw a named error rather than rendering wrong. Every other primitive
 also accepts explicit props that override the injected context, so it works standalone:
 
 ```vue

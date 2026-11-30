@@ -19,7 +19,9 @@
  *
  * An export with no doc comment is a hard error rather than a blank summary:
  * the point of generating is that writing the docs on the declaration is the
- * only way to get them into the reference.
+ * only way to get them into the reference. So is a summary outside 20 to 160
+ * characters: the first paragraph has to read as the one line the API table
+ * shows, and a rationale belongs in the paragraphs after it.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
@@ -32,6 +34,12 @@ const SRC = resolve(ROOT, 'src')
 /** The two public entries: the package root and `./locales`. */
 const BARRELS = [resolve(ROOT, 'src/index.ts'), resolve(ROOT, 'src/locales/index.ts')]
 const OUTPUT = resolve(ROOT, 'demo/src/data/apiReference.ts')
+/**
+ * The longest first paragraph a summary may have. A length rather than a
+ * sentence count: a sentence splitter trips on `style.css` and `e.g.`, and "one
+ * line" in the API table is a length.
+ */
+const MAX_SUMMARY_LENGTH = 160
 
 type ApiLayer =
   | 'core' | 'filters' | 'sorting' | 'grouping'
@@ -210,7 +218,7 @@ function readModule(path: string): Map<string, { node: ts.Node; doc: string }> {
  * `<script setup>`.
  *
  * Parsed rather than matched. A `<script[^>]*>` regex looks sufficient and is
- * not: four components declare `generic="TRow extends Record<string, unknown>"`
+ * not: the generic components declare `generic="TRow extends Record<string, unknown>"`
  * on the tag, and the pattern stops at the `>` inside `Record<…>`, silently
  * reporting the biggest components as undocumented.
  *
@@ -311,6 +319,16 @@ export function generate(): string {
     throw new Error(
       `${undocumented.length} export(s) have no usable doc comment. Write one on the\n` +
         `declaration — that is the only place a summary lives now:\n\n${lines.join('\n')}\n`,
+    )
+  }
+
+  const tooLong = described.filter((entry) => entry.summary.length > MAX_SUMMARY_LENGTH)
+  if (tooLong.length) {
+    const lines = tooLong.map((e) => `  ${e.name.padEnd(28)} ${e.module} (${e.summary.length} chars)`)
+    throw new Error(
+      `${tooLong.length} export(s) have a first doc-comment paragraph over ${MAX_SUMMARY_LENGTH} characters. ` +
+        `The first paragraph must read as a one-line summary of at most ${MAX_SUMMARY_LENGTH} characters; ` +
+        `move the rest to a second paragraph:\n\n${lines.join('\n')}\n`,
     )
   }
 

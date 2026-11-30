@@ -53,7 +53,7 @@ export const apiReference: ApiEntry[] = [
   { name: 'useColumns', layer: 'core', kind: 'composable', summary: 'Folds user layout state (hidden / reordered / resized / pinned) into the declared column defs, producing the list components actually render.' },
   { name: 'UseColumnsOptions', layer: 'core', kind: 'type', summary: 'Sort and filter lookups to decorate columns with, plus initial layout and storage.' },
   { name: 'UseColumnsResult', layer: 'core', kind: 'type', summary: 'all / visible columns and every layout mutator.' },
-  { name: 'ColumnLayoutState', layer: 'core', kind: 'type', summary: 'The serialisable part of a layout: hidden ids, order, widths, pins.' },
+  { name: 'ColumnLayoutState', layer: 'core', kind: 'type', summary: 'The serialisable part of a layout: hidden ids, order, widths, pins, folded bands.' },
 
   { name: 'readColumnLayout', layer: 'core', kind: 'function', summary: 'Reads a saved layout. Returns `undefined` for anything unusable — a missing, corrupt or foreign entry must not take the table down with it.' },
   { name: 'writeColumnLayout', layer: 'core', kind: 'function', summary: 'Saves the requested fields. Storage failures (quota, private mode) are ignored.' },
@@ -143,7 +143,7 @@ export const apiReference: ApiEntry[] = [
   { name: 'TableContextKey', layer: 'core', kind: 'constant', summary: 'The injection key, exported so you can provide a context by hand.' },
   { name: 'provideTableLabels', layer: 'core', kind: 'function', summary: 'Publishes the labels, so every primitive beneath reads the same wording.' },
   { name: 'useTableLabels', layer: 'core', kind: 'composable', summary: 'The labels a table above asked for, else the app-wide record, else English.' },
-  { name: 'TableLabelsKey', layer: 'core', kind: 'constant', summary: 'The label record, published on its own key rather than as a field on `TableContext`, for the reason the theme is: a hand-built context has to satisfy that interface in full, and a caller assembling a table out of primitives should not have to hand over ~120 strings to render a pager.' },
+  { name: 'TableLabelsKey', layer: 'core', kind: 'constant', summary: "The injection key the table's label record is published on." },
   { name: 'TableContext', layer: 'core', kind: 'type', summary: 'Everything a primitive can reach: state, columns, source, selection, grouping, cell readers.' },
   { name: 'TableTheme', layer: 'core', kind: 'type', summary: 'A palette a table asks for outright, rather than following the OS.' },
 
@@ -222,7 +222,7 @@ export const apiReference: ApiEntry[] = [
   { name: 'compileFilter', layer: 'filters', kind: 'function', summary: 'Pre-builds a filter into a predicate once, instead of rebuilding its value set per row.' },
   { name: 'compileSearch', layer: 'filters', kind: 'function', summary: 'The same test, with the needle lowered once instead of once per call.' },
 
-  { name: 'computeFacets', layer: 'filters', kind: 'function', summary: "Distinct values for one column, with row counts, computed against the rows that survive every *other* column's filter. `options.locale` orders the checklist of a column without declared options." },
+  { name: 'computeFacets', layer: 'filters', kind: 'function', summary: "Distinct values for one column, with row counts, computed against the rows that survive every *other* column's filter." },
   { name: 'filterRows', layer: 'filters', kind: 'function', summary: 'Rows surviving every filter *except* the ones listed in `skip`.' },
 
   /* --------------------------------------------------------------- sorting */
@@ -316,12 +316,12 @@ export const apiReference: ApiEntry[] = [
 
   { name: 'ActiveFilters', layer: 'primitives', kind: 'component', summary: 'Chips summarising what is currently filtered. Without this, a filter set on a column that later got hidden or scrolled away is invisible and unexplainable.' },
 
-  { name: 'TablePagination', layer: 'primitives', kind: 'component', summary: "Pagination bar. Falls back to the injected table context, but every input can be passed explicitly — so it also works as a standalone pager for any list. Inside a `TableRoot` and given none of `page`, `pageSize`, `total` or `siblingCount`, it shows the root's own pagination, so the root's `siblingCount` reaches it; any of them passed and it computes its own." },
+  { name: 'TablePagination', layer: 'primitives', kind: 'component', summary: 'Pagination bar. Falls back to the injected table context, but every input can be passed explicitly — so it also works as a standalone pager for any list.' },
 
   { name: 'SelectionCheckbox', layer: 'primitives', kind: 'component', summary: 'A checkbox that tracks the indeterminate state, and stays in step when the parent refuses a change.' },
 
   /* ---------------------------------------------------------------- preset */
-  { name: 'DataTable', layer: 'preset', kind: 'component', summary: 'The batteries-included preset: every region a named slot. The consumer imports `@brillliand/vue-table-chad/style.css`; the published JS does not load it. Deliberately NOT a god component.' },
+  { name: 'DataTable', layer: 'preset', kind: 'component', summary: 'The batteries-included preset: every region a named slot.' },
 
   { name: 'downloadText', layer: 'preset', kind: 'function', summary: 'Saves text as a file the browser downloads.' },
   { name: 'TableExportPayload', layer: 'preset', kind: 'type', summary: "What `DataTable`'s `export` event carries." },
@@ -341,7 +341,7 @@ export const apiReference: ApiEntry[] = [
   { name: 'RowId', layer: 'types', kind: 'type', summary: 'Anything a row can be keyed by.' },
   { name: 'FilterValue', layer: 'types', kind: 'type', summary: 'Values that may appear inside a serialized filter. Keep this JSON-safe.' },
   { name: 'ColumnDataType', layer: 'types', kind: 'type', summary: "How a column's values behave. Drives which comparator sorts it and which operators its filter panel offers." },
-  { name: 'CellEditorKind', layer: 'types', kind: 'type', summary: 'Which control an editable column renders. Defaults from `type` — `number` and `date` to their native inputs, `boolean` to a checkbox, an `enum` that declared `options` to a select, a column that declared `asyncOptions` to the dropdown that loads them a page at a time, and everything else to a text box.' },
+  { name: 'CellEditorKind', layer: 'types', kind: 'type', summary: 'Which control an editable column renders.' },
   { name: 'SortDirection', layer: 'types', kind: 'type', summary: "'asc' | 'desc'. Unsorted is the absence of a rule, not a third value." },
   { name: 'SortRule', layer: 'types', kind: 'type', summary: 'One sort key: a column id and a direction.' },
   { name: 'ConditionOperator', layer: 'types', kind: 'type', summary: 'Every operator across every column type.' },
@@ -360,7 +360,7 @@ export const apiReference: ApiEntry[] = [
   { name: 'HeaderColumnCell', layer: 'types', kind: 'type', summary: "One column's `<th>`, spanning down to the body from wherever its band left it." },
   { name: 'HeaderRow', layer: 'types', kind: 'type', summary: 'One `<tr>` of the header, as cells in display order.' },
   { name: 'RowGroup', layer: 'types', kind: 'type', summary: 'One bucket of rows sharing the same value on a grouped column.' },
-  { name: 'DisplayRow', layer: 'types', kind: 'type', summary: "A rendered line: a group header, an actual row, or a row's open detail panel. Flattening the tree into one list is what lets the table stay a plain `<tbody>` of `<tr>`s." },
+  { name: 'DisplayRow', layer: 'types', kind: 'type', summary: "A rendered line: a group header, an actual row, or a row's open detail panel." },
   { name: 'GroupMode', layer: 'types', kind: 'type', summary: "Who performs the grouping: `'client'` bands the rows already loaded, `'server'` delegates it and keeps bands whole across pages." },
   { name: 'AggregateFn', layer: 'types', kind: 'type', summary: 'The aggregations a column can declare: `sum` | `avg` | `min` | `max`.' },
   { name: 'AggregateResult', layer: 'types', kind: 'type', summary: 'One computed aggregate, ready to render.' },

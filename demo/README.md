@@ -99,8 +99,8 @@ saying why rather than by being left out.
   `afterPaint` carries a timeout anyway, so a tab hidden *partway* through a run cannot leave the
   controls disabled for good.
 
-- **Three primitives truly need a table context** — `ColumnVisibilityMenu`, `RowGroupMenu` and
-  `ActiveFilters`, the ones marked by `requireTableContext`. Everything else takes explicit props
+- **Five primitives truly need a table context** — `ColumnVisibilityMenu`, `RowGroupMenu`,
+  `ActiveFilters`, `TableContextMenu` and `ColumnDragGhost`, the ones marked by `requireTableContext`. Everything else takes explicit props
   that stand in for the injection, which is why the Filters view can render `ValueListFilter`,
   `ConditionFilter` and `ColumnFilterPopover` outside any table at all.
 - **`TableStatus.vue` and `MiniRoot.vue` are not part of the library.** They exist to prove the

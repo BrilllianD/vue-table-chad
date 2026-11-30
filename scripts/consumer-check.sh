@@ -2,7 +2,9 @@
 # Consumer compile (`make consumer-check`): build, pack the package into a temporary directory,
 # install the tarball into a scratch app there, and typecheck imports from `.`, `./locales` and
 # `./style.css` in a .ts file and an SFC under bundler and nodenext resolution with
-# `skipLibCheck: false`, which is how a strict consumer reads the shipped declarations. Nothing is
+# `skipLibCheck: false`, which is how a strict consumer reads the shipped declarations. The
+# stylesheets (`./style.css`, `./themes/ayu-dark.css`) are imported too, but tsc never resolves a CSS
+# import, so a separate check resolves both subpaths through `exports` to a file on disk. Nothing is
 # written into the repository except the ignored dist/. Needs the npm registry for the scratch
 # install.
 #
@@ -130,6 +132,7 @@ import {
 } from '@brillliand/vue-table-chad'
 import { ru } from '@brillliand/vue-table-chad/locales'
 import '@brillliand/vue-table-chad/style.css'
+import '@brillliand/vue-table-chad/themes/ayu-dark.css'
 import App from './App.vue'
 
 export const columns: ColumnDef<{ id: number }>[] = [{ id: 'id', type: 'number' }]
@@ -173,5 +176,15 @@ EOF
 step install pnpm add "$tarball" "${deps[@]}"
 step 'typecheck bundler' pnpm exec vue-tsc --noEmit -p tsconfig.bundler.json
 step 'typecheck nodenext' pnpm exec vue-tsc --noEmit -p tsconfig.nodenext.json
+# `declare module '*.css'` above stops tsc from ever looking for the stylesheets, so a broken
+# `exports` entry would pass both typechecks: resolve the two subpaths the way a bundler would.
+step 'resolve stylesheets' node --input-type=module -e "
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+for (const spec of ['@brillliand/vue-table-chad/style.css', '@brillliand/vue-table-chad/themes/ayu-dark.css']) {
+  const file = fileURLToPath(import.meta.resolve(spec))
+  if (!existsSync(file)) throw new Error(spec + ' resolves to ' + file + ', which does not exist')
+}
+"
 
 echo "consumer-check: ok $(basename "$tarball") ($files files)"

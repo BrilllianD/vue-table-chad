@@ -110,16 +110,19 @@ There is nothing privileged about the three built-ins. Anything satisfying the i
 here is one over a store that already holds its own rows and does its own querying:
 
 ```ts
-import { computed, ref } from 'vue'
+import { computed, type Ref } from 'vue'
 import { computeFacets, type DataSource, type QueryState } from '@brillliand/vue-table-chad'
 
 function useStoreDataSource(store: PeopleStore, query: Ref<QueryState>): DataSource<Person> {
   // Depend on the fields, never on the query object — see below.
   const page = computed(() => query.value.page)
   const pageSize = computed(() => query.value.pageSize)
+  const filters = computed(() => query.value.filters)
+  const globalSearch = computed(() => query.value.globalSearch)
+  const sort = computed(() => query.value.sort)
 
-  const matching = computed(() => store.search(query.value.filters, query.value.globalSearch))
-  const sorted = computed(() => store.sort(matching.value, query.value.sort))
+  const matching = computed(() => store.search(filters.value, globalSearch.value))
+  const sorted = computed(() => store.sort(matching.value, sort.value))
 
   return {
     rows: computed(() => sorted.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value)),

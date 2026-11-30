@@ -88,8 +88,9 @@ function facetComparator(
 
 /**
  * Distinct values for one column, with row counts, computed against the rows
- * that survive every *other* column's filter. `options.locale` orders the
- * checklist of a column without declared options.
+ * that survive every *other* column's filter.
+ *
+ * `options.locale` orders the checklist of a column without declared options.
  */
 export function computeFacets<TRow>(
   rows: readonly TRow[],

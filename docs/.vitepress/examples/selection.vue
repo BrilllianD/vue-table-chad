@@ -34,10 +34,12 @@ const rows = shallowRef<Person[]>(makePeople(400))
 const state = useTableState({ pageSize: 10 })
 const source = useLocalDataSource(rows, columns, state.query)
 
-// What `DataTable` exposes on a template ref: `selection`, `getSelectedRows()`
-// and `remeasureColumns()`. `InstanceType<typeof DataTable>` names that shape;
-// the component is generic, so a plain `ComponentPublicInstance` would not.
-const table = useTemplateRef<InstanceType<typeof DataTable>>('table')
+// What `DataTable` exposes on a template ref: `selection`, `getSelectedRows()`,
+// `remeasureColumns()` and `expansion`. vue-tsc types the ref from the
+// template's `ref="table"`, exposed members of the generic component included;
+// `InstanceType<typeof DataTable>` cannot, since a generic SFC is a function,
+// not a constructor.
+const table = useTemplateRef('table')
 const picked = ref<string[]>([])
 
 // A function rather than a computed on purpose: resolving the selected rows

@@ -118,7 +118,8 @@ table's inline tokens each time one opens.
 
 In [virtual mode](./virtualization.md) the `rowHeight` prop wins over the token: `DataTable` writes
 `--vtc-row-height` inline on the scroll box from the prop, so a `rowHeight` set in a theme is ignored
-there. Set the prop.
+there. Set the prop. The two share a name and not a type: the `Theme` field is a CSS length string
+(`'44px'`), the prop a number of pixels (`44`).
 
 Every field is optional and an absent one is not emitted at all, so a theme sets what it means to
 change and leaves the rest — including the light/dark switch — to the stylesheet. The return value
@@ -127,6 +128,8 @@ is a plain object, so themes compose:
 ```ts
 const compact = { ...defineTheme(brand), ...defineTheme({ rowHeight: '28px', space4: '6px' }) }
 ```
+
+Under `virtual` the `rowHeight` here is ignored too: see the caveat above.
 
 Numbers pass through verbatim, which is what the unitless tokens want (`zPopover`, `weightBold`,
 `opacityBusy`). **Everything else needs its unit** — `0` alone is not a length once it reaches the
@@ -613,8 +616,8 @@ Neither side uses the browser top layer, so plain z-index is all that orders the
 
 ## Scrollbars
 
-The scroll box and the three scrollable popovers — the filter panel, a value
-list, an async select's list — are painted from one set of tokens, and the thumb
+The scroll box and the six scrollable popovers — the filter panel, the group-by
+and columns menus, a value list, a select's list and the context menu — are painted from one set of tokens, and the thumb
 is a wash of `--vtc-text` rather than a colour of its own. That is what makes it
 follow the palette: a dark table gets a light bar and a light table a dark one
 from one number, with nothing to restate in the dark block or in any of the

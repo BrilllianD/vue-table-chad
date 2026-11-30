@@ -127,18 +127,22 @@ Everything the preset does about grouping, selection gating, cursor seeding and 
 happens here, so a hand-built table gets those rules rather than reimplementing them. What stays
 with the component is what only a component can do: `provide`, and turning a change into an emit.
 
-`TRow` is unconstrained, so an ordinary `interface Row { … }` works — no index signature needed.
+`useTable`'s `TRow` is unconstrained, so an ordinary `interface Row { … }` works — no index signature needed. The components are not: see [The row type constraint](getting-started.md#the-row-type-constraint).
 
 ## Hoisting state (URL, store)
 
-Pass a ref and the table stops owning its state — it reads and writes yours:
+Pass a ref and the table stops owning its state — it reads and writes yours. `readFromUrl` is the
+one defined under [Hoisting the query into a URL or store](getting-started.md#hoisting-the-query-into-a-url-or-store):
 
 ```ts
-const external = ref<QueryState>(readFromUrl())
+const external = ref<QueryState>(readFromUrl() ?? createQueryState())
 const state = useTableState({ state: external })
 
-watch(external, (q) => history.replaceState(null, '', `#q=${encodeURIComponent(JSON.stringify(q))}`),
-  { deep: true })
+watch(external, (q) => {
+  const params = new URLSearchParams(location.search)
+  params.set('q', JSON.stringify(q))
+  history.replaceState(null, '', `${location.pathname}?${params}`)
+}, { deep: true })
 ```
 
 Mirroring is synchronous both ways, so reading `external.value` right after `state.setPage(3)`

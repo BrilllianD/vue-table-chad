@@ -74,7 +74,7 @@ column fixes it at a number until `resetWidth` hands it back to the leftover.
 
 ## Remembering the layout
 
-One prop persists the layout — visibility, order, widths and pins — to `localStorage` and
+One prop persists the layout — visibility, order, widths, pins and folded bands — to `localStorage` and
 restores it on the next visit:
 
 ```vue

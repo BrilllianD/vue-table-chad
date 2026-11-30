@@ -10,9 +10,11 @@ import { es, ja, ru, tr, zhCN } from '../src/locales'
  * The type already says so for the flat keys — `const ru: TableLabels` fails to
  * compile with one missing — but not for the two nested maps, where a missing
  * operator is `undefined` at render time rather than a type error, and not for
- * a key that was filled in with the English it was supposed to replace. Both
- * are the failure a locale must not have: a table rendering half a language
- * with nothing saying which half.
+ * a function that drops the argument it was handed. Both are the failure a
+ * locale must not have: a table rendering half a language with nothing saying
+ * which half. A key left as the English it was supposed to replace is guarded
+ * only for the two labels with a branch a translation forgets, `searchIn` and
+ * `pinState`.
  *
  * Named rather than counted, in the style of `tests/apiSurface.spec.ts`: a
  * failure says which locale and which key.
@@ -27,11 +29,18 @@ const LOCALES: Array<[name: string, labels: TableLabels]> = [
 ]
 
 /**
- * Sample arguments for every key that is a function, by arity and meaning.
+ * The function-valued keys `SAMPLES` leaves out on purpose.
  *
- * `pinState` is deliberately absent: its argument is a side that the locale is
- * *supposed* to translate, so the "did it interpolate what it was handed" check
- * would read a correct translation as a dropped argument. It has its own test.
+ * `pinState`: its argument is a side that the locale is *supposed* to
+ * translate, so the "did it interpolate what it was handed" check would read a
+ * correct translation as a dropped argument. It has its own test.
+ */
+const NOT_SAMPLED = ['pinState']
+
+/**
+ * Sample arguments for every key that is a function, by arity and meaning.
+ * A new function-valued label has to be added here, or to `NOT_SAMPLED` with
+ * its reason: the case below fails otherwise.
  */
 const SAMPLES: Record<string, unknown[]> = {
   clearFilterOn: ['Salary'],
@@ -128,6 +137,18 @@ describe('shipped locales', () => {
     }
 
     expect(dropped, 'locale label functions dropping an argument they were handed').toEqual([])
+  })
+
+  /*
+   * `SAMPLES` is a hand list and the case above loops over it, not over the
+   * record, so a new function-valued key would otherwise go unchecked.
+   */
+  it('samples every function-valued label', () => {
+    const unsampled = Object.entries(DEFAULT_LABELS)
+      .filter(([key, value]) => typeof value === 'function' && !(key in SAMPLES) && !NOT_SAMPLED.includes(key))
+      .map(([key]) => `${key} is a function with no entry in SAMPLES or NOT_SAMPLED`)
+
+    expect(unsampled, 'function-valued labels the arity check never calls').toEqual([])
   })
 
   /*

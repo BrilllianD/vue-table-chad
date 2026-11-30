@@ -13,7 +13,9 @@ export type FilterValue = string | number | boolean | null
 export type ColumnDataType = 'text' | 'number' | 'date' | 'boolean' | 'enum'
 
 /**
- * Which control an editable column renders. Defaults from `type` — `number`
+ * Which control an editable column renders.
+ *
+ * Defaults from `type` — `number`
  * and `date` to their native inputs, `boolean` to a checkbox, an `enum` that
  * declared `options` to a select, a column that declared `asyncOptions` to the
  * dropdown that loads them a page at a time, and everything else to a text box.
@@ -513,6 +515,7 @@ export interface RowGroup<TRow = Record<string, unknown>> {
 
 /**
  * A rendered line: a group header, an actual row, or a row's open detail panel.
+ *
  * Flattening the tree into one list is what lets the table stay a plain
  * `<tbody>` of `<tr>`s.
  *

@@ -15,9 +15,9 @@ and leave the rest; what you leave falls back to English rather than rendering
 blank.
 
 ```ts
-import type { TableLabels } from '@brillliand/vue-table-chad'
+import type { TableLabelOverrides } from '@brillliand/vue-table-chad'
 
-const fr: Partial<TableLabels> = {
+const fr: TableLabelOverrides = {
   search: 'Rechercher…',
   searchAllColumns: 'Rechercher dans toutes les colonnes',
   noRows: 'Aucune ligne',
@@ -117,9 +117,9 @@ language switch re-renders every table in place:
 // locale.ts
 import { shallowRef } from 'vue'
 import { ru } from '@brillliand/vue-table-chad/locales'
-import type { TableLabels } from '@brillliand/vue-table-chad'
+import type { TableLabelOverrides } from '@brillliand/vue-table-chad'
 
-export const locale = shallowRef<Partial<TableLabels>>(ru)
+export const locale = shallowRef<TableLabelOverrides>(ru)
 
 // main.ts
 createApp(App).use(createTable({ labels: locale })).mount('#app')
@@ -140,7 +140,7 @@ component's setup, that composable inherits the app record too, and its `labels`
 option is merged over it per key:
 
 ```ts
-const table = useTable({ columns, source, state })
+const table = useTable({ columns: () => columns, source: () => source, state })
 ```
 
 Called outside a setup, where the plugin cannot be read, it merges over English;
@@ -226,7 +226,7 @@ deeper than the rest, so overriding a single operator keeps the other fifteen:
 
 ```ts
 const labels = { operators: { contains: 'contient' } }
-// merged.operators.between is still 'Between'
+// merged.operators.between is still 'is between'
 ```
 
 `operators` is keyed by `ConditionOperator` and `parse` by `ColumnDataType` —
@@ -238,7 +238,7 @@ the messages a cell editor produces when a typed value will not parse.
 the same option:
 
 ```ts
-const table = useTable({ columns, source, state, labels: () => fr })
+const table = useTable({ columns: () => columns, source: () => source, state, labels: () => fr })
 ```
 
 A getter, matching `columns` and `source`, so a locale switch is reactive at
@@ -318,7 +318,7 @@ or spread it as the base of a full translation:
 import { DEFAULT_LABELS, mergeLabels } from '@brillliand/vue-table-chad'
 
 DEFAULT_LABELS.noRows           // 'No rows'
-mergeLabels(fr).operators.between // 'Between' — untouched by the override
+mergeLabels(fr).operators.between // 'is between' — untouched by the override
 ```
 
 Keys are named for the *role* a string plays, never for the English it holds

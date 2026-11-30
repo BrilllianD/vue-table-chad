@@ -38,9 +38,10 @@ a dark OS and under `theme="dark"`, because both dark blocks set the scheme too.
 
 ## Where the attribute goes
 
-Put it on `<html>` (or `<body>`). The filter popover and the column drag ghost teleport to
-`<body>`, so they are not descendants of the table once they are open — an attribute inside the
-table's own subtree themes the table and leaves its popovers on the default palette.
+Put it on `<html>` (or `<body>`). The filter panel, the select list, the context menu, the columns and group-by menus and the column
+drag ghost teleport to `<body>`, so they are not descendants of the table once they are open — an
+attribute inside the table's own subtree themes the table and leaves its popovers on the default
+palette.
 
 `data-vtc-theme` is read from an ancestor **and** on the element, so
 `<div data-vtc-theme="nord">` around one table works when a page shows several palettes at once;

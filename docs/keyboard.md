@@ -76,7 +76,7 @@ And in an open editor:
 | `Shift`+`Enter` | commit, and open the cell **above** |
 | `Ctrl`/`Cmd`+`Enter` | commit, and open the cell to the **right** |
 | `Ctrl`/`Cmd`+`Shift`+`Enter` | commit, and open the cell to the **left** |
-| `↑` `↓` `←` `→` | commit, and open the cell that way |
+| `↑` `↓` `←` `→` | commit, and open the cell that way — except in row mode (`EditMode` `'row'`), where the arrows stay with the control |
 | `Alt`+`↓` / `Alt`+`↑` | open a dropdown's panel, and close it again |
 | `Tab` | commit, and open the next editable cell |
 

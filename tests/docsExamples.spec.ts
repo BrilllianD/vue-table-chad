@@ -6,6 +6,7 @@ import { relative, resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 import type { Component } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import ComposedFromPrimitives from '../docs/examples/ComposedFromPrimitives.vue'
 
 /**
  * Every live example is a file a reader pastes whole into their own project,
@@ -98,6 +99,22 @@ describe('docs examples mount', () => {
     const wrapper = mount(component, { attachTo: document.body })
     await Promise.resolve()
     expect(wrapper.html().length).toBeGreaterThan(0)
+    expect(warn.mock.calls).toEqual([])
+    expect(error.mock.calls).toEqual([])
+    wrapper.unmount()
+  })
+
+  // The one long-form example that is fed no host app, so it mounts like a live one. It is
+  // `TableGrid` over `useColumns`, so it must not wrap `TableGrid` in a table of its own, and
+  // its `sortFor` is what puts a sort on the header.
+  it('ComposedFromPrimitives renders one table, and a header that reports its sort', async () => {
+    const wrapper = mount(ComposedFromPrimitives, { attachTo: document.body })
+    expect(wrapper.findAll('table')).toHaveLength(1)
+    expect(wrapper.findAll('th[aria-sort="ascending"]')).toHaveLength(0)
+
+    await wrapper.find('th button').trigger('click')
+
+    expect(wrapper.findAll('th[aria-sort="ascending"]')).toHaveLength(1)
     expect(warn.mock.calls).toEqual([])
     expect(error.mock.calls).toEqual([])
     wrapper.unmount()

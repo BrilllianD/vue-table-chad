@@ -1,7 +1,8 @@
 <script setup lang="ts" generic="TRow extends Record<string, unknown>">
 /**
- * The batteries-included preset: every region a named slot. The consumer
- * imports `@brillliand/vue-table-chad/style.css`; the published JS does not
+ * The batteries-included preset: every region a named slot.
+ *
+ * The consumer imports `@brillliand/vue-table-chad/style.css`; the published JS does not
  * load it. Deliberately NOT a god component.
  *
  * It owns no logic of its own: every capability here comes from a primitive or
@@ -139,7 +140,7 @@ const props = withDefaults(
     initialLayout?: Partial<ColumnLayoutState>
     /** Remembers the column layout across reloads under this `localStorage` key. */
     storageKey?: string
-    /** Which parts of the layout to remember. Defaults to visibility, order, widths and pins. */
+    /** Which parts of the layout to remember. Defaults to all five, `DEFAULT_COLUMN_LAYOUT_FIELDS`: visibility, order, widths, pins and folded bands. */
     storageFields?: ColumnLayoutField[]
     /** Rows per page. Defaults to 10, from `useTableState` — see `DEFAULT_PAGE_SIZE`. */
     pageSize?: number
@@ -272,7 +273,8 @@ const props = withDefaults(
      *
      * `'system'` emits no attribute and leaves the media query in charge. Left
      * out, the `createTable` theme applies, else `'system'`. `'light'` and `'dark'` write `data-theme` on the table — and on
-     * the filter popover and the drag ghost, which teleport to `<body>` and
+     * the filter panel, the select list, the context menu, the columns and
+     * group-by menus and the column drag ghost, which teleport to `<body>` and
      * would otherwise be left behind under the OS setting. The resolved value
      * is forwarded to `<TableRoot>`, which publishes it to those primitives.
      */

@@ -11,7 +11,7 @@ import {
   type ColumnStorageOptions,
 } from './columnStorage'
 
-/** The serialisable part of a layout: hidden ids, order, widths, pins. */
+/** The serialisable part of a layout: hidden ids, order, widths, pins, folded bands. */
 export interface ColumnLayoutState {
   hidden: string[]
   order: string[]
@@ -46,7 +46,7 @@ export interface UseColumnsOptions {
   /**
    * Persists the layout to `localStorage` (or any `StorageLike`) and restores
    * it on the next mount. A bare string is shorthand for `{ key }`, which saves
-   * visibility, order, widths and pins; pass `fields` to save fewer.
+   * visibility, order, widths, pins and folded bands; pass `fields` to save fewer.
    *
    * Read once at setup — a saved layout outranks `initialLayout`, which stays
    * the fallback for a first visit.

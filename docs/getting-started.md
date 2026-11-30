@@ -92,8 +92,10 @@ Rolling up leaves no relative specifier in the shipped types, so that failure mo
 **Every component constrains `TRow extends Record<string, unknown>`. A plain `interface` does not
 satisfy it.**
 
-This is a TypeScript rule, not a library choice: an object-literal *type alias* gets an implicit
-index signature and an `interface` does not. So this fails to compile —
+The constraint is the library's choice, not a TypeScript rule: the components declare a row as a
+record keyed by column id, which is what a column with no `accessor` reads (`row[id]`). What *is*
+TypeScript's rule is who satisfies it: an object-literal *type alias* gets an implicit index
+signature and an `interface` does not. So this fails to compile —
 
 ```ts
 interface Person { id: number; name: string }   // ✗ TS2322 on <DataTable :columns="columns">
@@ -111,9 +113,8 @@ declaration that actually caused it. `bench/fixtures.ts` uses the second form; a
 usually the lighter fix.
 
 The **core composables are unconstrained** — `useTable`, `useLocalDataSource`, `useRowEditing`,
-`useRowSelection` and `useCellCursor` all take a bare `interface` happily. Only the components
-require the index signature, because a component's props have to be assignable through Vue's own
-generic machinery.
+`useRowSelection` and `useCellCursor` all take a bare `interface` happily, and so does the generic
+`VirtualBody`. Every other component declares the record, and TypeScript does not force them to.
 
 ## The shortest working table
 
@@ -233,7 +234,7 @@ The preset owns no logic; every prop here is forwarded to a composable or a prim
 | `columnRules` | `boolean` | unset | Vertical rules between every pair of columns. Unset emits nothing, so a stylesheet setting `--vtc-body-border-vertical-width` still governs. |
 | `bandRules` | `boolean` | unset | The rule where a band's columns end. Needs `columnGroups`; unset emits nothing and `--vtc-band-border-width` governs. |
 | `stickyHeader` | `boolean` | `true` | |
-| `theme` | `'light' \| 'dark' \| 'system'` | the `createTable` theme, else `'system'` | Which palette to paint. `'system'` emits nothing and follows `prefers-color-scheme`; the other two write `data-theme`, on the teleported popover and drag ghost as well. See [Styling](styling.md#picking-a-palette). |
+| `theme` | `'light' \| 'dark' \| 'system'` | the `createTable` theme, else `'system'` | Which palette to paint. `'system'` emits nothing and follows `prefers-color-scheme`; the other two write `data-theme`, on the teleported filter panel, select list, context menu, columns and group-by menus and column drag ghost as well. See [Styling](styling.md#picking-a-palette). |
 | `emptyMessage` / `loadingMessage` | `string` | see below | `'No Data'` / `'Loading…'` |
 | `labels` | `TableLabelOverrides` | English | Wording for every string the table renders, `aria-label`s included. Five locales ship — see [Labels and i18n](labels.md). `emptyMessage`, `loadingMessage` and `footerLabel` win over it where both are given. |
 | `locale` | `string` | the labels' `locale`, else the browser's | BCP 47 tag for number reading, aggregate numbers and text sort order. See [Labels and i18n](labels.md#number-format-and-sort-order). |
@@ -241,6 +242,7 @@ The preset owns no logic; every prop here is forwarded to a composable or a prim
 | `cellCursor` | `boolean` | `false` | Off means off: no `role="grid"`, no `tabindex`, no cursor attributes. |
 | `initialCursor` | `CellPosition` | first cell | |
 | `autofocusCursor` | `boolean` | `false` | Take the caret on load. Only for pages where the table is the point. |
+| `contextMenu` | `boolean` | `false` | A right-click menu over cells and header cells. Off means off: no listener is bound and a right-click gets the browser's own menu. See [The right-click menu](context-menu.md). |
 
 Events: `update:query(query)`, `update:selection(ids)`, `update:selectionState(state)`,
 `update:selectedRows(rows)`, `update:columnOrder(order)`, `rowClick(row, event)`,
@@ -279,6 +281,7 @@ pays nothing. `endReached` is what a virtual table wires to an infinite source's
 | `error` | `error`, `refresh` | The load-failure row, Retry button included. |
 | `loading` | — | The spinner pill. |
 | `pagination` | `state`, `total` | The pager. |
+| `contextMenu` | `columnId`, `rowId`, `close` | Items added after the built-in ones, inside the same panel. Needs `contextMenu`. See [The right-click menu](context-menu.md). |
 
 `cell:<id>` and `editor:<id>` carry a column id in the name, so there is no fixed list — the preset
 forwards whatever you passed, which is what keeps its own fallbacks (plain cell text, the default
@@ -286,12 +289,13 @@ group header) working for the columns you did not override.
 
 ## What a template ref exposes
 
-Three things, for code that would rather not wire a slot or an event:
+Four things, for code that would rather not wire a slot or an event:
 
 | Member | What it is |
 | --- | --- |
 | `selection` | The `UseRowSelection` behind the checkboxes, or `undefined` when `selectable` is off. |
 | `getSelectedRows()` | The selected rows themselves, resolved across pages where the source holds them all. A function, not a computed: resolving is a walk, and a function makes that a cost you ask for when you want the answer. |
+| `expansion` | The open detail rows, for a caller that wants to drive them from outside without owning the composable. `undefined` when the table is neither `expandable` nor handed an `expansion`. |
 | `remeasureColumns()` | Measure the undeclared column widths again, for a caller that swapped the dataset for one whose cells are a different size. Widths a user dragged are untouched. |
 
 ```vue
@@ -300,10 +304,10 @@ import { useTemplateRef } from 'vue'
 import { DataTable } from '@brillliand/vue-table-chad'
 // `Person`, `rows`, `columns` and `source` as in the table above.
 
-// `DataTable` is a generic component, so `InstanceType<typeof DataTable>` is
-// the way to name what the ref holds; `ComponentPublicInstance` would lose the
-// exposed members.
-const table = useTemplateRef<InstanceType<typeof DataTable>>('table')
+// vue-tsc types the ref from the template's `ref="table"`, the exposed members
+// of the generic `DataTable` included. `InstanceType<typeof DataTable>` cannot
+// name them: a generic component is a function, not a constructor.
+const table = useTemplateRef('table')
 
 function submit() {
   console.log(table.value?.selection?.count.value, table.value?.getSelectedRows())
@@ -444,9 +448,10 @@ const source = useLocalDataSource(rows, columns, state.query)
 </template>
 ```
 
-The slot carries `rows`, `displayRows`, `overallAggregates`, `grouping`, `columns`, `allColumns`,
-`headerRows`, `state`, `selection`, `cursor`, `pagination`, `dnd`, `editing`, `source`, `loading`,
-`error`, `total`, `getRowId`, `getRowKey`, `getCellValue` and `getCellText`.
+The slot carries `rows`, `labels`, `displayRows`, `overallAggregates`, `grouping`, `columns`,
+`allColumns`, `headerRows`, `bandEdges`, `state`, `selection`, `cursor`, `pagination`, `dnd`,
+`editing`, `source`, `loading`, `error`, `total`, `getRowId`, `getRowKey`, `getCellValue` and
+`getCellText`.
 
 **No CSS comes with this.** That is what headless buys: primitives emit class names and `data-*`
 attributes and nothing else. Import `@brillliand/vue-table-chad/style.css` if you want the default
@@ -460,9 +465,10 @@ standalone with no `TableRoot` above it:
 <TablePagination :page="page" :page-size="20" :total="count" @update:page="page = $event" />
 ```
 
-Three are the exception and genuinely require a root — `ColumnVisibilityMenu`, `RowGroupMenu` and
-`ActiveFilters` — because each reads the whole column, group or filter model rather than taking it
-as props. They call `requireTableContext()` and throw a named error without one.
+Five are the exception and genuinely require a root — `ColumnVisibilityMenu`, `RowGroupMenu`,
+`ActiveFilters`, `TableContextMenu` and `ColumnDragGhost`. The first four read the whole column,
+group or filter model rather than taking it as props; `ColumnDragGhost` reads the dragged column
+from the root's drag state. They call `requireTableContext()` and throw a named error without one.
 
 ### 2. `useTable()` — no component at all
 
@@ -511,8 +517,11 @@ function readFromUrl(): QueryState | null {
 const external = ref<QueryState>(readFromUrl() ?? createQueryState({ pageSize: 25 }))
 const state = useTableState({ state: external })
 
-watch(external, (q) => history.replaceState(null, '', `#q=${encodeURIComponent(JSON.stringify(q))}`),
-  { deep: true })
+watch(external, (q) => {
+  const params = new URLSearchParams(location.search)
+  params.set('q', JSON.stringify(q))
+  history.replaceState(null, '', `${location.pathname}?${params}`)
+}, { deep: true })
 ```
 
 Mirroring is synchronous both ways, so reading `external.value` right after `state.setPage(3)` gives
