@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, type Component } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch, type Component } from 'vue'
 import OverviewView from './views/OverviewView.vue'
 import ServerView from './views/ServerView.vue'
 import InfiniteView from './views/InfiniteView.vue'
@@ -25,6 +25,7 @@ import ApiView from './views/ApiView.vue'
 import RecipesView from './views/RecipesView.vue'
 import { docPages } from '@docs'
 import CodeExample from './components/CodeExample.vue'
+import { resetFakeServer } from './data/fakeApi'
 import { examplesByTab, examplesFor } from './examples'
 
 interface Tab {
@@ -130,6 +131,10 @@ onUnmounted(() => window.removeEventListener('hashchange', onHashChange))
 
 const current = computed(() => tabs.find((tab) => tab.id === active.value) ?? tabs[0]!)
 
+// Default `'pre'` flush: this runs before the keyed view below remounts, so a
+// view that seeds the server in its setup seeds after the reset, not before.
+watch(active, () => resetFakeServer())
+
 /**
  * The source panel under the open view.
  *
@@ -177,7 +182,8 @@ const layers: Array<{ id: Tab['layer']; label: string; note: string }> = [
     </p>
 
     <!-- Keyed so each view gets a clean state when you switch to it — several
-         of them own module-level data and deliberately mutable layout. -->
+         of them own module-level data and deliberately mutable layout, and the
+         fake server (saved rows, request log) is reset on the switch above. -->
     <component :is="current.component" :key="current.id" />
 
     <CodeExample

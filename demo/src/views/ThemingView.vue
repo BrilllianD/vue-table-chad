@@ -13,7 +13,7 @@
  * So the controls own every colour variable at once, seeded from whichever
  * scheme the browser is actually in.
  */
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import {
   DataTable,
   defineTheme,
@@ -30,7 +30,7 @@ import DemoSection from '../components/DemoSection.vue'
 import ControlGroup from '../components/ControlGroup.vue'
 import ChoiceControl from '../components/ChoiceControl.vue'
 
-const rows = ref(employees.slice(0, 120))
+const rows = shallowRef(employees.slice(0, 120))
 const state = useTableState({ pageSize: 10 })
 const source = useLocalDataSource<Employee>(rows, employeeColumns, state.query)
 

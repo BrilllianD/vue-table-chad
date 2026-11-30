@@ -44,16 +44,27 @@ export interface RequestLogEntry {
 let nextRequestId = 1
 
 /**
- * Rows the server holds in a shape the shared fixture does not (the Editing
- * view's `managerId`), so the row a save returns is the row the view sent it.
- * Without this the patch lands on the fixture row, which lacks the field, and
- * "the server's row wins" blanks it.
+ * What this server has written, over the shared fixture it never touches.
+ *
+ * Rows live here in a shape the fixture does not have (the Editing view's
+ * `managerId`), so the row a save returns is the row the view sent it: the
+ * patch would otherwise land on the fixture row, which lacks the field, and
+ * "the server's row wins" would blank it. And a save lands here rather than in
+ * `employees`, which every other view slices at setup and would then show an
+ * edit made somewhere else. `resetFakeServer` empties it on a tab switch.
  */
 const serverRows = new Map<number, Employee>()
 
 /** Tells the fake server about a view's own copies of the rows, extra fields included. */
 export function seedEmployees(rows: readonly Employee[]): void {
   for (const row of rows) serverRows.set(row.id, row)
+}
+
+/** Forgets every save and empties the request log, so the next view starts from the fixture. */
+export function resetFakeServer(): void {
+  serverRows.clear()
+  // `nextRequestId` keeps counting, so log keys stay unique across a reset.
+  clearRequestLog()
 }
 
 /** Newest first, and reactive so the Server view can render it live. */
@@ -181,7 +192,7 @@ export async function saveEmployee(
     // message lands on the cell that caused it.
     if (
       typeof patch.email === 'string' &&
-      employees.some((row) => row.id !== id && row.email === patch.email)
+      employees.some((row) => row.id !== id && (serverRows.get(row.id) ?? row).email === patch.email)
     ) {
       throw {
         message: 'The server rejected this row',
@@ -200,7 +211,6 @@ export async function saveEmployee(
       name: saved.name.trim(),
     }
 
-    employees[index] = normalised
     serverRows.set(id, normalised)
     logEnd(entry, 'ok')
     return normalised

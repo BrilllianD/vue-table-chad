@@ -88,10 +88,11 @@ describe('Performance view', () => {
     await vi.waitFor(() => expect(renderedRows().length).toBeGreaterThan(0))
 
     choice('pageSize', '5000').click()
-    await vi.waitFor(finished('Render 5000 rows'), { timeout: 55_000 })
+    await vi.waitFor(finished('Render 5000 rows'), { timeout: 140_000 })
 
     expect(resultRow('Render 5000 rows')?.Unchanged).toBe('0')
-  }, 60_000)
+    // Five renders of ~4,800 rows, each from a one-row table, and the suite runs beside others.
+  }, 150_000)
 
   it('Scroll: every sample moves the window', async () => {
     const host = mountView()

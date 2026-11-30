@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import EditingView from '../demo/src/views/EditingView.vue'
 import OverviewView from '../demo/src/views/OverviewView.vue'
+import StateView from '../demo/src/views/StateView.vue'
 import VirtualView from '../demo/src/views/VirtualView.vue'
+import { employees } from '../demo/src/data/dataset'
+import { requestLog, resetFakeServer, saveEmployee } from '../demo/src/data/fakeApi'
 
 /**
  * The demo views, mounted. Until now `tests/` only read demo files as text, so a view that showed
@@ -18,6 +21,8 @@ afterEach(() => {
   wrapper = undefined
   document.body.innerHTML = ''
   vi.useRealTimers()
+  resetFakeServer()
+  history.replaceState(null, '', location.pathname)
 })
 
 describe('VirtualView', () => {
@@ -37,14 +42,15 @@ describe('VirtualView', () => {
   })
 })
 
-describe('EditingView', () => {
-  const row = () => document.querySelector('.vt-tbody .vt-tr')!
-  const cell = (columnId: string) => row().querySelector(`td[data-column="${columnId}"]`)!
+/** The first body row of whichever view is mounted, and one of its cells. */
+const row = () => document.querySelector('.vt-tbody .vt-tr')!
+const cell = (columnId: string) => row().querySelector(`td[data-column="${columnId}"]`)!
 
-  it('keeps the row\'s Manager when another field is saved', async () => {
+describe('EditingView', () => {
+  /** Mounts the view with no latency and saves `salary` on its first row. */
+  async function saveSalary(value: string): Promise<{ manager: string }> {
     wrapper = mount(EditingView, { attachTo: document.body })
-    const latency = wrapper.find('input[type="range"]')
-    await latency.setValue('0')
+    await wrapper.find('input[type="range"]').setValue('0')
 
     // The labels arrive from the fake server, so wait for a name rather than the id.
     await vi.waitFor(() => {
@@ -53,20 +59,78 @@ describe('EditingView', () => {
       expect(text).not.toMatch(/^\d+$/)
     })
     const manager = cell('managerId').textContent!.trim()
-    const before = cell('salary').textContent!.trim()
 
     ;(cell('salary').querySelector('.vt-cell-trigger') as HTMLElement).click()
     await vi.waitFor(() => expect(cell('salary').querySelector('input')).not.toBeNull())
     const input = cell('salary').querySelector('input')!
-    input.value = '987654'
+    input.value = value
     input.dispatchEvent(new Event('input', { bubbles: true }))
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
 
-    await vi.waitFor(() => {
-      expect(cell('salary').textContent).not.toBe(before)
-      expect(cell('salary').textContent).toMatch(/987/)
-    })
+    // The settled cell, not merely a changed one: the open editor changes the text too.
+    await vi.waitFor(() => expect(cell('salary').textContent!.replace(/\D/g, '')).toBe(value))
+    return { manager }
+  }
+
+  it("keeps the row's Manager when another field is saved", async () => {
+    const { manager } = await saveSalary(String(employees[0]!.salary! + 7))
     expect(cell('managerId').textContent!.trim()).toBe(manager)
+  })
+
+  it('does not write the shared fixture, so another view still shows the original', async () => {
+    const original = employees[0]!.salary!
+    await saveSalary(String(original + 7))
+
+    expect(employees[0]!.salary).toBe(original)
+  })
+})
+
+describe('the fake server', () => {
+  const ok = { latencyMs: 0 }
+
+  it('remembers a save within a view and forgets it on reset', async () => {
+    const id = employees[0]!.id
+    const signal = new AbortController().signal
+
+    await saveEmployee(id, { salary: 1234 }, signal, ok)
+    const second = await saveEmployee(id, { name: 'Renamed' }, signal, ok)
+    expect(second.salary).toBe(1234)
+
+    resetFakeServer()
+    const fresh = await saveEmployee(id, { name: 'Again' }, signal, ok)
+    expect(fresh.salary).toBe(employees[0]!.salary)
+  })
+
+  it('starts each view with an empty request log', async () => {
+    await saveEmployee(employees[0]!.id, { salary: 1 }, new AbortController().signal, ok)
+    expect(requestLog.length).toBeGreaterThan(0)
+
+    resetFakeServer()
+    expect(requestLog).toHaveLength(0)
+  })
+})
+
+describe('StateView', () => {
+  const inspected = () => {
+    const panel = [...document.querySelectorAll('details.inspector')].find((node) =>
+      node.querySelector('summary')?.textContent?.startsWith('external ref'),
+    )!
+    return JSON.parse(panel.querySelector('pre')!.textContent!) as Record<string, unknown>
+  }
+
+  it('renders the default query for a link whose sort is not a list', () => {
+    history.replaceState(null, '', '#state?q=%7B%22sort%22%3A1%7D')
+    wrapper = mount(StateView, { attachTo: document.body })
+
+    expect(inspected()).toMatchObject({ sort: [], page: 1, pageSize: 10 })
+    expect(document.querySelectorAll('.vt-tbody .vt-tr')).toHaveLength(10)
+  })
+
+  it('drops a filter of the wrong shape and keeps the rest', () => {
+    history.replaceState(null, '', '#state?q=' + encodeURIComponent('{"filters":{"department":1},"page":2}'))
+    wrapper = mount(StateView, { attachTo: document.body })
+
+    expect(inspected()).toMatchObject({ filters: {}, page: 2 })
   })
 })
 

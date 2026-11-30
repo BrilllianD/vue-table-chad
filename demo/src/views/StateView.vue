@@ -8,7 +8,7 @@
  * page. That is what makes the URL the source of truth rather than a laggy
  * copy of it.
  */
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import {
   DataTable,
   createQueryState,
@@ -25,7 +25,7 @@ import ControlGroup from '../components/ControlGroup.vue'
 import ToggleControl from '../components/ToggleControl.vue'
 import StateInspector from '../components/StateInspector.vue'
 
-const rows = ref(employees.slice(0, 600))
+const rows = shallowRef(employees.slice(0, 600))
 
 /* ------------------------------------------------------------ URL <-> ref */
 
@@ -36,11 +36,70 @@ const rows = ref(employees.slice(0, 600))
  */
 const HASH_PREFIX = '#state?q='
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isPositiveInt = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1
+
+/** One filter, only if it has the shape `filterRows` reads; anything else is dropped. */
+function isFilter(value: unknown): value is QueryState['filters'][string] {
+  if (!isRecord(value)) return false
+  if (value.kind === 'values') {
+    return (
+      (value.include === null || Array.isArray(value.include)) && typeof value.includeBlanks === 'boolean'
+    )
+  }
+  if (value.kind === 'conditions') {
+    return (
+      (value.op === 'and' || value.op === 'or') &&
+      Array.isArray(value.rules) &&
+      value.rules.every((rule) => isRecord(rule) && typeof rule.operator === 'string')
+    )
+  }
+  return false
+}
+
+/**
+ * A query out of whatever JSON the link held, each field kept only when it has
+ * the right shape and left at its default when not.
+ *
+ * A link is input. "Must not brick the page" covers a well-formed wrong shape
+ * as much as a parse error: `{"sort":1}` parses fine and then throws in
+ * `sortFor` during render if it is spread over the defaults unchecked.
+ */
+function queryFromJson(parsed: unknown): QueryState {
+  const query = createQueryState({ pageSize: 10 })
+  if (!isRecord(parsed)) return query
+
+  const { sort, filters, groupBy, page, pageSize, globalSearch } = parsed
+  if (
+    Array.isArray(sort) &&
+    sort.every(
+      (rule) =>
+        isRecord(rule) &&
+        typeof rule.columnId === 'string' &&
+        (rule.direction === 'asc' || rule.direction === 'desc'),
+    )
+  ) {
+    query.sort = sort as QueryState['sort']
+  }
+  if (isRecord(filters)) {
+    for (const [id, filter] of Object.entries(filters)) {
+      if (isFilter(filter)) query.filters[id] = filter
+    }
+  }
+  if (Array.isArray(groupBy) && groupBy.every((id) => typeof id === 'string')) query.groupBy = groupBy
+  if (isPositiveInt(page)) query.page = page
+  if (isPositiveInt(pageSize)) query.pageSize = pageSize
+  if (typeof globalSearch === 'string') query.globalSearch = globalSearch
+  return query
+}
+
 function readFromUrl(): QueryState {
   const hash = location.hash
   if (hash.startsWith(HASH_PREFIX)) {
     try {
-      return { ...createQueryState({ pageSize: 10 }), ...JSON.parse(decodeURIComponent(hash.slice(HASH_PREFIX.length))) }
+      return queryFromJson(JSON.parse(decodeURIComponent(hash.slice(HASH_PREFIX.length))))
     } catch {
       // A hand-edited or truncated URL must not brick the page.
     }
@@ -68,7 +127,11 @@ watch(
   { immediate: true },
 )
 
-/** The other direction: back/forward, or someone pasting a link. */
+/**
+ * The other direction: someone pasting or editing a link, or back and forward
+ * between tabs. Not back after a query change — `replaceState` above adds no
+ * history entry, so there is nothing for back to restore.
+ */
 function onHashChange(): void {
   external.value = readFromUrl()
 }
@@ -129,11 +192,12 @@ const readouts = computed(() => ({
     :try-it="[
       'Sort or filter, then Copy link and open it in a new tab: the same view comes back.',
       'Click Write the ref from outside — the table follows, because it never owned the state.',
-      'Press the browser back button: the previous query is restored from the URL.',
+      'Edit the q= part of the address bar and press Enter: the table follows the new query.',
     ]"
     blurb="The QueryState lives in a ref that this view owns, mirrored into the URL hash. Sort,
-           filter or page the table and the address bar follows; edit the URL, or hit back, and
-           the table follows. Nothing in the table knows the URL exists."
+           filter or page the table and the address bar follows; edit the URL and the table
+           follows. The hash is written with replaceState, so a query change adds no history
+           entry and the back button leaves the view. Nothing in the table knows the URL exists."
     :api="[
       'useTableState({ state })',
       'createQueryState',

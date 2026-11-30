@@ -49,7 +49,7 @@ const recipes: Recipe[] = [
     title: 'A shareable table',
     why: `\`QueryState\` is deliberately JSON-safe, so the whole view — sort, filters, page, search —
           fits in a URL. Hand \`useTableState\` a ref and it mirrors both ways: the table writes to
-          it, and a back button writes back to the table.`,
+          it, and a link someone pastes or edits writes back to the table.`,
     file: 'recipe-3.vue',
   },
   {

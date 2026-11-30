@@ -19,6 +19,7 @@ import { computed, toRef } from 'vue'
 import {
   provideTableContext,
   readValue,
+  cellText,
   useColumns,
   useLocalDataSource,
   usePagination,
@@ -114,12 +115,6 @@ function getCellValue(row: Employee, column: ColumnDef<Employee>): unknown {
   return readValue(row, column)
 }
 
-function getCellText(row: Employee, column: ColumnDef<Employee>): string {
-  const value = getCellValue(row, column)
-  if (column.format) return column.format(value, row)
-  return value === null || value === undefined ? '' : String(value)
-}
-
 const context: TableContext<Employee> = {
   state,
   columns,
@@ -133,7 +128,9 @@ const context: TableContext<Employee> = {
   columnDefs: computed(() => props.columns),
   getRowId: selection.getRowId,
   getCellValue,
-  getCellText,
+  // The library's own, as `useTable` does: two copies would agree today and
+  // diverge the first time either grew a case.
+  getCellText: cellText,
 }
 
 provideTableContext(context)
