@@ -237,7 +237,7 @@ const editing = useRowEditing(source, columns, options)   // `options`: the call
 | Option | Default | What it is for |
 | --- | --- | --- |
 | `save(change)` | *required* | Persists one row. Reject to fail the save. |
-| `apply(next, previous)` | refreshes the table's current source | Writes the saved row back into the data, because the table does not own it. |
+| `apply(next, previous)` | refreshes the table's current source, else the source it was built with | Writes the saved row back into the data, because the table does not own it. |
 | `mode` | `'cell'` | `'cell'` or `'row'`. Takes a ref or getter, so a table can switch without remounting. |
 | `getRowId(row)` | the table's `getRowId`, else `row.id` | Stable identity. Drafts are keyed by it. |
 | `optimistic` | `false` | Apply before the server answers, and roll back if it refuses or the save is cancelled. |

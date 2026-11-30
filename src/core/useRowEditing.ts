@@ -509,9 +509,18 @@ export function useRowEditing<TRow>(
 
   // One cast, at the registry: a binder is stored per session of any row type
   // and only ever called with the binding built for that same session.
-  binders.set(session, (adopted: unknown) => {
-    table = adopted as EditingTableBinding<TRow>
-    tableLabels.value = table.labels
+  binders.set(session, {
+    bind(adopted) {
+      table = adopted as EditingTableBinding<TRow>
+      tableLabels.value = table.labels
+    },
+    // Only the table that is still bound may release: with two tables on one
+    // session the last wins, and the earlier one's cleanup must not unbind it.
+    unbind(released) {
+      if (table !== released) return
+      table = undefined
+      tableLabels.value = undefined
+    },
   })
   return session
 }
@@ -541,7 +550,22 @@ export function bindEditingSession<TRow>(
   session: UseRowEditing<TRow>,
   table: EditingTableBinding<TRow>,
 ): void {
-  binders.get(session)?.(table)
+  binders.get(session)?.bind(table)
 }
 
-const binders = new WeakMap<object, (table: unknown) => void>()
+/**
+ * Releases a session from `table`, so it returns to standalone behaviour. Internal.
+ *
+ * A no-op unless `table` is the one the session is still bound to.
+ */
+export function unbindEditingSession<TRow>(
+  session: UseRowEditing<TRow>,
+  table: EditingTableBinding<TRow>,
+): void {
+  binders.get(session)?.unbind(table)
+}
+
+const binders = new WeakMap<
+  object,
+  { bind: (table: unknown) => void; unbind: (table: unknown) => void }
+>()

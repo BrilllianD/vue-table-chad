@@ -470,4 +470,16 @@ describe('useColumnDnd host window', () => {
     expect(body.style.cursor).toBe('text')
     dispose()
   })
+
+  it('ignores a press with no window, and the next normal press still drags', () => {
+    const { dnd, dispose } = setupDnd()
+
+    dnd.start('name', { pointerType: 'mouse', button: 0, pointerId: 1, clientX: 0, clientY: 0 } as PointerEvent)
+    press(dnd, 'name')
+    window.dispatchEvent(pointerEvent('pointermove', { clientX: 40 }))
+
+    expect(dnd.dragging.value).toBe(true)
+    window.dispatchEvent(pointerEvent('pointerup', { clientX: 40 }))
+    dispose()
+  })
 })

@@ -37,7 +37,12 @@ export interface UseColumnDnd {
   /** The drop indicator side to paint on a column, or `false` for none. */
   dropSideFor: (columnId: string) => DropSide | false
 
-  /** Arms a drag from a pointerdown. Does not begin one until the pointer moves. */
+  /**
+   * Arms a drag from a pointerdown. Does not begin one until the pointer moves.
+   *
+   * Listens on the event's own window (`event.view`, else its node's). A press
+   * with neither is ignored and arms nothing: there is no global-window fallback.
+   */
   start: (columnId: string, event: PointerEvent) => void
   /** Reports which column (and which half of it) the pointer is over. */
   over: (columnId: string, side: DropSide) => void
@@ -82,8 +87,8 @@ export function useColumnDnd(options: UseColumnDndOptions): UseColumnDnd {
   // The window the current press belongs to. Core acts only on the window the
   // component's press came from, never a global: that makes a header inside an
   // iframe or a popup drag, and makes SSR safe with no guard (no press, no
-  // listener). Not nulled in `reset` so `unlisten` removes from the very window
-  // `listen` added to; the next `start` replaces it.
+  // listener). Nulled in `reset` once `unlisten` has used it, so a closed popup
+  // or a detached iframe's window is not kept alive after the drag.
   let host: Window | null = null
   let previousCursor = ''
   let previousUserSelect = ''
@@ -129,6 +134,8 @@ export function useColumnDnd(options: UseColumnDndOptions): UseColumnDnd {
       (event.view as Window | null | undefined) ??
       (origin as { ownerDocument?: Document | null } | null)?.ownerDocument?.defaultView ??
       null
+    // No window to listen on: arming `pending` would block every later press.
+    if (!host) return
 
     pending = { columnId, x: event.clientX, y: event.clientY, pointerId: event.pointerId }
     pointer.value = { x: event.clientX, y: event.clientY }
@@ -182,9 +189,11 @@ export function useColumnDnd(options: UseColumnDndOptions): UseColumnDnd {
     activeId.value = null
     target.value = null
     unlisten()
-    if (!wasDragging) return
-    unlockDocument()
-    suppressNextClick()
+    if (wasDragging) {
+      unlockDocument()
+      suppressNextClick()
+    }
+    host = null
   }
 
   function moveBy(columnId: string, delta: number): void {

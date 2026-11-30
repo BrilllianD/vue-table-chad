@@ -24,7 +24,7 @@ import { useRowGrouping, type UseRowGrouping } from './useRowGrouping'
 import { useRowSelection, defaultRowId, type UseRowSelection } from './useRowSelection'
 import { useCellCursor, type UseCellCursor } from './useCellCursor'
 import type { CellPosition } from './cellCursor'
-import { bindEditingSession, type UseRowEditing } from './useRowEditing'
+import { bindEditingSession, unbindEditingSession, type UseRowEditing } from './useRowEditing'
 import { usePagination } from './usePagination'
 import { readValue } from './sorting'
 import { cellText } from './export'
@@ -507,13 +507,18 @@ export function useTable<TRow>(
   // is followed, and the watch is sync so no edit can run before it is bound.
   watch(
     () => options.editing?.(),
-    (session) => {
+    (session, _previous, onCleanup) => {
       if (!session) return
-      bindEditingSession(session, {
+      const binding = {
         getRowId: options.getRowId,
         source: options.source,
         labels: () => labels.value,
-      })
+      }
+      bindEditingSession(session, binding)
+      // Runs when the session changes and when the scope is disposed: a session
+      // that outlives its table goes back to standalone behaviour instead of
+      // holding the dead table's source and labels.
+      onCleanup(() => unbindEditingSession(session, binding))
     },
     { immediate: true, flush: 'sync' },
   )

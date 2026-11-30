@@ -778,6 +778,17 @@ describe('useTable editing session', () => {
     return { ...result, dispose: () => scope.stop() }
   }
 
+  it('returns a session to standalone behaviour once its table scope is disposed', () => {
+    const save = vi.fn(async () => {})
+    const { session, dispose } = build(keyed, keyedColumns, save, { getRowId: (r) => r.key })
+    const row = keyed[0]!
+    expect(session.getRowId(row)).toBe(10)
+
+    dispose()
+
+    expect(() => session.getRowId(row)).toThrow('Row has no `id`')
+  })
+
   it('edits rows without an id through the table getRowId', async () => {
     const save = vi.fn(async () => {})
     const { session, dispose } = build(keyed, keyedColumns, save, { getRowId: (r) => r.key })
