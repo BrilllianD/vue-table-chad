@@ -262,7 +262,6 @@ export function buildGroupTree<TRow>(
         depth,
         // bucket() creates each bucket with the row that opened it, so none is empty
         label: labelFor(column, entry.value, entry.rows[0]!, blankLabel),
-
         rows: entry.rows,
         count: entry.rows.length,
         totalCount: options.totals?.get(key) ?? entry.rows.length,

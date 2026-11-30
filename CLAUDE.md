@@ -94,7 +94,7 @@ move. Treat a failure there as a broken feature, not a slow one.
 - **Paging redoes nothing.** No filter pass, no sort pass. Stages depend on query *fields*, never on
   the query object — see `src/core/CLAUDE.md` for why that is the whole trick.
 - **These never reach the pipeline at all:** column layout (resize, pin, reorder), selection,
-  folding a header band, the cell cursor (a clamped move writes no state), collapsing a group
+  folding a header band, the cell cursor (a clamped move writes no position; it still makes a focus request), collapsing a group
   (`buildGroupTree` / `flattenTree` are separate; only the second reads collapse state), and editing
   up to the moment a save succeeds — an open draft, typing, a failed validation and a rejected save
   all leave the dataset alone. A save that *succeeds* does redo the pipeline, exactly once. `optimistic` mode is the stated

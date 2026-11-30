@@ -351,10 +351,12 @@ export function useVirtualRows<TItem>(
     // as one change, and `previous.running` then predates the measurement.
     // Rebuilt from what `adopt` kept, so the offset is read in the geometry the
     // user was actually scrolled in. O(n), only on a list change. Only the
-    // list immediately superseded is kept, so A to B to C in one tick stashes
-    // B's heights while `previous` is A's geometry; the identity check below
-    // then fails and the offset is read from A's pre-measurement `running`,
-    // the same answer as before the stash existed.
+    // list immediately superseded is kept. A to B to C in one tick, with B
+    // measured, stashes B's heights while `previous` is A's geometry; the
+    // identity check below then fails and the offset is read from A's
+    // pre-measurement `running`, the same answer as before the stash existed.
+    // With B never measured, `adopt` stashes nothing for it, A's stash survives
+    // and matches, and the offset is read in A's measured geometry.
     if (
       superseded &&
       superseded.list === before &&
