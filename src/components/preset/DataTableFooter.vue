@@ -30,8 +30,11 @@ const props = defineProps<{
   hoverColumnId: string | undefined
   /** Text for the leading cell, where it displaces no number of its own. */
   label: string
-  /** Whether the leading selection cell is present, so the row spans it. */
-  selectable: boolean
+  /**
+   * Whether the leading narrow column (selection checkbox or detail toggle) is
+   * present, so the row spans it; computed once in `DataTable`.
+   */
+  leadingColumn: boolean
   /** Whether the trailing actions cell is present, for the same reason. */
   actionsColumn: boolean
 }>()
@@ -47,7 +50,7 @@ function footerText(column: ResolvedColumn<TRow>): string {
 <template>
   <tfoot class="vt-tfoot">
     <tr class="vt-footer-row">
-      <td v-if="selectable" class="vt-td vt-td-selection" />
+      <td v-if="leadingColumn" class="vt-td vt-td-selection" />
       <TableCell
         v-for="(column, columnIndex) in columns"
         :key="column.id"

@@ -1561,6 +1561,60 @@ describe('reading the selection from code', () => {
   })
 })
 
+describe('footer alignment', () => {
+  function mountFooter(props: Record<string, unknown>) {
+    const Host = defineComponent({
+      setup() {
+        const state = useTableState({ pageSize: 3 })
+        const source = useLocalDataSource<Person>(people, aggregatedPersonColumns, state.query, {
+          debounceMs: 0,
+        })
+        return () =>
+          h(
+            DataTable as never,
+            { columns: aggregatedPersonColumns, source, state, showFooter: true, ...props },
+            { detail: ({ row }: { row: Person }) => h('p', `detail for ${row.name}`) },
+          )
+      },
+    })
+    return mount(Host, { attachTo: document.body })
+  }
+
+  // The footer must reserve exactly the leading cell the header and body do, so
+  // every aggregate sits under its own column.
+  function expectAligned(props: Record<string, unknown>, leading: number) {
+    const wrapper = mountFooter(props)
+    const headers = wrapper.findAll('thead tr:first-child th')
+    const footers = wrapper.findAll('tfoot tr td')
+    expect(footers.length).toBe(headers.length)
+    const salary = aggregatedPersonColumns.find((column) => column.id === 'salary')!
+    const headerIndex = headers.findIndex((th) => th.text().includes(String(salary.header)))
+    const sum = people.slice(0, 3).reduce((total, person) => total + (person.salary ?? 0), 0)
+    const footerIndex = footers.findIndex((td) => td.text().replace(/\D/g, '') === String(sum))
+    expect(headerIndex).toBeGreaterThan(-1)
+    expect(footerIndex).toBe(headerIndex)
+    // The first column has no aggregate, so the label sits in its own cell.
+    expect(footers[leading]!.text()).toBe('Total')
+    wrapper.unmount()
+  }
+
+  it('reserves the leading cell for an expandable table', () => {
+    expectAligned({ expandable: true }, 1)
+  })
+
+  it('reserves the leading cell for a selectable table', () => {
+    expectAligned({ selectable: true }, 1)
+  })
+
+  it('reserves no leading cell when the detail toggle is hidden', () => {
+    expectAligned({ expandable: true, showDetailToggle: false }, 0)
+  })
+
+  it('reserves no leading cell for a plain table', () => {
+    expectAligned({}, 0)
+  })
+})
+
 describe('DataTable detail rows', () => {
   function mountExpandable(props: Record<string, unknown> = {}) {
     const Host = defineComponent({

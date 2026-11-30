@@ -486,7 +486,7 @@ const expansion = computed<UseRowExpansion<TRow> | undefined>(() =>
 /**
  * Whether the leading narrow column exists. Either feature brings it, and both
  * share it — see `DataTableBody`. The toggle half can be switched off with
- * `showDetailToggle`.
+ * `showDetailToggle`. The header, body and footer all read this one value.
  */
 const leadingColumn = computed(
   () => selectable.value || (expansion.value !== undefined && props.showDetailToggle),
@@ -1505,6 +1505,7 @@ function onPaste(
               :editing="props.editing"
               :row-key="rowKey"
               :context-menu="props.contextMenu ?? false"
+              :leading-column="leadingColumn"
               :selectable="selectable"
               :row-click-select="rowClickSelect"
               :row-class="rowClass"
@@ -1554,7 +1555,7 @@ function onPaste(
               :aggregates="grouping.overallAggregates.value"
               :hover-column-id="hoverColumnId"
               :label="footerText"
-              :selectable="selectable"
+              :leading-column="leadingColumn"
               :actions-column="actionsColumn"
             >
               <template v-if="$slots.footer" #footer="footerProps">

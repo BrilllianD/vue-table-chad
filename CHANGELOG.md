@@ -5,6 +5,7 @@ Releases up to 0.6.0 are described in their `Release version` commits
 
 ## Unreleased
 
+- Fix: with `expandable` and `show-footer` and no selection, the footer reserves the leading cell, so each aggregate sits under its own column. (#32, #64)
 - Fix: a virtual table with `measure-rows` keeps measured row heights when the list changes (opening a detail panel, folding a band) instead of forgetting them and jumping; re-anchoring counts measured heights, so a fold lands on the band; changing `row-height` drops stale measurements and keeps the top row in view; the scroll container is corrected after the spacers resize, so unfolding a band near the bottom no longer clamps it; `VirtualBody` without `item-key` installs no anchoring watcher; the docs say the `rowHeight` prop wins over the `rowHeight` token in virtual mode. (#28)
 - Fix: the auto column width probe no longer forces a layout when the rendered row count changes (a filter, a short last page, an infinite-scroll append); it runs on mount, on the first render with rows, for a newly shown undeclared column and on `remeasure()`. (#44)
 - Fix: a `sortable: false` or grouped column header no longer announces `aria-sort="none"`; a reorderable header with neither sort nor filter takes focus so Alt+Arrow reaches it, and Alt+Arrow typed into a field inside a header no longer moves the column; the two header cells share one click guard (#45)

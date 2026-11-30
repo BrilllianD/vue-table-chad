@@ -76,6 +76,15 @@ const props = defineProps<{
    * either asks for it, and for neither otherwise.
    */
   contextMenu: boolean
+  /**
+   * Whether the leading narrow column exists at all; computed once in
+   * `DataTable`, which hands the same value to the header and footer.
+   *
+   * One column for both features rather than one each: the checkbox and the
+   * disclosure toggle are both "this row, not its data", and a second narrow
+   * column would cost every table that turns both on a column of whitespace.
+   */
+  leadingColumn: boolean
   selectable: boolean
   /** See DataTable. */
   showDetailToggle: boolean
@@ -184,17 +193,6 @@ const body = ref<VirtualBodyView | null>(null)
  * `withDetailRows` returns its input by reference when nothing is open, so a
  * table with every panel shut re-renders nothing through this.
  */
-/**
- * Whether the leading narrow column exists at all.
- *
- * One column for both features rather than one each: the checkbox and the
- * disclosure toggle are both "this row, not its data", and a second narrow
- * column would cost every table that turns both on a column of whitespace.
- */
-const leadingColumn = computed(
-  () => props.selectable || (props.expansion !== undefined && props.showDetailToggle),
-)
-
 const items = computed<DisplayRow<TRow>[]>(() => {
   const expansion = props.expansion
   if (!expansion) return props.displayRows
