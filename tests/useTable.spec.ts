@@ -49,7 +49,7 @@ describe('useTable locale', () => {
 })
 
 describe('useTable options take a value, a ref or a getter', () => {
-  it('follows a ref for labels and locale', async () => {
+  it('follows a ref for labels and locale', () => {
     const labels = shallowRef<Partial<TableLabels> | undefined>({ noRows: 'X' })
     const locale = ref('ru-RU')
     const { table } = setup({ labels, locale })
@@ -70,17 +70,22 @@ describe('useTable options take a value, a ref or a getter', () => {
 
   it('follows a source ref', async () => {
     const state = useTableState({ pageSize: 3 })
+    const scope = effectScope()
     const make = (rows: Person[]) =>
-      useLocalDataSource<Person>(shallowRef(rows), personColumns, state.query, { debounceMs: 0 })
+      scope.run(() =>
+        useLocalDataSource<Person>(shallowRef(rows), personColumns, state.query, { debounceMs: 0 }),
+      )!
     const sourceA = make(people.slice(0, 3))
     const sourceB = make(people.slice(3, 5))
     const source = shallowRef(sourceA)
-    const { table } = setup({ state, source })
+    const { table, dispose } = setup({ state, source })
     expect(table.rows.value.map((r) => r.id)).toEqual(people.slice(0, 3).map((r) => r.id))
     source.value = sourceB
     await nextTick()
     expect(table.source).toBe(sourceB)
     expect(table.rows.value.map((r) => r.id)).toEqual(people.slice(3, 5).map((r) => r.id))
+    dispose()
+    scope.stop()
   })
 })
 
