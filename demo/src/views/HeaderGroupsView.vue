@@ -15,12 +15,19 @@
 import { computed, ref, shallowRef } from 'vue'
 import {
   DataTable,
+  TableHeaderGroupCell,
+  bandFoldFor,
   buildHeaderRows,
   columnBandEdges,
+  columnGroupPath,
+  columnGroupPaths,
+  foldTargetFor,
   useColumns,
   useLocalDataSource,
   useTableState,
   type ColumnGroupDef,
+  type CursorKeyGesture,
+  type HeaderGroupCell,
   type TableState,
 } from '@brillliand/vue-table-chad'
 import { employeeColumnGroups, groupedEmployeeColumns } from '../columns'
@@ -29,6 +36,7 @@ import DemoSection from '../components/DemoSection.vue'
 import ControlGroup from '../components/ControlGroup.vue'
 import ToggleControl from '../components/ToggleControl.vue'
 import ChoiceControl from '../components/ChoiceControl.vue'
+import StateInspector from '../components/StateInspector.vue'
 
 const rows = shallowRef(employees.slice(0, 400))
 
@@ -111,6 +119,49 @@ const previewRows = computed(() =>
  */
 const previewEdges = computed(() =>
   columnBandEdges(preview.visible.value, employeeColumnGroups),
+)
+
+/**
+ * The band lookups the header is built from, on the preview's own columns:
+ * every column's chain of enclosing bands, outermost first.
+ */
+const pathsReadout = computed(() => {
+  const paths = columnGroupPaths(preview.visible.value, employeeColumnGroups)
+  return {
+    perColumn: Object.fromEntries(
+      [...paths].map(([id, path]) => [id, path.map((band) => band.id)]),
+    ),
+    firstColumn: columnGroupPath(preview.visible.value[0]!, employeeColumnGroups).map(
+      (band) => band.id,
+    ),
+  }
+})
+
+/**
+ * The band-fold key, decoded on its own. `=` folds the band over a column and
+ * `+` opens every band; `foldTargetFor` says which band `=` means for the
+ * column picked here, given what is folded now.
+ */
+const probeKey = ref<'=' | '+' | 'a'>('=')
+const probeColumn = ref('name')
+const foldProbe = computed(() => {
+  const gesture: CursorKeyGesture = { key: probeKey.value }
+  return {
+    bandFoldFor: bandFoldFor(gesture) ?? null,
+    foldTargetFor:
+      foldTargetFor(
+        preview.visible.value.find((column) => column.id === probeColumn.value),
+        employeeColumnGroups,
+        preview.isGroupCollapsed,
+      ) ?? null,
+  }
+})
+
+/** The first row's band cells, rendered by the primitive on explicit props. */
+const topBands = computed(() =>
+  (previewRows.value[0] ?? []).filter(
+    (cell): cell is HeaderGroupCell<Employee> => cell.kind === 'group',
+  ),
 )
 
 /** Every band the columns claim, for the fold-them-by-hand controls. */
@@ -267,6 +318,39 @@ function toggle(band: ColumnGroupDef): void {
           {{ columnId }} → {{ edge.depth }}
         </code>
       </p>
+      <table v-if="topBands.length > 0" class="vt-table">
+        <thead>
+          <tr>
+            <TableHeaderGroupCell
+              v-for="cell in topBands"
+              :key="cell.key"
+              :cell="cell"
+              :collapsed="preview.isGroupCollapsed(cell.group.id)"
+              @toggle="(id: string) => preview.toggleGroup(id)"
+            />
+          </tr>
+        </thead>
+      </table>
+      <p class="note">
+        <code>TableHeaderGroupCell</code> above is the primitive on explicit props, with no table
+        around it: the caret folds the preview's bands.
+      </p>
+      <StateInspector label="columnGroupPath / columnGroupPaths" :value="pathsReadout" />
+      <p class="note">
+        Key
+        <select v-model="probeKey">
+          <option value="=">=</option>
+          <option value="+">+</option>
+          <option value="a">a</option>
+        </select>
+        on column
+        <select v-model="probeColumn">
+          <option v-for="column in preview.visible.value" :key="column.id" :value="column.id">
+            {{ column.id }}
+          </option>
+        </select>
+      </p>
+      <StateInspector label="bandFoldFor / foldTargetFor" :value="foldProbe" open />
       <p class="note">
         <code>collapsedGroups</code>:
         <code>{{ JSON.stringify(preview.layout.value.collapsedGroups) }}</code>

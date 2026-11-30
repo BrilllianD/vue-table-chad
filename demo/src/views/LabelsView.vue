@@ -15,10 +15,21 @@
  * `DEFAULT_LABELS` by `mergeLabels`, so what it leaves out renders in English
  * rather than as `undefined`.
  */
-import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, type App } from 'vue'
+import {
+  computed,
+  createApp,
+  h,
+  inject,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  type App,
+} from 'vue'
 import {
   DEFAULT_LABELS,
   DataTable,
+  TableLabelsKey,
   TablePagination,
   createTable,
   mergeLabels,
@@ -95,6 +106,10 @@ provideTableLabels(merged)
 
 /** And back out again — what a primitive sees when it asks. */
 const injected = useTableLabels()
+
+/** The same thing by the raw key, for a consumer whose own default is not English. */
+const injectedByKey = inject(TableLabelsKey, undefined)
+const keyedPagination = computed(() => injectedByKey?.value.pagination)
 
 /**
  * The app-wide route, shown by running it: a second Vue app, mounted into the
@@ -208,7 +223,8 @@ const sampled = computed(() => [
         />
         <p class="hint">
           <code>useTableLabels().value.pagination</code> is
-          <code>{{ injected.pagination }}</code>
+          <code>{{ injected.pagination }}</code>, and injected straight off
+          <code>TableLabelsKey</code>: <code>{{ keyedPagination }}</code>
         </p>
       </div>
 

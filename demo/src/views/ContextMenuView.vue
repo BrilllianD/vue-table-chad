@@ -11,6 +11,7 @@
 import { computed, ref, shallowRef } from 'vue'
 import {
   DataTable,
+  TableContextMenu,
   contextMenuFor,
   useLocalDataSource,
   useTableState,
@@ -21,6 +22,7 @@ import DemoSection from '../components/DemoSection.vue'
 import ControlGroup from '../components/ControlGroup.vue'
 import ToggleControl from '../components/ToggleControl.vue'
 import StateInspector from '../components/StateInspector.vue'
+import WiredRoot from '../components/WiredRoot.vue'
 
 const rows = shallowRef(employees.slice(0, 200))
 const state = useTableState({ pageSize: 8 })
@@ -60,6 +62,14 @@ function audit(rowId: unknown): void {
  * The same function `TableGrid` uses, imported from the package.
  */
 const probe = ref('')
+/**
+ * `TableContextMenu` driven by hand: the panel is a primitive, so what opens it
+ * and which cell it describes are the caller's. It needs a table context above
+ * it (it reads the column and row models), which `WiredRoot` supplies.
+ */
+const handMenuOpen = ref(false)
+const handMenuAnchor = ref<HTMLElement | null>(null)
+
 const probeAnswer = ref<string>('press a key in the box')
 
 function onProbe(event: KeyboardEvent): void {
@@ -170,6 +180,28 @@ function onProbe(event: KeyboardEvent): void {
         </button>
       </template>
     </DataTable>
+
+    <WiredRoot :columns="columns" :rows="rows.slice(0, 5)">
+      <p class="hint">
+        <code>TableContextMenu</code> opened by hand, on the Department column of the first row,
+        from a plain button. Everything the table's own menu offers is here, because the table's
+        menu is this primitive.
+      </p>
+      <button
+        :ref="(el) => (handMenuAnchor = el as HTMLElement | null)"
+        type="button"
+        @click="handMenuOpen = !handMenuOpen"
+      >
+        Open the menu for a cell
+      </button>
+      <TableContextMenu
+        :open="handMenuOpen"
+        :anchor="handMenuAnchor"
+        column-id="department"
+        :row-id="rows[0]!.id"
+        @update:open="handMenuOpen = $event"
+      />
+    </WiredRoot>
 
     <StateInspector label="QueryState" :value="state.query.value" open />
   </DemoSection>

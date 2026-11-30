@@ -92,10 +92,23 @@
 import { computed, ref, shallowRef } from 'vue'
 import {
   DataTable,
+  PAGE_MOVE_ROWS,
+  commitMoveFor,
+  cursorMoveFor,
+  editSeedFor,
+  editorMoveFor,
+  nextPosition,
+  nextScrollLeft,
+  nextScrollTop,
+  pageMoveFor,
   replaceRowIn,
+  scrollMoveFor,
+  useCellCursor,
   useLocalDataSource,
   useRowEditing,
   useTableState,
+  viewportMoveFor,
+  type CursorKeyGesture,
   type RowChange,
 } from '@brillliand/vue-table-chad'
 import { employeeColumns } from '../columns'
@@ -106,6 +119,7 @@ import DemoSection from '../components/DemoSection.vue'
 import ControlGroup from '../components/ControlGroup.vue'
 import ToggleControl from '../components/ToggleControl.vue'
 import RangeControl from '../components/RangeControl.vue'
+import StateInspector from '../components/StateInspector.vue'
 
 const rows = shallowRef(employees.slice(0, 200))
 
@@ -148,6 +162,55 @@ const editing = useRowEditing<Employee>(source, employeeColumns, {
   apply: (next) => {
     rows.value = replaceRowIn(rows.value, next, (row) => row.id)
   },
+})
+
+/**
+ * The key decoders and the movement maths, on their own.
+ *
+ * The table above wires these internally; here a text box feeds them the key
+ * you press and a cursor of this view's own (`useCellCursor` over the same rows
+ * and columns) takes the move. Nothing here touches the table or runs a timer.
+ */
+const probe = useCellCursor<Employee>(() => source.rows.value, employeeColumns, {
+  getRowId: (row) => row.id,
+})
+const gesture = shallowRef<CursorKeyGesture | undefined>()
+
+function onProbeKey(event: KeyboardEvent): void {
+  const { key, ctrlKey, metaKey, shiftKey, altKey } = event
+  gesture.value = { key, ctrlKey, metaKey, shiftKey, altKey }
+  const move = cursorMoveFor(gesture.value)
+  if (move) {
+    event.preventDefault()
+    probe.move(move)
+  }
+}
+
+/** What each decoder answers for the last key; `undefined` entries read as absent. */
+const decoded = computed(() => {
+  const g = gesture.value
+  if (!g) return undefined
+  const move = cursorMoveFor(g)
+  const rowIds = source.rows.value.map((row) => row.id)
+  const columnIds = employeeColumns.map((column) => column.id)
+  const direction = scrollMoveFor(g) ?? viewportMoveFor(g)
+  return {
+    gesture: g,
+    cursorMoveFor: cursorMoveFor(g) ?? null,
+    pageMoveFor: pageMoveFor(g) ?? null,
+    viewportMoveFor: viewportMoveFor(g) ?? null,
+    scrollMoveFor: scrollMoveFor(g) ?? null,
+    commitMoveFor: commitMoveFor(g) ?? null,
+    editSeedFor: editSeedFor(g) ?? null,
+    editorMoveFor: editorMoveFor(g) ?? null,
+    // The cell this key would reach from the probe cursor, and where a sideways
+    // or vertical scroll would land on made-up geometry (400px box, 2000px of travel).
+    nextPosition: move ? (nextPosition(probe.position.value, move, rowIds, columnIds) ?? null) : null,
+    nextScrollLeft: direction
+      ? (nextScrollLeft(300, 0, [0, 120, 260, 480, 700], direction, 1200) ?? null)
+      : null,
+    nextScrollTop: direction ? (nextScrollTop(300, 400, 2000, direction, 40, 38) ?? null) : null,
+  }
 })
 
 // One entry per save. Two appearing for one Enter is the double-commit bug
@@ -279,6 +342,18 @@ const { saved, onRowSaved } = useSavedLog()
     </div>
 
     <div class="panel">
+      <h3>Key decoder</h3>
+      <p class="note">
+        Focus the box and press a key. Each answer is what a core function says about that gesture
+        (page moves are {{ PAGE_MOVE_ROWS }} rows); the arrows also move a cursor of this panel's
+        own over the rows above, and the last entry says where.
+      </p>
+      <input class="probe" placeholder="press a key here" readonly @keydown="onProbeKey" />
+      <StateInspector label="decoders for the last key" :value="decoded ?? {}" open />
+      <StateInspector label="probe cursor position" :value="probe.position.value" />
+    </div>
+
+    <div class="panel">
       <h3>Saved rows</h3>
       <p class="note">
         One entry per commit. A second appearing for one <kbd>Enter</kbd> would be the blur
@@ -315,4 +390,5 @@ kbd {
 
 .saved { margin: 0; padding: 0; list-style: none; font-size: 13px; display: grid; gap: 2px; }
 .muted { color: var(--muted); }
+.probe { padding: 6px 8px; max-width: 240px; }
 </style>

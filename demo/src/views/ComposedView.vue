@@ -28,6 +28,7 @@ import { employees, type Employee } from '../data/dataset'
 import { columnFor, employeeColumns } from '../columns'
 import DemoSection from '../components/DemoSection.vue'
 import TableStatus from '../components/TableStatus.vue'
+import StrictStatus from '../components/StrictStatus.vue'
 import MiniRoot from '../components/MiniRoot.vue'
 import WiredRoot from '../components/WiredRoot.vue'
 
@@ -227,6 +228,7 @@ const miniColumns = employeeColumns.filter((column) =>
           <span class="spacer" />
           <TableStatus />
         </div>
+        <StrictStatus />
         <ul class="mini-list" role="listbox" aria-multiselectable="true" aria-label="Employees, WiredRoot">
           <li
             v-for="row in wiredPage"

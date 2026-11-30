@@ -3,7 +3,9 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
- * CLAUDE.md: "An export should also appear somewhere in `demo/`."
+ * CLAUDE.md: "An export should also appear somewhere in `demo/`." Here that
+ * means imported from the package by a file under `demo/src` or `playground`
+ * and used there; a `@deprecated` export is exempt.
  *
  * That was a convention with nothing enforcing it, and it had drifted — 22
  * value exports had no demo home at all, `useRowGrouping` and `groupedSort`
@@ -63,17 +65,35 @@ const PACKAGE_NAME = (
 ).name
 
 /**
- * Everything the demo and the playground show, split by where it was found:
- * names a view claims in its `:api` list, and anything either actually imports
- * from the package.
+ * The value exports that carry `@deprecated`, found by scanning `src/` for the
+ * marker in the doc comment directly above an `export const` / `export function`.
  *
- * Both count. A view claiming `aggregateGroups` does not call it — the
- * composable it demonstrates does — and that is the established meaning of the
- * list: the exports this feature is built from. They are kept apart only so
- * the guard below can see that each half found something.
+ * Exempt from the demonstration rule: constraint 12 keeps them exported until
+ * 1.0, and the demo should teach their replacements, not them.
  */
-function demonstrated(): { claimed: Set<string>; imported: Set<string> } {
-  const claimed = new Set<string>()
+function deprecatedExports(): Set<string> {
+  const names = new Set<string>()
+  const pattern = /\/\*\*((?:(?!\*\/)[\s\S])*)\*\/\s*export (?:const|function) (\w+)/g
+  for (const file of walk(join(root, 'src'))) {
+    if (!file.endsWith('.ts')) continue
+    for (const match of readFileSync(file, 'utf8').matchAll(pattern)) {
+      if ((match[1] ?? '').includes('@deprecated') && match[2]) names.add(match[2])
+    }
+  }
+  return names
+}
+
+/**
+ * Every name a file under `demo/src` or `playground` value-imports from the
+ * package.
+ *
+ * Only an import counts. A name in a view's `:api="[…]"` chip list is a string
+ * nothing compiles, and 52 exports once passed on a chip alone without being
+ * used anywhere. An import has to be used (`noUnusedLocals` fails
+ * `pnpm typecheck` on a dead one), so it is a demonstration. A `type` import
+ * is skipped: a type is not a use of a value.
+ */
+function demonstrated(): Set<string> {
   const imported = new Set<string>()
   const files = [...walk(join(root, 'demo/src')), ...walk(join(root, 'playground'))]
   const importPattern = new RegExp(
@@ -87,29 +107,23 @@ function demonstrated(): { claimed: Set<string>; imported: Set<string> } {
     if (file.endsWith('apiReference.ts')) continue
     const text = readFileSync(file, 'utf8')
 
-    for (const match of text.matchAll(/:api="\[(.*?)\]"/gs)) {
-      // Entries are prose as often as identifiers — `DataTable storageKey`,
-      // `ColumnDef.aggregate` — so take the leading identifier of each.
-      for (const entry of (match[1] ?? '').matchAll(/'([^']+)'/g)) {
-        const name = (entry[1] ?? '').split('.')[0]?.split(' ')[0]
-        if (name) claimed.add(name)
-      }
-    }
     for (const match of text.matchAll(importPattern)) {
       for (const raw of (match[1] ?? '').split(',')) {
-        const name = raw.trim().replace('type ', '').trim()
-        if (name) imported.add(name.split(' as ').pop()!.trim())
+        const entry = raw.trim()
+        if (!entry || entry.startsWith('type ')) continue
+        imported.add(entry.split(' as ')[0]!.trim())
       }
     }
   }
-  return { claimed, imported }
+  return imported
 }
 
 describe('public API surface', () => {
   it('demonstrates every value export somewhere in the demo', () => {
-    const { claimed, imported } = demonstrated()
+    const imported = demonstrated()
+    const deprecated = deprecatedExports()
     const undemonstrated = valueExports().filter(
-      (name) => !claimed.has(name) && !imported.has(name),
+      (name) => !imported.has(name) && !deprecated.has(name),
     )
 
     // Named rather than counted, so a failure says which one and the fix is
@@ -119,14 +133,19 @@ describe('public API surface', () => {
 
   it('finds a surface to check at all', () => {
     // Guards the parsing itself: a regex that silently matched nothing would
-    // make the test above pass for the wrong reason. Each half is checked on
-    // its own, because a total over both hid exactly that: the import scan
-    // matched nothing for a whole commit series while the `:api` lists alone
-    // kept the count well past 100.
-    const { claimed, imported } = demonstrated()
+    // make the test above pass for the wrong reason.
     expect(valueExports().length).toBeGreaterThan(100)
-    expect(claimed.size).toBeGreaterThan(100)
-    expect(imported.size).toBeGreaterThan(50)
+    expect(demonstrated().size).toBeGreaterThan(100)
     expect(valueExports()).toContain('useTable')
+  })
+
+  it('exempts exactly the deprecated exports', () => {
+    expect([...deprecatedExports()].sort()).toEqual([
+      'BLANK_GROUP_LABEL',
+      'OPERATOR_LABELS',
+      'REQUIRED_MESSAGE',
+      'SAVE_FAILED_MESSAGE',
+      'createTableLabels',
+    ])
   })
 })

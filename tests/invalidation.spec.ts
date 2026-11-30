@@ -14,6 +14,7 @@ import DataTable from '../src/components/preset/DataTable.vue'
 import { useColumns } from '../src/core/useColumns'
 import { useLocalDataSource } from '../src/core/useLocalDataSource'
 import { useRowGrouping } from '../src/core/useRowGrouping'
+import { useTable } from '../src/core/useTable'
 import { useRowExpansion } from '../src/core/useRowExpansion'
 import { withDetailRows } from '../src/core/expansion'
 import { useRowSelection } from '../src/core/useRowSelection'
@@ -995,12 +996,18 @@ describe('what an interaction is allowed to recompute', () => {
     const h = harness()
     h.cursor.moveTo({ rowId: h.source.rows.value[0]!.id, columnId: 'name' })
     reset()
+    const position = h.cursor.position.value
+    const focus = h.cursor.focusRequests.value
 
     expect(h.cursor.move({ kind: 'by', rows: -1, columns: 0 })).toBe(false)
     h.source.rows.value
 
     expect(counters.filter).toBe(0)
     expect(counters.sort).toBe(0)
+    // Same reference: a clamped move writes no position. It still asks for
+    // focus, exactly once (the root CLAUDE.md names this exception).
+    expect(h.cursor.position.value).toBe(position)
+    expect(h.cursor.focusRequests.value).toBe(focus + 1)
     h.stop()
   })
 
@@ -1098,21 +1105,23 @@ describe('what an interaction is allowed to recompute', () => {
         const source = useLocalDataSource<Employee>(rows, employeeColumns, () => state.query.value, {
           debounceMs: 0,
         })
-        const grouping = useRowGrouping<Employee>(() => source.rows.value, employeeColumns, {
-          groupBy: () => state.groupBy.value,
-          sort: () => state.sort.value,
+        state.setFilter('department', valuesFilter(['Engineering', 'Research', 'Design']))
+        state.setSort('name', 'asc')
+        // Built through `useTable`, so the page-size watcher measured is the
+        // one the package ships: its immediate run sizes the page to the
+        // filtered total before the first read.
+        const table = useTable<Employee>({
+          columns: () => employeeColumns,
+          source: () => source,
+          state,
+          virtual: () => true,
         })
+        const grouping = table.grouping
         const virtual = useVirtualRows(() => grouping.displayRows.value, {
           rowHeight: ROW_HEIGHT,
           viewportHeight: 400,
         })
-
-        state.setFilter('department', valuesFilter(['Engineering', 'Research', 'Design']))
-        state.setSort('name', 'asc')
-        // What `useTable`'s virtual watcher does, spelled out: the page is now
-        // the whole result set.
-        state.setPageSize(source.total.value)
-        return { state, source, grouping, virtual, stop: () => scope.stop() }
+        return { state, source, table, grouping, virtual, stop: () => scope.stop() }
       })!
 
       built.source.rows.value
@@ -1128,6 +1137,9 @@ describe('what an interaction is allowed to recompute', () => {
       // The window has to be a window, or every assertion below holds for the
       // boring reason: an unwindowed list cannot move.
       expect(h.virtual.items.value.length).toBeLessThan(h.grouping.displayRows.value.length)
+
+      // The shipped watcher did the sizing: the page is the whole filtered set.
+      expect(h.state.pageSize.value).toBe(h.source.total.value)
 
       for (const row of [1, 5, 50, 300, 12]) {
         h.virtual.setScrollOffset(row * ROW_HEIGHT)
@@ -1162,7 +1174,8 @@ describe('what an interaction is allowed to recompute', () => {
       h.stop()
     })
 
-    it('turning virtual mode on re-filters and re-sorts nothing', () => {
+    it('turning virtual mode on re-filters and re-sorts nothing', async () => {
+      const on = shallowRef(false)
       const scope = effectScope()
       const built = scope.run(() => {
         const state = useTableState({ pageSize: 25 })
@@ -1171,12 +1184,21 @@ describe('what an interaction is allowed to recompute', () => {
         })
         state.setFilter('department', valuesFilter(['Engineering', 'Research', 'Design']))
         state.setSort('name', 'asc')
+        useTable<Employee>({
+          columns: () => employeeColumns,
+          source: () => source,
+          state,
+          virtual: () => on.value,
+        })
         return { state, source, stop: () => scope.stop() }
       })!
       built.source.rows.value
+      const sizeBefore = built.state.pageSize.value
       reset()
 
-      built.state.setPageSize(built.source.total.value)
+      on.value = true
+      // The watcher is a `pre` one outside a component, so it is queued.
+      await nextTick()
       built.source.rows.value
 
       // A page size is a slice, and the field-level query dependencies are
@@ -1184,10 +1206,13 @@ describe('what an interaction is allowed to recompute', () => {
       // widening it to 100 costs.
       expect(counters.filter).toBe(0)
       expect(counters.sort).toBe(0)
+      // And the shipped watcher did widen it.
+      expect(built.state.pageSize.value).toBe(built.source.total.value)
+      expect(built.state.pageSize.value).not.toBe(sizeBefore)
       built.stop()
     })
 
-    it('a virtual window still narrows when a filter does', () => {
+    it('a virtual window still narrows when a filter does', async () => {
       const h = virtualHarness()
       const listBefore = h.grouping.displayRows.value.length
       const firstBefore = h.virtual.items.value[0]
@@ -1201,6 +1226,11 @@ describe('what an interaction is allowed to recompute', () => {
       expect(counters.filter).toBe(1)
       expect(h.grouping.displayRows.value.length).toBeLessThan(listBefore)
       expect(h.virtual.items.value[0]).not.toBe(firstBefore)
+
+      // The shipped resize after the search re-sizes the page and re-filters nothing.
+      await nextTick()
+      expect(h.state.pageSize.value).toBe(h.source.total.value)
+      expect(counters.filter).toBe(1)
       h.stop()
     })
   })

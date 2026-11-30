@@ -12,10 +12,15 @@
  */
 import { computed, ref, shallowRef, watch } from 'vue'
 import {
+  ColumnDragGhost,
   ColumnResizeHandle,
+  DEFAULT_COLUMN_LAYOUT_FIELDS,
   DataTable,
   clearColumnLayout,
+  normalizeColumnStorage,
   readColumnLayout,
+  sanitizeColumnLayout,
+  useColumnDnd,
   useColumns,
   useLocalDataSource,
   useTableState,
@@ -32,6 +37,7 @@ import ControlGroup from '../components/ControlGroup.vue'
 import ToggleControl from '../components/ToggleControl.vue'
 import ChoiceControl from '../components/ChoiceControl.vue'
 import StateInspector from '../components/StateInspector.vue'
+import WiredRoot from '../components/WiredRoot.vue'
 
 /**
  * Two independent saved layouts, because this view has two independent
@@ -153,6 +159,34 @@ function forgetTableLayout(): void {
   tableKey.value += 1
 }
 
+/**
+ * The persistence helpers and the drag composable, run on the panel's own state.
+ *
+ * `sanitizeColumnLayout` is what a stored layout passes through before it is
+ * trusted: the second call shows it dropping a value of the wrong shape.
+ * `normalizeColumnStorage` turns the `storage-key` string form into the object.
+ */
+const storageReadout = computed(() => ({
+  DEFAULT_COLUMN_LAYOUT_FIELDS,
+  sanitized: sanitizeColumnLayout(columns.layout.value),
+  sanitizedFromJunk: sanitizeColumnLayout({ order: 'not a list', hidden: ['name', 7] }) ?? null,
+  normalizedString: normalizeColumnStorage(TABLE_STORAGE.key) ?? null,
+  normalizedObject: normalizeColumnStorage(PANEL_STORAGE) ?? null,
+}))
+
+/** `useColumnDnd` driving the panel's `useColumns`: it never mutates layout itself, `move` does. */
+const dnd = useColumnDnd({
+  columnIds: () => columns.all.value.map((column) => column.id),
+  move: (id, targetId, side) => columns.moveColumnTo(id, targetId, side),
+})
+
+/** Which half of the chip the pointer is over decides the side of the drop. */
+function overChip(id: string, event: PointerEvent): void {
+  if (!dnd.dragging.value) return
+  const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  dnd.over(id, event.clientX < box.left + box.width / 2 ? 'before' : 'after')
+}
+
 const pinned = computed(() => columns.visible.value.filter((column) => column.pinned))
 </script>
 
@@ -232,6 +266,45 @@ const pinned = computed(() => columns.visible.value.filter((column) => column.pi
         />
       </ControlGroup>
     </template>
+
+    <div class="drag-panel">
+      <h4>Drag to reorder</h4>
+      <p class="hint">
+        Chips for the panel's columns, wired with <code>useColumnDnd</code> alone. The second row
+        sits under a <code>WiredRoot</code> (a <code>TableContext</code> from <code>useTable</code>),
+        which is what <code>ColumnDragGhost</code> needs: it follows the pointer while you drag.
+      </p>
+      <div class="chips">
+        <span
+          v-for="column in columns.all.value"
+          :key="column.id"
+          class="chip"
+          :data-dragged="dnd.isDragged(column.id) || undefined"
+          :data-drop="dnd.dropSideFor(column.id) || undefined"
+          @pointerdown="dnd.start(column.id, $event)"
+          @pointermove="overChip(column.id, $event)"
+        >
+          {{ column.header }}
+        </span>
+      </div>
+      <WiredRoot v-slot="{ table }" :columns="employeeColumns.slice(0, 4)" :rows="rows.slice(0, 3)">
+        <div class="chips">
+          <span
+            v-for="column in table.columns.visible.value"
+            :key="column.id"
+            class="chip"
+            @pointerdown="table.dnd.start(column.id, $event)"
+          >
+            {{ column.header }}
+          </span>
+        </div>
+        <ColumnDragGhost />
+      </WiredRoot>
+      <StateInspector
+        label="sanitizeColumnLayout, normalizeColumnStorage, DEFAULT_COLUMN_LAYOUT_FIELDS"
+        :value="storageReadout"
+      />
+    </div>
 
     <div class="layout-grid">
       <table class="layout-table">
@@ -411,6 +484,12 @@ const pinned = computed(() => columns.visible.value.filter((column) => column.pi
 </template>
 
 <style scoped>
+.drag-panel { display: grid; gap: 8px; margin-bottom: 16px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; font-size: 13px; cursor: grab; user-select: none; touch-action: none; }
+.chip[data-dragged] { opacity: 0.4; }
+.chip[data-drop='before'] { box-shadow: inset 3px 0 0 currentColor; }
+.chip[data-drop='after'] { box-shadow: inset -3px 0 0 currentColor; }
 .layout-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 
 .layout-table { border-collapse: collapse; font-size: 13px; width: 100%; }

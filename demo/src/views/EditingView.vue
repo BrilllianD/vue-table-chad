@@ -54,10 +54,19 @@
  */
 import { computed, ref, shallowRef } from 'vue'
 import {
+  AsyncSelect,
+  CellEditor,
   DataTable,
   StaticSelect,
+  applyCellValue,
+  editorFor,
+  isColumnEditable,
+  parseCellInput,
   replaceRowIn,
   useAsyncOptions,
+  useStaticOptions,
+  validateCell,
+  validateDraft,
   useLocalDataSource,
   useRowEditing,
   useTableState,
@@ -194,6 +203,46 @@ const openDrafts = computed(() =>
   })),
 )
 
+/**
+ * The editing functions, one cell at a time.
+ *
+ * Pick a column, type into the standalone `CellEditor` (the same control a cell
+ * opens), and each function the table calls on a commit answers for that input
+ * against the first row. All computed from existing state: no save, no timer.
+ */
+const probeColumnId = ref('salary')
+const probeInput = ref<unknown>('')
+const probeRow = computed(() => rows.value[0]!)
+const probeColumn = computed(() => columns.find((column) => column.id === probeColumnId.value)!)
+function setProbeColumn(id: string): void {
+  probeColumnId.value = id
+  probeInput.value = ''
+}
+const probeResult = computed(() => {
+  const column = probeColumn.value
+  const row = probeRow.value
+  const parsed = parseCellInput(probeInput.value, column, row)
+  let applied: unknown
+  try {
+    applied = applyCellValue(row, column, parsed)
+  } catch (error) {
+    applied = String(error)
+  }
+  return {
+    editorFor: editorFor(column),
+    isColumnEditable: isColumnEditable(column, row),
+    parseCellInput: parsed,
+    validateCell: validateCell(parsed, column, row),
+    validateDraft: validateDraft(row, { [column.id]: parsed }, columns).fields,
+    applyCellValue: applied,
+  }
+})
+
+/** `AsyncSelect` on a source of its own: a fixed list dressed as one, and the paged managers. */
+const levels = useStaticOptions(['Junior', 'Mid', 'Senior', 'Principal'])
+const pickedLevel = ref<unknown>('Mid')
+const pickedManager = ref<unknown>(undefined)
+
 const editableColumns = computed(() =>
   columns.filter((column) => column.editable).map((column) => column.id),
 )
@@ -311,6 +360,23 @@ const editableColumns = computed(() =>
     </DataTable>
 
     <div class="panels">
+      <h3>The functions behind a commit</h3>
+      <label>
+        Column
+        <select :value="probeColumnId" @change="setProbeColumn(($event.target as HTMLSelectElement).value)">
+          <option v-for="id in editableColumns" :key="id" :value="id">{{ id }}</option>
+        </select>
+      </label>
+      <CellEditor
+        :column="probeColumn"
+        :row="probeRow"
+        :value="probeInput"
+        @update:value="probeInput = $event"
+      />
+      <StateInspector label="what the table would do with that input" :value="probeResult" open />
+      <h3>AsyncSelect on its own</h3>
+      <AsyncSelect v-model:value="pickedLevel" :source="levels" label="Level" searchable />
+      <AsyncSelect v-model:value="pickedManager" :source="managers" label="Manager" searchable />
       <StateInspector label="Open drafts" :value="openDrafts" open />
       <StateInspector label="Saved" :value="saved" />
       <StateInspector

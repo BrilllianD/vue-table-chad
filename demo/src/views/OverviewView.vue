@@ -10,6 +10,8 @@ import { computed, ref, shallowRef } from 'vue'
 import {
   DataTable,
   clearColumnLayout,
+  downloadText,
+  exportRows,
   useLocalDataSource,
   useTableState,
   type LocalDataSource,
@@ -105,6 +107,17 @@ function onExport(payload: TableExportPayload): void {
     head: lines.slice(0, 3).join('\n'),
   }
   if (interceptExport.value) payload.preventDefault()
+}
+
+/**
+ * The toolbar's Export, done by hand from outside the table.
+ *
+ * `exportRows` resolves the whole filtered, sorted set from the source and
+ * `downloadText` hands it to the browser as a file; the toolbar button is these
+ * two calls with the `@export` event between them.
+ */
+async function exportByHand(): Promise<void> {
+  downloadText('employees-by-hand.csv', await exportRows(source, tableColumns.value))
 }
 
 /** Rows are keyed by `id` by default; this shows the hook for anything else. */
@@ -360,6 +373,10 @@ function forgetLayout(): void {
       Tick <strong>@export</strong> and the handler calls <code>preventDefault()</code>,
       so nothing downloads and the payload below is all that happens — that is the hook for POSTing
       the text or naming the file from the query instead.
+    </p>
+
+    <p>
+      <button type="button" @click="exportByHand()">Export CSV from outside the table</button>
     </p>
 
     <StateInspector label="QueryState emitted by @update:query" :value="lastQuery" />

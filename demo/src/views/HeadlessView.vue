@@ -17,6 +17,7 @@ import {
   compareText,
   comparatorFor,
   compileFilter,
+  compileSearch,
   computeFacets,
   conditionsFilter,
   createQueryState,
@@ -27,6 +28,7 @@ import {
   matchesSearch,
   nextDirection,
   readValue,
+  sortKeyFor,
   sortRows,
   startOfDay,
   toBoolean,
@@ -154,6 +156,10 @@ const predicateSamples = computed(() =>
     compiled: compiled.value(row.salary),
     matchesRule: matchesRule(row.salary, { operator: 'gte', value: 100000 }, 'number'),
     matchesSearch: matchesSearch([row.name, row.department], search.value),
+    // The search compiled once (`undefined` for a blank box), then run on the one value.
+    compiledSearch: compileSearch(search.value)?.(row.name) ?? null,
+    // The number a sort would project this salary to, once per row rather than per comparison.
+    sortKey: sortKeyFor('number')?.(row.salary) ?? null,
     readValue: String(readValue(row, columnFor('city'))),
   })),
 )
@@ -354,7 +360,7 @@ const delimited = computed(() =>
         <table class="raw small">
           <thead>
             <tr>
-              <th>Row</th><th>salary</th><th>compiled</th><th>matchesRule</th><th>matchesSearch</th>
+              <th>Row</th><th>salary</th><th>compiled</th><th>matchesRule</th><th>matchesSearch</th><th>compileSearch(name)</th><th>sortKeyFor('number')</th>
             </tr>
           </thead>
           <tbody>
@@ -364,6 +370,8 @@ const delimited = computed(() =>
               <td :class="sample.compiled ? 'yes' : 'no'">{{ sample.compiled }}</td>
               <td :class="sample.matchesRule ? 'yes' : 'no'">{{ sample.matchesRule }}</td>
               <td :class="sample.matchesSearch ? 'yes' : 'no'">{{ sample.matchesSearch }}</td>
+              <td>{{ sample.compiledSearch ?? '—' }}</td>
+              <td>{{ sample.sortKey ?? '—' }}</td>
             </tr>
           </tbody>
         </table>

@@ -51,6 +51,8 @@ import {
   OVERSCAN_ROWS,
   useLocalDataSource,
   useTableState,
+  useVirtualRows,
+  VirtualBody,
   type TableState,
 } from '@brillliand/vue-table-chad'
 import { makeRows, type Employee } from '../data/dataset'
@@ -61,6 +63,7 @@ import ControlGroup from '../components/ControlGroup.vue'
 import ToggleControl from '../components/ToggleControl.vue'
 import ChoiceControl from '../components/ChoiceControl.vue'
 import RangeControl from '../components/RangeControl.vue'
+import StateInspector from '../components/StateInspector.vue'
 
 const count = ref(100_000)
 const rows = shallowRef<Employee[]>(makeRows(count.value))
@@ -109,6 +112,27 @@ onMounted(() => {
 onUnmounted(() => clearInterval(timer))
 
 const windowSize = computed(() => `${OVERSCAN_ROWS} beyond each edge`)
+
+/**
+ * The composable on its own: the same window arithmetic the table's body uses,
+ * run over the rows the source currently holds, with no DOM involved. Reads
+ * only existing state, so it adds no timer.
+ */
+const sample = useVirtualRows(() => source.rows.value, {
+  rowHeight: () => rowHeight.value,
+  viewportHeight: 400,
+  enabled: () => virtual.value,
+})
+const sampleWindow = computed(() => ({
+  start: sample.start.value,
+  end: sample.end.value,
+  rendered: sample.items.value.length,
+  totalSize: sample.totalSize.value,
+}))
+
+/** `VirtualBody` outside any table: a plain list windowed by props alone. */
+const plainItems = Array.from({ length: 2_000 }, (_, i) => `Item ${i + 1}`)
+const plainBox = ref<HTMLElement | null>(null)
 </script>
 
 <template>
@@ -199,8 +223,32 @@ const windowSize = computed(() => `${OVERSCAN_ROWS} beyond each edge`)
         :group-mode="'client'"
       />
     </div>
+
+    <StateInspector label="useVirtualRows over the rows held now" :value="sampleWindow" />
+
+    <p class="hint">
+      <code>VirtualBody</code> needs no table: here it windows 2,000 plain strings in a 120px box.
+    </p>
+    <div ref="plainBox" class="plain-box">
+      <table>
+        <VirtualBody
+          :items="plainItems"
+          :row-height="24"
+          :viewport-height="120"
+          :scroll-parent="plainBox"
+        >
+          <template #default="{ items }">
+            <tr v-for="item in items" :key="item" class="plain-row">
+              <td>{{ item }}</td>
+            </tr>
+          </template>
+        </VirtualBody>
+      </table>
+    </div>
   </DemoSection>
 </template>
 
 <style scoped>
+.plain-box { height: 120px; overflow: auto; border: 1px solid var(--vtc-border, #ccc); }
+.plain-row td { height: 24px; box-sizing: border-box; padding: 0 8px; }
 </style>

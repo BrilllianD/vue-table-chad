@@ -13,11 +13,19 @@ import {
   DataTable,
   ROOT_GROUP_KEY,
   RowGroupMenu,
+  TableGroupRow,
   aggregateGroups,
+  aggregateRow,
+  aggregateValue,
+  buildGroupTree,
   countGroups,
   flattenGroups,
+  flattenTree,
   formatAggregate,
   groupKeys,
+  groupPathKey,
+  groupSortRules,
+  groupValueOf,
   useLocalDataSource,
   useTableState,
   type AggregateFn,
@@ -36,6 +44,7 @@ import DemoSection from '../components/DemoSection.vue'
 import ControlGroup from '../components/ControlGroup.vue'
 import ToggleControl from '../components/ToggleControl.vue'
 import ChoiceControl from '../components/ChoiceControl.vue'
+import StateInspector from '../components/StateInspector.vue'
 
 const rows = shallowRef(employees.slice(0, 800))
 
@@ -148,6 +157,39 @@ const byHand = computed(() => {
         count: counts.get(group.key) ?? group.count,
         summary: describe(totals.get(group.key)),
       })),
+  }
+})
+
+/**
+ * The two halves `flattenGroups` is made of, and the small pieces under them:
+ * `buildGroupTree` groups once, `flattenTree` lays the tree out and takes the
+ * collapse state as a function, so folding a band re-walks without regrouping.
+ * Derived from the same filtered rows and columns as the figures above.
+ */
+const pieces = computed(() => {
+  const groupBy = state.groupBy.value
+  const all = source.filteredRows.value
+  const tree = buildGroupTree(all, groupBy, columns.value)
+  const flat = flattenTree(tree)
+  const firstGroup = flat.find(
+    (item): item is { kind: 'group'; group: RowGroup<Employee> } => item.kind === 'group',
+  )?.group
+  const folded = flattenTree(tree, (key) => key === firstGroup?.key)
+  const grouped = columns.value.find((column) => column.id === groupBy[0])
+  const first = all[0]
+  const salary = columns.value.find((column) => column.id === 'salary')
+  return {
+    firstGroup,
+    summary: {
+      bandsAtTopLevel: tree.nodes.length,
+      displayRows: flat.length,
+      displayRowsWithFirstBandFolded: folded.length,
+      groupSortRules: groupSortRules(state.sort.value, groupBy),
+      firstRowGroupValue: grouped && first ? groupValueOf(first, grouped) : null,
+      firstRowPathKey: grouped && first ? groupPathKey([groupValueOf(first, grouped)]) : null,
+      aggregateRowColumns: Object.keys(aggregateRow(all, columns.value)),
+      salaryAggregate: salary ? (aggregateValue(all, salary)?.value ?? null) : null,
+    },
   }
 })
 
@@ -292,6 +334,25 @@ function bandLabel(group: RowGroup<Employee>): string {
       </ul>
       <p class="hint">
         Whole set (<code>ROOT_GROUP_KEY</code>): {{ byHand.whole || 'no aggregates selected' }}
+      </p>
+    </div>
+
+    <div class="panel">
+      <h3>The building blocks</h3>
+      <StateInspector label="buildGroupTree, flattenTree and the key helpers" :value="pieces.summary" />
+      <table v-if="pieces.firstGroup" class="vt-table">
+        <tbody>
+          <TableGroupRow
+            :group="pieces.firstGroup"
+            :colspan="4"
+            :column-label="state.groupBy.value[0]"
+            :collapsed="false"
+          />
+        </tbody>
+      </table>
+      <p class="hint">
+        <code>TableGroupRow</code> with explicit props and no table above it: the first band of
+        the grouping.
       </p>
     </div>
 
