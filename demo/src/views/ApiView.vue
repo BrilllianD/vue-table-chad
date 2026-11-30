@@ -70,7 +70,7 @@ const source = useLocalDataSource<ApiEntry>(rows, columns, state.query)
   <DemoSection
     title="API reference"
     :blurb="`All ${apiReference.length} exports, rendered by the table they belong to. Search, filter by layer or
-             kind, group by either, sort. A test diffs this list against src/index.ts both ways, so it
+             kind, group by either, sort. A test diffs this list against src/index.ts and src/locales/index.ts both ways, so it
              cannot fall behind the code.`"
     :api="['DataTable', 'useLocalDataSource', 'useTableState', 'ColumnDef.comparator', 'ColumnDef.options']"
   >

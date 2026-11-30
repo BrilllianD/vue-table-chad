@@ -494,6 +494,24 @@ describe('a hand-built table', () => {
     scope.stop()
   })
 
+  it('takes one operator from a labels getter, with no cast', () => {
+    const scope = effectScope()
+    const table = scope.run(() => {
+      const state = useTableState({ pageSize: 10 })
+      const source = useLocalDataSource<Person>(shallowRef<Person[]>([]), personColumns, state.query)
+      return useTable<Person>({
+        columns: () => personColumns,
+        source: () => source,
+        state,
+        labels: () => ({ operators: { contains: 'x' } }),
+      })
+    })!
+
+    expect(table.labels.value.operators.contains).toBe('x')
+    expect(table.labels.value.operators.between).toBe(DEFAULT_LABELS.operators.between)
+    scope.stop()
+  })
+
   it('words an editing session outside a component setup in English', async () => {
     const scope = effectScope()
     const columns = personColumns.map((column) => ({
