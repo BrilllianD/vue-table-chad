@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef, type Ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, triggerRef, type Ref } from 'vue'
 import type { RowId } from './types'
 import { defaultRowId } from './useRowSelection'
 
@@ -35,8 +35,13 @@ export interface UseRowExpansionOptions<TRow, TDetail = unknown> {
    *
    * Called on the expand transition and once per row id: shutting a panel keeps
    * what arrived, so reopening it is instant. `reload` is the way to ask again.
+   *
+   * The second argument carries an `AbortSignal`. It aborts when a `reload`
+   * overtakes the request and when the owning scope is disposed; an answer to an
+   * aborted request is discarded either way, so passing the signal on to `fetch`
+   * only saves the round trip. A `(row) => …` callback that ignores it still works.
    */
-  loadDetail?: (row: TRow) => Promise<TDetail>
+  loadDetail?: (row: TRow, context: { signal: AbortSignal }) => Promise<TDetail>
 }
 
 /** The open set, its predicate, its mutators and the detail each row loaded. */
@@ -46,7 +51,7 @@ export interface UseRowExpansion<TRow, TDetail = unknown> {
   isExpanded: (row: TRow) => boolean
   toggle: (row: TRow, expanded?: boolean) => void
   /**
-   * Opens every row it is handed.
+   * Adds every row it is handed to the open rows; rows already open stay open.
    *
    * The rows are an argument rather than an option on purpose: this composable
    * then holds no reference to the dataset at all, so it cannot re-derive when
@@ -117,61 +122,68 @@ export function useRowExpansion<TRow, TDetail = unknown>(
   }
 
   /**
-   * What each row's panel has loaded, replaced rather than mutated.
+   * What each row's panel has loaded, written in place and announced with
+   * `triggerRef`.
    *
-   * A `shallowRef` around a whole new `Map` on every write: writing into the
-   * map in place would change what a panel shows without telling anyone, and a
-   * deep `ref` would proxy every detail object a consumer ever put in it. The
-   * cost of the copy is one entry per *open* row, not per row in the dataset.
+   * Copying the map per write made `expandAll` over N rows O(N²) and notified
+   * once per write; an in-place `set` is O(1) and a batch announces once. Each
+   * entry is still a fresh state object, so `detailFor` hands a consumer a new
+   * identity for every row that changed. The cache keeps every row that ever
+   * loaded, collapsed ones included, so a reopen is instant.
    */
   const details = shallowRef<Map<RowId, DetailState<TDetail>>>(new Map())
 
   /**
    * The request each id is waiting on. A plain `Map` rather than a ref: nothing
-   * renders from it, and a response compares against it only to find out
+   * renders from it, and a response checks its controller only to find out
    * whether it is the one still wanted.
    */
-  const tokens = new Map<RowId, number>()
-  let sequence = 0
+  const controllers = new Map<RowId, AbortController>()
 
-  function writeDetail(id: RowId, state: DetailState<TDetail>): void {
-    const next = new Map(details.value)
-    next.set(id, state)
-    details.value = next
-  }
-
-  function load(row: TRow, id: RowId): void {
+  /** Begins a request and writes `loading` without announcing it; false when nothing loads. */
+  function start(row: TRow, id: RowId): boolean {
     const loadDetail = options.loadDetail
-    if (!loadDetail) return
+    if (!loadDetail) return false
 
-    const token = (sequence += 1)
-    tokens.set(id, token)
-    writeDetail(id, { status: 'loading' })
+    controllers.get(id)?.abort()
+    const controller = new AbortController()
+    controllers.set(id, controller)
+    details.value.set(id, { status: 'loading' })
 
-    void loadDetail(row).then(
+    void loadDetail(row, { signal: controller.signal }).then(
       (data) => {
         // A response nobody is waiting for any more: a `reload` overtook it, or
         // this row's request was superseded. Writing it would put stale
         // children under a panel that already asked again.
-        if (tokens.get(id) !== token) return
-        writeDetail(id, { status: 'ready', data })
+        if (controller.signal.aborted) return
+        controllers.delete(id)
+        details.value.set(id, { status: 'ready', data })
+        triggerRef(details)
       },
       (error: unknown) => {
-        if (tokens.get(id) !== token) return
-        writeDetail(id, { status: 'error', error })
+        if (controller.signal.aborted) return
+        controllers.delete(id)
+        details.value.set(id, { status: 'error', error })
+        triggerRef(details)
       },
     )
+    return true
+  }
+
+  function load(row: TRow, id: RowId): void {
+    if (start(row, id)) triggerRef(details)
   }
 
   function toggle(row: TRow, next?: boolean): void {
     const id = getRowId(row)
-    const shouldExpand = next ?? !openIds.value.has(id)
-    if (shouldExpand && !openIds.value.has(id) && !details.value.has(id)) load(row, id)
+    const open = openIds.value.has(id)
+    const shouldExpand = next ?? !open
+    // Nothing to change, nothing to write: a held key repeating `toggle(row, true)`
+    // would otherwise rebuild `openIds` and re-walk the display list each time.
+    if (shouldExpand === open) return
+    if (shouldExpand && !details.value.has(id)) load(row, id)
 
-    const set = new Set(expanded.value)
-    if (shouldExpand) set.add(id)
-    else set.delete(id)
-    expanded.value = [...set]
+    expanded.value = shouldExpand ? [...expanded.value, id] : expanded.value.filter((x) => x !== id)
   }
 
   function expandAll(rows: TRow[]): void {
@@ -183,19 +195,25 @@ export function useRowExpansion<TRow, TDetail = unknown>(
      * rather than reaching for a dataset.
      */
     if (options.loadDetail) {
+      let started = false
       for (const row of rows) {
         const id = getRowId(row)
-        if (!details.value.has(id)) load(row, id)
+        if (!details.value.has(id) && start(row, id)) started = true
       }
+      if (started) triggerRef(details)
     }
 
-    // One write for the whole set. Looping over `toggle` would reassign the ref
-    // once per row, and every detail row downstream would re-walk the list for
-    // each of them.
-    expanded.value = [...new Set(rows.map(getRowId))]
+    // One write for the whole set, and only when it grew. Looping over `toggle`
+    // would reassign the ref once per row, and every detail row downstream would
+    // re-walk the list for each of them. Open ids stay first, new ones follow.
+    const set = new Set(expanded.value)
+    const before = set.size
+    for (const row of rows) set.add(getRowId(row))
+    if (set.size > before) expanded.value = [...set]
   }
 
   function collapseAll(): void {
+    if (expanded.value.length === 0) return
     // The cache stands: what a panel loaded is still true when it shuts, and
     // throwing it away would make reopening one cost a round trip.
     expanded.value = []
@@ -208,6 +226,13 @@ export function useRowExpansion<TRow, TDetail = unknown>(
 
   function reload(row: TRow): void {
     load(row, getRowId(row))
+  }
+
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      for (const c of controllers.values()) c.abort()
+      controllers.clear()
+    })
   }
 
   return {

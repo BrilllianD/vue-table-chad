@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { effectScope, nextTick, watch } from 'vue'
+import { effectScope, nextTick, watch, watchEffect } from 'vue'
 import { useRowExpansion } from '../src/core/useRowExpansion'
 import { withDetailRows } from '../src/core/expansion'
 import type { DisplayRow, RowGroup, RowId } from '../src/core/types'
@@ -65,6 +65,57 @@ describe('useRowExpansion', () => {
     dispose()
   })
 
+  it('writes nothing for a toggle that changes nothing', () => {
+    const { expansion, dispose } = setup()
+    let notifications = 0
+    const scope = effectScope()
+    scope.run(() => {
+      watch(expansion.expanded, () => {
+        notifications += 1
+      }, { flush: 'sync' })
+    })
+
+    expansion.toggle(people[0]!, true)
+    expect(notifications).toBe(1)
+    expansion.toggle(people[0]!, true)
+    expect(notifications).toBe(1)
+
+    expansion.toggle(people[0]!, false)
+    expect(notifications).toBe(2)
+    expansion.toggle(people[0]!, false)
+    expect(notifications).toBe(2)
+
+    expansion.collapseAll()
+    expect(notifications).toBe(2)
+
+    scope.stop()
+    dispose()
+  })
+
+  it('expandAll keeps rows that were already open', () => {
+    const { expansion, dispose } = setup()
+    let notifications = 0
+    const scope = effectScope()
+    scope.run(() => {
+      watch(expansion.expanded, () => {
+        notifications += 1
+      }, { flush: 'sync' })
+    })
+
+    expansion.toggle(people[6]!)
+    expect(notifications).toBe(1)
+    expansion.expandAll(people.slice(0, 3))
+    expect(expansion.isExpanded(people[6]!)).toBe(true)
+    expect(expansion.expanded.value).toEqual([7, 1, 2, 3])
+    expect(notifications).toBe(2)
+
+    expansion.expandAll(people.slice(0, 3))
+    expect(notifications).toBe(2)
+
+    scope.stop()
+    dispose()
+  })
+
   it('starts from `initial`', () => {
     const { expansion, dispose } = setup({ initial: [2, 3] })
     expect(expansion.isExpanded(people[1]!)).toBe(true)
@@ -126,15 +177,17 @@ describe('useRowExpansion with loadDetail', () => {
   function deferred() {
     const pending = new Map<RowId, { resolve: (value: Assignment[]) => void; reject: (error: unknown) => void }>()
     const calls: RowId[] = []
-    const loadDetail = (row: Person) =>
+    const signals: AbortSignal[] = []
+    const loadDetail = (row: Person, { signal }: { signal: AbortSignal }) =>
       new Promise<Assignment[]>((resolve, reject) => {
         calls.push(row.id)
+        signals.push(signal)
         pending.set(row.id, { resolve, reject })
       })
-    return { pending, calls, loadDetail }
+    return { pending, calls, signals, loadDetail }
   }
 
-  function setupAsync(loadDetail: (row: Person) => Promise<Assignment[]>) {
+  function setupAsync(loadDetail: (row: Person, context: { signal: AbortSignal }) => Promise<Assignment[]>) {
     const scope = effectScope()
     const expansion = scope.run(() => useRowExpansion<Person, Assignment[]>({ loadDetail }))!
     return { expansion, dispose: () => scope.stop() }
@@ -246,6 +299,59 @@ describe('useRowExpansion with loadDetail', () => {
     expansion.expandAll(rows)
     expect(calls).toEqual([1, 2, 3])
     dispose()
+  })
+
+  it('batches the loading writes of expandAll into one notification', () => {
+    const { loadDetail } = deferred()
+    const { expansion, dispose } = setupAsync(loadDetail)
+    const scope = effectScope()
+    let runs = 0
+    scope.run(() => {
+      watchEffect(() => {
+        for (const p of people) expansion.detailFor(p)
+        runs += 1
+      }, { flush: 'sync' })
+    })
+    runs = 0
+
+    expansion.expandAll(people)
+    expect(runs).toBe(1)
+    for (const p of people) expect(expansion.detailFor(p).status).toBe('loading')
+
+    scope.stop()
+    dispose()
+  })
+
+  it('aborts the signal of a request a reload overtook', () => {
+    const { signals, loadDetail } = deferred()
+    const { expansion, dispose } = setupAsync(loadDetail)
+
+    expansion.toggle(people[0]!)
+    expansion.reload(people[0]!)
+    expect(signals).toHaveLength(2)
+    expect(signals[0]!.aborted).toBe(true)
+    expect(signals[1]!.aborted).toBe(false)
+    dispose()
+  })
+
+  it('aborts pending requests when the owning scope is disposed', () => {
+    const { signals, loadDetail } = deferred()
+    const { expansion, dispose } = setupAsync(loadDetail)
+
+    expansion.toggle(people[0]!)
+    expect(signals[0]!.aborted).toBe(false)
+    dispose()
+    expect(signals[0]!.aborted).toBe(true)
+  })
+
+  it('still accepts a loadDetail that ignores the context', () => {
+    const scope = effectScope()
+    const expansion = scope.run(() =>
+      useRowExpansion<Person, string>({ loadDetail: (row: Person) => Promise.resolve(row.name) }),
+    )!
+    expansion.toggle(people[0]!)
+    expect(expansion.detailFor(people[0]!).status).toBe('loading')
+    scope.stop()
   })
 
   /*
