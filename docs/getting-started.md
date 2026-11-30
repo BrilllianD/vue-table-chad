@@ -475,7 +475,7 @@ interface Person { id: number; name: string; salary: number }
 const table = useTable<Person>({
   columns: () => columns,
   source: () => source,
-  state,                        // optional; it builds one if you don't
+  state,                        // the state the source was built on
   selectable: () => true,
 })
 

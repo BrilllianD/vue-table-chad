@@ -147,6 +147,28 @@ export function useTableState(options: TableStateOptions = {}): TableState {
   // Both watchers are `flush: 'sync'` so a caller reading `external.value`
   // immediately after `setPage()` sees the new page rather than the old one.
   // The `syncing` guard stops the two from echoing each other.
+  //
+  // A mutator that writes several fields runs inside `batch`. The outbound
+  // watcher below is deep and sync, so it fires once per field; a computed-setter
+  // external such as `router.replace` would navigate once per field, the first
+  // time with a half-applied query (new filters, old page). Inside a batch the
+  // watcher only marks the mirror dirty and the outermost `batch` publishes once.
+  let depth = 0
+  let pending = false
+  let publish: () => void = () => {}
+  function batch(fn: () => void): void {
+    depth++
+    try {
+      fn()
+    } finally {
+      depth--
+      if (depth === 0 && pending) {
+        pending = false
+        publish()
+      }
+    }
+  }
+
   if (options.state) {
     const external = options.state
     let syncing = false
@@ -170,20 +192,28 @@ export function useTableState(options: TableStateOptions = {}): TableState {
       { deep: true, flush: 'sync' },
     )
 
+    publish = () => {
+      syncing = true
+      const next = { ...toRaw(internal) } as QueryState
+      // Under `'client'` the query deliberately holds no grouping, so
+      // `internal.groupBy` is empty *by construction* — writing it out would
+      // stamp `[]` over a grouping the caller put in their own state, and a
+      // URL carrying one would lose it on the next change to anything else.
+      // The field stays theirs for as long as this mode is on.
+      if (groupMode.value === 'client') next.groupBy = external.value.groupBy ?? []
+      external.value = next
+      syncing = false
+    }
+
     watch(
       internal,
       () => {
         if (syncing) return
-        syncing = true
-        const next = { ...toRaw(internal) } as QueryState
-        // Under `'client'` the query deliberately holds no grouping, so
-        // `internal.groupBy` is empty *by construction* — writing it out would
-        // stamp `[]` over a grouping the caller put in their own state, and a
-        // URL carrying one would lose it on the next change to anything else.
-        // The field stays theirs for as long as this mode is on.
-        if (groupMode.value === 'client') next.groupBy = external.value.groupBy ?? []
-        external.value = next
-        syncing = false
+        if (depth > 0) {
+          pending = true
+          return
+        }
+        publish()
       },
       { deep: true, flush: 'sync' },
     )
@@ -209,12 +239,14 @@ export function useTableState(options: TableStateOptions = {}): TableState {
         clientGroupBy.value = next
         return
       }
-      internal.groupBy = next
-      // Delegated grouping reorders the result set, so — like a filter change —
-      // it invalidates the current page rather than just redecorating it. A
-      // client-side grouping rearranges what is already on screen and leaves
-      // paging alone.
-      internal.page = 1
+      batch(() => {
+        internal.groupBy = next
+        // Delegated grouping reorders the result set, so — like a filter change —
+        // it invalidates the current page rather than just redecorating it. A
+        // client-side grouping rearranges what is already on screen and leaves
+        // paging alone.
+        internal.page = 1
+      })
     },
   })
 
@@ -226,14 +258,16 @@ export function useTableState(options: TableStateOptions = {}): TableState {
     (mode, previous) => {
       if (mode === previous) return
       const carried = previous === 'server' ? internal.groupBy : clientGroupBy.value
-      if (mode === 'server') {
-        clientGroupBy.value = []
-        internal.groupBy = [...carried]
-        internal.page = 1
-      } else {
-        internal.groupBy = []
-        clientGroupBy.value = [...carried]
-      }
+      batch(() => {
+        if (mode === 'server') {
+          clientGroupBy.value = []
+          internal.groupBy = [...carried]
+          internal.page = 1
+        } else {
+          internal.groupBy = []
+          clientGroupBy.value = [...carried]
+        }
+      })
     },
     { flush: 'sync' },
   )
@@ -257,8 +291,10 @@ export function useTableState(options: TableStateOptions = {}): TableState {
   }
 
   function setSort(columnId: string, direction: SortDirection | false, additive = false): void {
-    internal.sort = applySortRule(internal.sort, columnId, direction, additive)
-    internal.page = 1
+    batch(() => {
+      internal.sort = applySortRule(internal.sort, columnId, direction, additive)
+      internal.page = 1
+    })
   }
 
   function toggleSort(columnId: string, additive = false): void {
@@ -266,17 +302,33 @@ export function useTableState(options: TableStateOptions = {}): TableState {
   }
 
   function clearSort(): void {
-    internal.sort = []
+    batch(() => {
+      // Only assign when there is something to remove: a fresh `[]` changes the
+      // identity the sort stage depends on and would re-sort for nothing.
+      if (internal.sort.length > 0) internal.sort = []
+      // Removing the sort reorders the result just as `setSort` does.
+      internal.page = 1
+    })
   }
 
   function setFilter(columnId: string, filter: ColumnFilter | undefined): void {
-    const next = { ...internal.filters }
-    if (!filter || isEmptyFilter(filter)) delete next[columnId]
-    else next[columnId] = filter
-    internal.filters = next
-    // A changed filter invalidates the current page — page 7 of a 3-page
-    // result set would otherwise render empty.
-    internal.page = 1
+    batch(() => {
+      const removing = !filter || isEmptyFilter(filter)
+      // A fresh object changes the identity every stage depends on, so a no-op
+      // write would filter and sort the whole dataset again.
+      const unchanged = removing
+        ? !Object.hasOwn(internal.filters, columnId)
+        : internal.filters[columnId] === filter
+      if (!unchanged) {
+        const next = { ...internal.filters }
+        if (removing) delete next[columnId]
+        else next[columnId] = filter!
+        internal.filters = next
+      }
+      // A changed filter invalidates the current page — page 7 of a 3-page
+      // result set would otherwise render empty.
+      internal.page = 1
+    })
   }
 
   function clearFilter(columnId: string): void {
@@ -284,8 +336,12 @@ export function useTableState(options: TableStateOptions = {}): TableState {
   }
 
   function clearAllFilters(): void {
-    internal.filters = {}
-    internal.page = 1
+    batch(() => {
+      // Same reason as `setFilter`: a fresh `{}` over an empty record is a no-op
+      // that would still redo the filter and sort passes.
+      if (Object.keys(internal.filters).length > 0) internal.filters = {}
+      internal.page = 1
+    })
   }
 
   function filterFor(columnId: string): ColumnFilter | undefined {
@@ -335,19 +391,25 @@ export function useTableState(options: TableStateOptions = {}): TableState {
   function setPageSize(size: number): void {
     const next = Math.max(1, Math.floor(size))
     if (next === internal.pageSize) return
-    internal.pageSize = next
-    internal.page = 1
+    batch(() => {
+      internal.pageSize = next
+      internal.page = 1
+    })
   }
 
   function setSearch(search: string): void {
-    internal.globalSearch = search
-    internal.page = 1
+    batch(() => {
+      internal.globalSearch = search
+      internal.page = 1
+    })
   }
 
   function reset(): void {
-    Object.assign(internal, createQueryState(options))
-    clientGroupBy.value = groupMode.value === 'client' ? [...(options.initialGroupBy ?? [])] : []
-    if (groupMode.value === 'client') internal.groupBy = []
+    batch(() => {
+      Object.assign(internal, createQueryState(options))
+      clientGroupBy.value = groupMode.value === 'client' ? [...(options.initialGroupBy ?? [])] : []
+      if (groupMode.value === 'client') internal.groupBy = []
+    })
   }
 
   return {

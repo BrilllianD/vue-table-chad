@@ -265,7 +265,7 @@ import { useTable, provideTableContext } from '@brillliand/vue-table-chad'
 const table = useTable({
   columns: () => columns,
   source: () => source,
-  state,                        // optional; it builds one if you don't
+  state,                        // the state the source was built on
   selectable: () => true,
 })
 

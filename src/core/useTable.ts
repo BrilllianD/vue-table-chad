@@ -37,9 +37,12 @@ export interface UseTableOptions<TRow> {
   /** Local or server — `useTable` treats them identically. */
   source: () => DataSource<TRow>
   /**
-   * Reuse an existing state object, or let this composable own one. To hoist
-   * the query into a store or the URL, build the state yourself with
-   * `useTableState({ state: yourRef })` and pass it here.
+   * The state the data source was built on; pass the same one here.
+   *
+   * Leave it out and the table builds a state no source reads, so sorting,
+   * filtering, search and paging change the headers but not the rows; it warns
+   * in development. To hoist the query into a store or the URL, build the state
+   * yourself with `useTableState({ state: yourRef })` and pass it here.
    */
   state?: TableState
   /** `false` (the default), `true`, or `'single'`. */
@@ -239,7 +242,7 @@ export interface UseTable<TRow> extends TableContext<TRow> {
  * and `UseTableOptions` says which are which.
  *
  * ```ts
- * const table = useTable({ columns: () => columns, source: () => source })
+ * const table = useTable({ columns: () => columns, source: () => source, state })
  * provideTableContext(table)   // only if primitives beneath need to find it; publishes table.labels too
  * ```
  *
@@ -275,6 +278,13 @@ export function useTable<TRow>(
   const cursorEnabled = (): boolean => options.cellCursor?.() ?? false
   const reorderable = (): boolean => options.reorderable?.() ?? true
 
+  // Every built-in source is bound to a `query` before `useTable` runs, so a
+  // state minted here is one no source reads.
+  if (!options.state) {
+    devWarn(
+      'useTable: no `state` was passed, so it built its own, and no data source reads it. Sorting, filtering, search and paging will change the headers but not the rows. Build the state with useTableState(), hand its `query` to the source, and pass the same state here.',
+    )
+  }
   const state =
     options.state ??
     useTableState({ pageSize: options.pageSize, initialGroupBy: options.initialGroupBy })

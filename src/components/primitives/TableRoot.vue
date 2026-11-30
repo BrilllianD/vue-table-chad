@@ -49,7 +49,8 @@ const props = withDefaults(
     /** Local or server — `TableRoot` treats them identically. */
     source: DataSource<TRow>
     /**
-     * Reuse an existing state object, or let this component own one. To hoist
+     * The state the data source was built on; pass the same one here. Left out,
+     * the table builds a state no source reads and warns in development. To hoist
      * the query into a store or the URL, build the state yourself with
      * `useTableState({ state: yourRef })` and pass it here.
      */

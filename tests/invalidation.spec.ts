@@ -588,6 +588,32 @@ describe('what an interaction is allowed to recompute', () => {
    * effect it was asked for, so a table that ignored the call would fail
    * instead of passing on zero counters.
    */
+  it('clearing filters that are not there redoes neither the filter nor the sort', () => {
+    const h = harness()
+    h.state.clearAllFilters()
+    h.source.rows.value
+    reset()
+
+    h.state.clearAllFilters()
+    h.source.rows.value
+
+    expect(counters.filter).toBe(0)
+    expect(counters.sort).toBe(0)
+    expect(h.state.hasActiveFilters.value).toBe(false)
+    h.stop()
+  })
+
+  it('removing a filter that is not set redoes neither the filter nor the sort', () => {
+    const h = harness()
+    h.state.setFilter('salary', undefined)
+    h.source.rows.value
+
+    expect(counters.filter).toBe(0)
+    expect(counters.sort).toBe(0)
+    expect(h.state.filterFor('department')).toBeDefined()
+    h.stop()
+  })
+
   it('setPage redoes neither the filter nor the sort', () => {
     const h = harness()
     const pageOne = h.source.rows.value.map((row) => row.id)

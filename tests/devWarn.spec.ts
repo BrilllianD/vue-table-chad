@@ -124,3 +124,36 @@ describe('a query naming a column nobody declared', () => {
     dispose()
   })
 })
+
+describe('a table built without a state', () => {
+  function build(passState: boolean) {
+    const scope = effectScope()
+    const built = scope.run(() => {
+      const other = useTableState({ pageSize: 3 })
+      const source = useLocalDataSource<Person>(shallowRef(people), personColumns, other.query, { debounceMs: 0 })
+      const table = useTable<Person>({
+        columns: () => personColumns,
+        source: () => source,
+        ...(passState ? { state: other } : {}),
+      })
+      return { source, table }
+    })!
+    return { ...built, dispose: () => scope.stop() }
+  }
+
+  it('warns that no source reads the state it built, and the rows stay put', () => {
+    const { source, table, dispose } = build(false)
+    const before = source.rows.value.map((row) => row.name)
+    table.state.toggleSort('name')
+
+    expect(messages().join('\n')).toContain('no `state` was passed')
+    expect(source.rows.value.map((row) => row.name)).toEqual(before)
+    dispose()
+  })
+
+  it('stays quiet when the state the source was built on is passed', () => {
+    const { dispose } = build(true)
+    expect(messages().join('\n')).not.toContain('no `state` was passed')
+    dispose()
+  })
+})

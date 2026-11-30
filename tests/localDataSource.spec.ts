@@ -179,6 +179,10 @@ describe('useTableState', () => {
     state.setPage(3)
     state.setSort('name', 'asc')
     expect(state.page.value).toBe(1)
+
+    state.setPage(3)
+    state.clearSort()
+    expect(state.page.value).toBe(1)
     scope.stop()
   })
 
