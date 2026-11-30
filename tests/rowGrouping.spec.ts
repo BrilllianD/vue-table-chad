@@ -420,6 +420,53 @@ describe('useRowGrouping', () => {
       b.scope.stop()
     })
 
+    it('`initialExpanded` opens a band that only appears after the data changes', () => {
+      const sales = { id: 99, name: 'Sam', department: 'Sales', salary: 1, hiredAt: null, active: true } as Person
+      const rows = ref<Person[]>([...people])
+      const scope = effectScope()
+      const grouping = scope.run(() =>
+        useRowGrouping<Person>(rows, personColumns, {
+          groupBy: ['department'],
+          collapsedByDefault: true,
+          initialExpanded: [groupPathKey(['Sales'])],
+        }),
+      )!
+      expect(grouping.groups.value.every((g) => grouping.isCollapsed(g.key))).toBe(true)
+      rows.value = [...people, sales]
+      const open = grouping.groups.value.filter((g) => !grouping.isCollapsed(g.key))
+      expect(open.map((g) => g.key)).toEqual([groupPathKey(['Sales'])])
+      expect(grouping.expanded.value).toEqual([groupPathKey(['Sales'])])
+      scope.stop()
+    })
+
+    it('round-trips two levels and `toggleColumn` under `collapsedByDefault`', () => {
+      const make2 = (extra: Record<string, unknown> = {}) => {
+        const scope = effectScope()
+        const grouping = scope.run(() =>
+          useRowGrouping<Person>(people, personColumns, {
+            groupBy: ['department', 'active'],
+            collapsedByDefault: true,
+            ...extra,
+          }),
+        )!
+        return { scope, grouping }
+      }
+      const a = make2()
+      a.grouping.toggleColumn('department', false)
+      expect(a.grouping.isColumnCollapsed('department')).toBe(false)
+      expect(a.grouping.isColumnCollapsed('active')).toBe(true)
+      const outer = a.grouping.groups.value.filter((g) => g.columnId === 'department').map((g) => g.key)
+      expect([...a.grouping.expanded.value].sort()).toEqual([...outer].sort())
+      expect(a.grouping.collapsed.value.length).toBeGreaterThan(0)
+      expect(a.grouping.collapsed.value.every((key) => !outer.includes(key))).toBe(true)
+
+      const b = make2({ initialExpanded: [...a.grouping.expanded.value] })
+      expect(shape(b.grouping)).toEqual(shape(a.grouping))
+      expect([...b.grouping.collapsed.value].sort()).toEqual([...a.grouping.collapsed.value].sort())
+      a.scope.stop()
+      b.scope.stop()
+    })
+
     it('the read-only view ignores a write and warns', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       resetDevWarnings()
@@ -451,12 +498,14 @@ describe('useRowGrouping', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       resetDevWarnings()
       try {
-        const a = make({ collapsedByDefault: true, initialCollapsed: ['x'] })
+        const keys = make().grouping.groups.value.map((g) => g.key)
+        // Real keys: seeded, they would flip the band against its mode.
+        const a = make({ collapsedByDefault: true, initialCollapsed: keys })
         expect(a.grouping.groups.value.every((g) => a.grouping.isCollapsed(g.key))).toBe(true)
         expect(warn).toHaveBeenCalledWith(
           '[vue-table-chad] `initialCollapsed` is ignored under `collapsedByDefault`; pass the expanded keys as `initialExpanded`.',
         )
-        const b = make({ initialExpanded: ['x'] })
+        const b = make({ initialExpanded: keys })
         expect(b.grouping.groups.value.every((g) => !b.grouping.isCollapsed(g.key))).toBe(true)
         expect(warn).toHaveBeenCalledWith(
           '[vue-table-chad] `initialExpanded` is ignored without `collapsedByDefault`; pass the collapsed keys as `initialCollapsed`.',
@@ -475,10 +524,15 @@ describe('useRowGrouping', () => {
         const { scope, grouping } = make()
         const k0 = grouping.groups.value[0]!.key
         grouping.collapseAll()
+        // Collapsed by default now: the write is dropped.
+        grouping.collapsed.value = []
+        expect(grouping.isCollapsed(k0)).toBe(true)
+        expect(warn).toHaveBeenCalledTimes(1)
         grouping.expandAll()
         grouping.collapsed.value = [k0]
         expect(grouping.isCollapsed(k0)).toBe(true)
-        expect(warn).not.toHaveBeenCalled()
+        expect(grouping.groups.value.filter((g) => grouping.isCollapsed(g.key)).map((g) => g.key)).toEqual([k0])
+        expect(warn).toHaveBeenCalledTimes(1)
         scope.stop()
       } finally {
         warn.mockRestore()

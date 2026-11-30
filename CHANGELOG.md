@@ -5,7 +5,7 @@ Releases up to 0.6.0 are described in their `Release version` commits
 
 ## Unreleased
 
-- **Breaking:** `useRowGrouping`'s `collapsed` always lists the collapsed group keys; under `collapsedByDefault` or after `collapseAll()` it used to hold the expanded ones, so a saved list restored the opposite fold state. In that mode `collapsed` is read from the bands on hand and a write to it is ignored with a development warning; the open bands are a new writable `expanded`, seeded by a new `initialExpanded` option, and `initialCollapsed` is ignored under `collapsedByDefault` (pass those keys as `initialExpanded`). Checking whether a band is folded no longer scans the list. (#42)
+- **Breaking:** `useRowGrouping`'s `collapsed`, and so `useTable`'s returned `grouping.collapsed` and the preset's `groupsCollapsed` prop (`collapsedByDefault`), always lists the collapsed group keys; under `collapsedByDefault` or after `collapseAll()` it used to hold the expanded ones, so a saved list restored the opposite fold state. In that mode `collapsed` is read from the bands on hand and a write to it is ignored with a development warning; the open bands are a new writable `expanded`, seeded by a new `initialExpanded` option, and `initialCollapsed` is ignored under `collapsedByDefault` (pass those keys as `initialExpanded`). Checking whether a band is folded no longer scans the list. (#42)
 - **Breaking:** `parseCellInput` on a `type: 'date'` column returns the cell's own kind: a `Date` cell gets a `Date` on the typed day keeping its local time of day, a timestamp cell the matching timestamp, and any other cell the `YYYY-MM-DD` string as before, so editing or pasting into a `Date` or timestamp column no longer turns its value into a string. (#68)
 
 ## 0.7.2
