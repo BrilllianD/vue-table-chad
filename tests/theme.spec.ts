@@ -162,7 +162,8 @@ describe('theme', () => {
       await wrapper.find('.vt-filter-trigger').trigger('click')
       const panel = document.body.querySelector<HTMLElement>('.vt-filter-panel.vt-portal')
       expect(panel, 'the filter panel, teleported to <body>').not.toBeNull()
-      expect(panel!.style.getPropertyValue('--vtc-accent')).toBe('')
+      const names = Array.from(panel!.style).filter((n) => n.startsWith('--vtc-'))
+      expect(names.filter((n) => n !== '--vtc-font-family')).toEqual([])
     } finally {
       wrapper.unmount()
     }

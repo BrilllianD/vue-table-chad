@@ -59,7 +59,7 @@ Variables come in two tiers, and which one you reach for depends on how wide a c
 the z-index ladder, elevation, motion, opacity. Set one and everything built on it moves together:
 
 ```css
-.vt-datatable {
+.vt-datatable, .vt-portal {
   --vtc-space-4: 10px;      /* every 8px gap and padding in the preset widens */
   --vtc-radius-sm: 0px;     /* square off the nested controls, keep the outer radius */
   --vtc-font-size-sm: 13px; /* counts, hints and sort indices */
@@ -69,7 +69,7 @@ the z-index ladder, elevation, motion, opacity. Set one and everything built on 
 **Tokens** are the roles built out of those — `--vtc-header-bg`, `--vtc-header-text`,
 `--vtc-cursor-border-color`, `--vtc-band-border-width`. Set one and you have changed exactly one thing. Both tiers live on
 `.vt-datatable, .vt-portal`. An override set inline on a `DataTable` (a `style` binding, `defineTheme`) also
-reaches the panels it teleports to `<body>`, copied when each one opens; an override in a stylesheet rule on
+reaches the panels it teleports to `<body>`, copied when each one opens, so a binding changed while a panel is open shows on its next open; an override in a stylesheet rule on
 `.vt-datatable` does not, so write that rule on `.vt-datatable, .vt-portal`.
 
 Token names read **subject first, property last**: `--vtc-row-hover-bg` is the background of a
