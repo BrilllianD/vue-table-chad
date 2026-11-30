@@ -2,7 +2,8 @@
 /** One `<td>`, sharing the header's sticky/pin logic so columns stay aligned. */
 import { computed } from 'vue'
 import type { CellCursorMark } from '../../core/cellCursor'
-import { paintBandEdge, type BandEdge } from '../../core/columnGroups'
+import type { BandEdge } from '../../core/columnGroups'
+import { paintBandEdge } from './bandEdge'
 import type { ResolvedColumn } from '../../core/types'
 
 const props = defineProps<{

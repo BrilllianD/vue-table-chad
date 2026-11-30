@@ -186,6 +186,19 @@ describe('theme', () => {
       expect(source, name).toContain("from './portalTheme'")
       expect(source, name).toContain('usePortalStyle(')
       expect(source, name).not.toContain('usePortalFontStyle')
+      expect(source, name).toContain('usePortalAttrs(')
+      expect(source, name).not.toContain('themeAttribute')
+    }
+  })
+
+  // A theme property name in core would make the layer know what the preset owns.
+  it('keeps theme property names out of core code', () => {
+    const dir = resolve(import.meta.dirname, '../src/core')
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts') && f !== 'theme.ts')) {
+      const code = readFileSync(resolve(dir, file), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/.*$/gm, '')
+      expect(code, file).not.toContain('--vtc-')
     }
   })
 

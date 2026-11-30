@@ -7,8 +7,8 @@
  * wasted work, and pointless for a server source.
  */
 import { computed, nextTick, ref, watch } from 'vue'
-import { useTableContext, useTableLabels, useTableTheme } from '../../core/context'
-import { usePortalStyle } from './portalTheme'
+import { useTableContext, useTableLabels } from '../../core/context'
+import { usePortalAttrs, usePortalStyle } from './portalTheme'
 import type {
   ColumnDataType,
   ColumnFilter,
@@ -53,16 +53,6 @@ const emit = defineEmits<{ 'update:modelValue': [filter: ColumnFilter | undefine
 const context = useTableContext()
 const labels = useTableLabels()
 
-/*
-  Teleported, the panel is no longer under the table, so a forced theme has to
-  be stamped on the wrapper for the same reason `.vt-portal` re-declares the
-  palette at all. Inline (`teleport: false`) it inherits normally and the
-  attribute would be noise.
-*/
-const theme = useTableTheme()
-const themeAttribute = computed(() =>
-  !theme || theme.value === 'system' ? undefined : theme.value,
-)
 
 const open = ref(false)
 const tab = ref<'values' | 'conditions'>('values')
@@ -76,6 +66,7 @@ const panel = ref<HTMLElement | null>(null)
 /** Named apart from the `teleport` prop so the template cannot confuse them. */
 const teleported = computed(() => props.teleport)
 const portalStyle = usePortalStyle(() => open.value && teleported.value)
+const portalAttrs = usePortalAttrs(() => teleported.value)
 
 /** The root's own column, for what a prop was not given. `undefined` standalone or for an unknown id. */
 const column = computed(() =>
@@ -211,9 +202,7 @@ const onFocusOut = useMenuDismiss(open, contains)
         v-if="open"
         ref="panel"
         class="vt-filter-panel"
-        :class="{ 'vt-portal': teleported }"
-        :data-theme="teleported ? themeAttribute : undefined"
-        :data-inline="!teleported || undefined"
+        v-bind="portalAttrs"
         :style="[panelStyle, portalStyle]"
         role="dialog"
         :aria-label="labels.filterColumn(labelText)"

@@ -7,8 +7,8 @@
  * so a scroll container or a window frame with `overflow: hidden` cannot clip it.
  */
 import { computed, nextTick, ref, watch } from 'vue'
-import { requireTableContext, useTableLabels, useTableTheme } from '../../core/context'
-import { usePortalStyle } from './portalTheme'
+import { requireTableContext, useTableLabels } from '../../core/context'
+import { usePortalAttrs, usePortalStyle } from './portalTheme'
 import type { PinSide } from '../../core/types'
 import SelectionCheckbox from './SelectionCheckbox.vue'
 import { closeOnEscape, refocusAfterMove, returnFocus, useMenuDismiss } from './useMenuDismiss'
@@ -31,16 +31,9 @@ const panel = ref<HTMLElement | null>(null)
 /** The CSS `min-width`, used until the panel is rendered and can be measured. */
 const PANEL_WIDTH = 260
 
-/*
-  The panel is teleported out of the table, so a forced theme has to be
-  stamped on it for the same reason `.vt-portal` re-declares the palette.
-*/
-const theme = useTableTheme()
-const themeAttribute = computed(() =>
-  !theme || theme.value === 'system' ? undefined : theme.value,
-)
 
 const portalStyle = usePortalStyle(() => open.value)
+const portalAttrs = usePortalAttrs()
 
 const columns = computed(() => context.columns.all.value)
 /**
@@ -120,8 +113,8 @@ watch(open, (isOpen) => {
     <div
       v-if="open"
       ref="panel"
-      class="vt-columns-panel vt-portal"
-      :data-theme="themeAttribute"
+      class="vt-columns-panel"
+      v-bind="portalAttrs"
       :style="[panelStyle, portalStyle]"
       role="dialog"
       :aria-label="labels.columnOptions"

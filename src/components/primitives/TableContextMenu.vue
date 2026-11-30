@@ -15,8 +15,8 @@
  * again, spelled out by hand at every call site.
  */
 import { computed, nextTick, ref, watch } from 'vue'
-import { requireTableContext, useTableLabels, useTableTheme } from '../../core/context'
-import { usePortalStyle } from './portalTheme'
+import { requireTableContext, useTableLabels } from '../../core/context'
+import { usePortalAttrs, usePortalStyle } from './portalTheme'
 import { valuesFilter } from '../../core/filters/model'
 import { isBlank, toFilterValue } from '../../core/utils/values'
 import type { ColumnDataType, ResolvedColumn, RowId } from '../../core/types'
@@ -59,13 +59,6 @@ const emit = defineEmits<{ 'update:open': [open: boolean] }>()
 const context = requireTableContext<TRow>('TableContextMenu')
 const labels = useTableLabels()
 
-/*
-  Teleported, the panel is no longer under the table, so a forced theme has to
-  be stamped on the wrapper — the same reason `.vt-portal` re-declares the
-  palette at all, and the same stamp `ColumnFilterPopover` carries.
-*/
-const theme = useTableTheme()
-const themeAttribute = computed(() => (!theme || theme.value === 'system' ? undefined : theme.value))
 
 /** Named apart from the `teleport` prop so the template cannot confuse them. */
 const teleported = computed(() => props.teleport)
@@ -84,6 +77,7 @@ const open = computed({
   set: (value: boolean) => emit('update:open', value),
 })
 const portalStyle = usePortalStyle(() => open.value && teleported.value)
+const portalAttrs = usePortalAttrs(() => teleported.value)
 
 const anchorRef = computed(() => props.anchor)
 
@@ -374,9 +368,7 @@ watch(
       v-if="open"
       ref="panel"
       class="vt-context-menu"
-      :class="{ 'vt-portal': teleported }"
-      :data-theme="teleported ? themeAttribute : undefined"
-      :data-inline="!teleported || undefined"
+      v-bind="portalAttrs"
       :style="[panelStyle, portalStyle]"
       role="menu"
       :aria-label="labels.contextMenu"

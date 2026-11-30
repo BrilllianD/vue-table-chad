@@ -139,26 +139,6 @@ export function provideTableFontFamily(read: () => string | undefined): void {
 }
 
 /**
- * The inline style that gives a teleported `.vt-portal` wrapper the table's
- * font family, or `undefined` with no table above or while `active()` is false.
- *
- * Stamps the custom property, not `font-family`: the wrapper's own rule and the
- * nested `.vt-select-panel` and `.vt-drag-ghost` rules all read the token, and
- * an inline `font-family` would lose to those when `:root` sets another one.
- * The computed depends only on `active()`, so the reader runs once per open.
- */
-export function usePortalFontStyle(
-  active: () => boolean,
-): ComputedRef<{ '--vtc-font-family': string } | undefined> {
-  const read = inject(TableFontFamilyKey, undefined)
-  return computed(() => {
-    if (!read || !active()) return undefined
-    const family = read()
-    return family ? { '--vtc-font-family': family } : undefined
-  })
-}
-
-/**
  * The app-wide default theme `createTable` publishes, on a key of its own and
  * not on `TableThemeKey`.
  *

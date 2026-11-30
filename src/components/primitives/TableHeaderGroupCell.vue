@@ -14,7 +14,8 @@
 import { computed } from 'vue'
 import { createPressTracker, isHeaderControl } from '../interactive'
 import { useTableContext, useTableLabels } from '../../core/context'
-import { paintBandEdge, type BandEdge } from '../../core/columnGroups'
+import type { BandEdge } from '../../core/columnGroups'
+import { paintBandEdge } from './bandEdge'
 import type { HeaderGroupCell } from '../../core/types'
 
 const props = withDefaults(

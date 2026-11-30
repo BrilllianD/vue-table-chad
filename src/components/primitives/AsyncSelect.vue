@@ -35,8 +35,8 @@
  * `<TableRoot>` above it, and it ships no CSS.
  */
 import { computed, nextTick, ref, useId, watch } from 'vue'
-import { useTableLabels, useTableTheme } from '../../core/context'
-import { usePortalStyle } from './portalTheme'
+import { useTableLabels } from '../../core/context'
+import { usePortalAttrs, usePortalStyle } from './portalTheme'
 import type { AsyncOption, AsyncOptionSource, FilterValue } from '../../core/types'
 import { useMenuDismiss } from './useMenuDismiss'
 import { usePopoverPosition } from './usePopoverPosition'
@@ -112,23 +112,14 @@ const trigger = ref<HTMLButtonElement | null>(null)
 const searchBox = ref<HTMLInputElement | null>(null)
 const activeIndex = ref(-1)
 
-/*
-  Teleported, the panel is no longer under the table, so a forced theme has to
-  be stamped on the wrapper for the same reason `.vt-portal` re-declares the
-  palette at all. Inline it inherits normally and the attribute would be noise.
-*/
 const labels = useTableLabels()
 /** The prop wins; the record is only where its default comes from. */
 const placeholderText = computed(() => props.placeholder ?? labels.value.selectPlaceholder)
 
-const theme = useTableTheme()
-const themeAttribute = computed(() =>
-  !theme || theme.value === 'system' ? undefined : theme.value,
-)
-
 /** Named apart from the `teleport` prop so the template cannot confuse them. */
 const teleported = computed(() => props.teleport)
 const portalStyle = usePortalStyle(() => open.value && teleported.value)
+const portalAttrs = usePortalAttrs(() => teleported.value)
 
 /*
   `source` holds refs, and a prop is not a top-level binding, so the template
@@ -524,9 +515,7 @@ defineExpose({ open, focus: () => trigger.value?.focus() })
         v-if="open"
         ref="panel"
         class="vt-select-panel"
-        :class="{ 'vt-portal': teleported }"
-        :data-theme="teleported ? themeAttribute : undefined"
-        :data-inline="!teleported || undefined"
+        v-bind="portalAttrs"
         :style="[panelStyle, portalStyle]"
         @focusout="onFocusOut"
         @keydown="onKeydown"

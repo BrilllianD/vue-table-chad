@@ -10,7 +10,8 @@
 import { computed } from 'vue'
 import { TEXT_ENTRY_SELECTOR, createPressTracker, isHeaderControl } from '../interactive'
 import { useTableContext } from '../../core/context'
-import { paintBandEdge, type BandEdge } from '../../core/columnGroups'
+import type { BandEdge } from '../../core/columnGroups'
+import { paintBandEdge } from './bandEdge'
 import type { ResolvedColumn } from '../../core/types'
 
 const props = withDefaults(
