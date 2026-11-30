@@ -534,7 +534,8 @@ describe('ColumnVisibilityMenu with a folded band', () => {
             columnGroups: personColumnGroups,
             source,
             state,
-            // `identity` folds to `name`, `record` to `salary`; hiding the record columns
+            // `identity` folds to `name`; `record` declares no `collapseTo`, so the fold falls back to
+            // its first member, `salary`. Hiding the record columns
             // and `active` leaves `name` as the only column on screen.
             initialLayout: { collapsedGroups: ['identity', 'record'], hidden: ['salary', 'hiredAt', 'active'] },
           })

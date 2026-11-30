@@ -198,6 +198,8 @@ write, and `grouping.isColumnCollapsed(columnId)` answers whether it already is;
 groups that only appear later — after a filter change, or on page 4 — rather than only to the ones
 visible at mount. Changing `groupBy` forgets folded state from the first changed level down, so a
 band folded under one column never reappears folded under another column's same-named value.
+The drop runs synchronously when `groupBy` changes, so write a saved `collapsed` list after setting `groupBy`, not
+before: a list written first loses its keys below the changed level.
 
 Below that sit the pure functions, usable with no component at all: `groupedSort`,
 `groupSortRules`, `flattenGroups`, `countGroups`, `groupValueOf`, `groupPathKey`.
