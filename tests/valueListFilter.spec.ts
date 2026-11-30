@@ -4,12 +4,13 @@ import { flushPromises, mount } from '@vue/test-utils'
 import ValueListFilter from '../src/components/primitives/ValueListFilter.vue'
 import ColumnFilterPopover from '../src/components/primitives/ColumnFilterPopover.vue'
 import { provideTableContext, type TableContext } from '../src/core/context'
-import type { FacetValue, ValuesFilter } from '../src/core/types'
+import type { FacetValue, FilterValue, ValuesFilter } from '../src/core/types'
 
 function mountList(props: {
   facets: FacetValue[]
   modelValue?: ValuesFilter
   loading?: boolean
+  format?: (value: FilterValue) => string
 }) {
   return mount(ValueListFilter, { props: { modelValue: undefined, ...props } })
 }
@@ -165,5 +166,45 @@ describe('ColumnFilterPopover facet ordering', () => {
     resolvers[1]!([])
     await flushPromises()
     expect(w.text()).not.toContain('Loading')
+  })
+})
+
+describe('ValueListFilter window', () => {
+  // Well above ceil(210 / 28) + 2 * OVERSCAN_ROWS (about 16): the bound is "a window", not a count.
+  const WINDOW_BOUND = 30
+  const FACETS = 10_000
+  const many: FacetValue[] = Array.from({ length: FACETS }, (_, i) => ({ value: `v${i}`, count: 1 }))
+  const rowsOf = (w: ReturnType<typeof mountList>) =>
+    w.findAll('.vt-valuelist-items .vt-valuelist-row')
+
+  it('renders a fixed window of 10 000 facets and formats each at most once', () => {
+    const format = vi.fn((v: FilterValue) => String(v))
+    const w = mountList({ facets: many, format })
+    expect(rowsOf(w).length).toBeLessThanOrEqual(WINDOW_BOUND)
+    expect(rowsOf(w).length).toBeGreaterThan(0)
+    expect(format.mock.calls.length).toBeLessThanOrEqual(FACETS)
+  })
+
+  it('scrolling moves the window', async () => {
+    const w = mountList({ facets: many })
+    const box = w.find('.vt-valuelist-items')
+    expect(rowsOf(w)[0]!.find('.vt-valuelist-label').text()).toBe('v0')
+    ;(box.element as HTMLElement).scrollTop = 28 * 5000
+    await box.trigger('scroll')
+    expect(rowsOf(w).length).toBeLessThanOrEqual(WINDOW_BOUND)
+    expect(rowsOf(w)[0]!.find('.vt-valuelist-label').text()).not.toBe('v0')
+  })
+
+  it('a search matching 11 of 10 000 facets renders those 11', async () => {
+    const w = mountList({ facets: many })
+    await w.find('.vt-valuelist-search').setValue('v999')
+    // v999 and v9990..v9999
+    expect(rowsOf(w).length).toBe(11)
+  })
+
+  it('a search matching three facets renders those three', async () => {
+    const few = mountList({ facets: [{ value: 'a1', count: 1 }, { value: 'a2', count: 1 }, { value: 'a3', count: 1 }, { value: 'b', count: 1 }] })
+    await few.find('.vt-valuelist-search').setValue('a')
+    expect(rowsOf(few).length).toBe(3)
   })
 })

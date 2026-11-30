@@ -266,6 +266,22 @@ and 13.8ms** after. Inside the run-to-run spread, as it should be: the rebuild o
 skipped unless a measurement landed after the watcher last ran. Without that guard it measured
 34 and 39ms, because every list change then paid a second 100k-entry prefix sum.
 
+## What a 10 000-value checklist costs (#69)
+
+Opening the filter funnel on a column with 10 000 distinct values used to mount one checkbox row per
+value and call `format` three times per row (the checkbox label, the `title`, the visible text).
+`ValueListFilter` now windows the list over `useVirtualRows` and derives each facet's key and text once
+per facet list.
+
+| 10 000 facets | rendered rows | `format` calls |
+| --- | --- | --- |
+| before | 10 000 | 30 000 |
+| after | 17 | 10 000 |
+
+The counts come from `tests/valueListFilter.spec.ts` under happy-dom, where the box is never laid out and
+the viewport is assumed at 210px, not from a timed bench. The window is fixed by the viewport: it does not
+grow with the facet count.
+
 ## Choices the bench argued *against*
 
 Bench-gating cuts both ways. These looked worth doing and measurably were not:
