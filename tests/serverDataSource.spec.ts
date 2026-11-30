@@ -176,6 +176,56 @@ describe('useServerDataSource', () => {
     dispose()
   })
 
+  it('clears the total with the rows when a fetch fails under keepPreviousData: false', async () => {
+    let call = 0
+    const fetcher = vi.fn(async () => {
+      call += 1
+      if (call === 1) return { rows: [{ id: 1 }], total: 42 }
+      throw new Error('boom')
+    })
+    const { state, source, dispose } = setup(fetcher, { debounceMs: 0, keepPreviousData: false })
+    await vi.waitFor(() => expect(source.total.value).toBe(42))
+
+    state.setPage(2)
+    await vi.waitFor(() => expect(source.error.value).not.toBeNull())
+    expect(source.rows.value).toEqual([])
+    expect(source.total.value).toBe(0)
+    dispose()
+  })
+
+  it('keeps rows and total when a fetch fails under keepPreviousData', async () => {
+    let call = 0
+    const fetcher = vi.fn(async () => {
+      call += 1
+      if (call === 1) return { rows: [{ id: 1 }], total: 42 }
+      throw new Error('boom')
+    })
+    const { state, source, dispose } = setup(fetcher, { debounceMs: 0 })
+    await vi.waitFor(() => expect(source.total.value).toBe(42))
+
+    state.setPage(2)
+    await vi.waitFor(() => expect(source.error.value).not.toBeNull())
+    expect(source.rows.value).toEqual([{ id: 1 }])
+    expect(source.total.value).toBe(42)
+    dispose()
+  })
+
+  it('does not refetch a page-1 set it already holds in full when the page size changes', async () => {
+    const fetcher = vi.fn(async () => ({ rows: [{ id: 1 }, { id: 2 }, { id: 3 }], total: 3 }))
+    const { state, source, dispose } = setup(fetcher, { debounceMs: 0 })
+    await vi.waitFor(() => expect(source.total.value).toBe(3))
+    expect(fetcher).toHaveBeenCalledTimes(1)
+
+    state.setPageSize(3)
+    state.setPageSize(50)
+    await nextTick()
+    expect(fetcher).toHaveBeenCalledTimes(1)
+
+    state.setPageSize(2)
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2))
+    dispose()
+  })
+
   it('captures a fetch error without wedging loading on', async () => {
     const onError = vi.fn()
     const fetcher = vi.fn(async () => {
@@ -364,6 +414,13 @@ describe('usePagination', () => {
 
     const end = scope.run(() => usePagination(20, 10, 200))!
     expect(end.items.value).toEqual([1, 'ellipsis', 16, 17, 18, 19, 20])
+
+    // An ellipsis never stands for a single page.
+    const nearStart = scope.run(() => usePagination(4, 10, 200))!
+    expect(nearStart.items.value).toEqual([1, 2, 3, 4, 5, 'ellipsis', 20])
+
+    const nearEnd = scope.run(() => usePagination(17, 10, 200))!
+    expect(nearEnd.items.value).toEqual([1, 'ellipsis', 16, 17, 18, 19, 20])
     scope.stop()
   })
 

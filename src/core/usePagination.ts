@@ -73,8 +73,10 @@ export function usePagination(
 
     const left = Math.max(current.value - siblings, 1)
     const right = Math.min(current.value + siblings, last)
-    const showLeftEllipsis = left > 2
-    const showRightEllipsis = right < last - 1
+    // An ellipsis takes a slot, so one standing for a single page hides a
+    // number it could have shown: it must hide at least two.
+    const showLeftEllipsis = left > 3
+    const showRightEllipsis = right < last - 2
 
     if (!showLeftEllipsis && showRightEllipsis) {
       return [...range(1, siblings * 2 + 3), 'ellipsis', last]

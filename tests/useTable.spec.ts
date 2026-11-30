@@ -242,7 +242,7 @@ describe('useTable column layout', () => {
  * first assembled.
  */
 describe('useTable in virtual mode, over a source that has not loaded', () => {
-  function setupVirtualServer(total: number) {
+  function setupVirtualServer(total: number, shrinkOnSearch = false) {
     const pageSizes: number[] = []
     const scope = effectScope()
     const result = scope.run(() => {
@@ -250,7 +250,9 @@ describe('useTable in virtual mode, over a source that has not loaded', () => {
       const source = useServerDataSource<Person>(
         async ({ query }) => {
           pageSizes.push(query.pageSize)
-          return { rows: people.slice(0, query.pageSize), total }
+          const matching = shrinkOnSearch && query.globalSearch ? people.slice(0, 3) : people
+          const count = shrinkOnSearch ? matching.length : total
+          return { rows: matching.slice(0, query.pageSize), total: count }
         },
         state.query,
         { debounceMs: 0 },
@@ -277,8 +279,27 @@ describe('useTable in virtual mode, over a source that has not loaded', () => {
     // page size of 1 — a real query change, so the source spent a whole round
     // trip fetching a single row before the true total arrived.
     expect(pageSizes).not.toContain(1)
-    // The size it was given, then the dataset. Nothing in between.
-    expect(pageSizes).toEqual([20, people.length])
+    // With 7 people and a first page size of 20 the first response already
+    // holds every row, so the resize to the dataset asks for nothing new and
+    // the source skips it. Nothing else is fetched.
+    expect(pageSizes).toEqual([20])
+    dispose()
+  })
+
+  it('costs one fetch when a filter shrinks the total', async () => {
+    const { state, source, pageSizes, dispose } = setupVirtualServer(people.length, true)
+    await vi.waitFor(() => expect(state.pageSize.value).toBe(people.length))
+    await vi.waitFor(() => expect(source.loading.value).toBe(false))
+    const before = pageSizes.length
+
+    state.setSearch('x')
+    await vi.waitFor(() => expect(state.pageSize.value).toBe(3))
+    await vi.waitFor(() => expect(source.loading.value).toBe(false))
+    await nextTick()
+
+    // The fetch for the filter itself, at the old page size. The resize to the
+    // new total of 3 must not fetch the same three rows again.
+    expect(pageSizes.slice(before)).toEqual([people.length])
     dispose()
   })
 
@@ -597,6 +618,32 @@ describe('useTable across a query-shape change', () => {
     }).not.toThrow()
     await nextTick()
     expect(result.table.rows.value.map((row) => row.name)).toEqual(['Ada', 'Grace'])
+    scope.stop()
+  })
+})
+
+describe('useTable over a server source whose total shrank under the page', () => {
+  it('moves to the last page instead of asking for one past the end', async () => {
+    const pages: number[] = []
+    const scope = effectScope()
+    const { state, source } = scope.run(() => {
+      const state = useTableState({ pageSize: 10 })
+      state.setPage(9)
+      const source = useServerDataSource<Person>(
+        async ({ query }) => {
+          pages.push(query.page)
+          return { rows: query.page <= 3 ? people.slice(0, 3) : [], total: 25 }
+        },
+        state.query,
+        { debounceMs: 0 },
+      )
+      useTable<Person>({ columns: () => personColumns, source: () => source, state })
+      return { state, source }
+    })!
+
+    await vi.waitFor(() => expect(pages.at(-1)).toBe(3))
+    await vi.waitFor(() => expect(source.rows.value.length).toBeGreaterThan(0))
+    expect(state.page.value).toBe(3)
     scope.stop()
   })
 })

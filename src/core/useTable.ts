@@ -324,6 +324,8 @@ export function useTable<TRow>(
       // the dataset's length and the number the caller chose is gone.
       if (sizeBeforeVirtual === undefined) sizeBeforeVirtual = state.pageSize.value
       state.setPageSize(total)
+      // A server source skips the refetch this resize would cause when its last
+      // response already held every row (see useServerDataSource's watch).
     },
     { immediate: true },
   )
@@ -767,6 +769,24 @@ export function useTable<TRow>(
     () => state.pageSize.value,
     () => options.source().total.value,
     { siblingCount: () => options.siblingCount?.(), onChange: pagedState.setPage },
+  )
+
+  /*
+   * The pager clamps only what it displays and the local source only its slice,
+   * so a restored or refreshed page past the end of a shrunken server result
+   * used to ask for a page that does not exist and render nothing under
+   * "21-25 of 25". Written to the raw `state`, not `pagedState`: this is an
+   * implicit correction, like the page-1 reset on a new filter, and must not
+   * re-anchor the cursor. `total > 0` because a server source reports 0 before
+   * its first answer and after a failure, which is "unknown", not "one page".
+   * A page write redoes no filter or sort.
+   */
+  watch(
+    [() => state.page.value, pagination.pageCount, () => options.source().total.value],
+    ([page, count, total]) => {
+      if (total > 0 && page > count) state.setPage(count)
+    },
+    { immediate: true },
   )
 
   /**

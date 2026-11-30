@@ -5,6 +5,8 @@ Releases up to 0.6.0 are described in their `Release version` commits
 
 ## Unreleased
 
+- Fix: a server-backed table whose page lies past the end of a shrunken result now moves to the last page instead of showing an empty body under the old count; a failed fetch with `keepPreviousData: false` clears the total with the rows; a virtual server table no longer refetches the same rows after a filter; a pager ellipsis never stands for a single page. (#24)
+
 ## 0.7.1
 
 - Added: `TableRoot` takes a `theme` prop, resolved like `DataTable`'s (the prop, else the `createTable` theme, else `'system'`), and hands it to the primitives it holds that teleport to `<body>`, so a hand-built table with a forced theme no longer opens its filter popover, select, menus and drag ghost in the OS palette. `TableRoot` renders no element, so the table's own markup still needs its own `data-theme`; bare primitives with no `TableRoot` read no theme. This supersedes the 0.7.0 note that `TableRoot` does not read the plugin's `theme`. (#52)

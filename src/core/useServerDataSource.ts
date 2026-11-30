@@ -54,6 +54,8 @@ export function useServerDataSource<TRow>(
   // fired before a fast one must never overwrite the fast one's result.
   let sequence = 0
   let settled = 0
+  // shapeKey of a settled page-1 response that carried every matching row.
+  let heldInFull: string | undefined
 
   function cancelPending(): void {
     if (timer !== undefined) {
@@ -73,6 +75,8 @@ export function useServerDataSource<TRow>(
 
     loading.value = true
     if (!keepPreviousData) rows.value = []
+    // An in-flight or failed request holds nothing in full.
+    heldInFull = undefined
 
     try {
       const result = await fetcher({ query: snapshot, signal: localController.signal })
@@ -80,12 +84,18 @@ export function useServerDataSource<TRow>(
       settled = id
       rows.value = result.rows
       total.value = result.total
+      if (snapshot.page === 1 && result.rows.length === result.total) {
+        heldInFull = shapeKey(snapshot)
+      }
       error.value = null
       hasLoaded.value = true
     } catch (caught) {
       if (localController.signal.aborted) return
       if (id <= settled) return
       settled = id
+      // Rows were already cleared at the start; a pager over an empty body
+      // must not still read "1-10 of 42".
+      if (!keepPreviousData) total.value = 0
       error.value = caught
       options.onError?.(caught)
     } finally {
@@ -124,6 +134,17 @@ export function useServerDataSource<TRow>(
       lastShape = shape
       lastPage = page
       if (!shapeChanged && !pageChanged) return
+      // The virtual watcher in useTable resizes the page to the total the last
+      // response reported; re-asking would fetch the identical set. A larger
+      // page size over a complete set is the same request.
+      if (
+        !shapeChanged &&
+        heldInFull === shape &&
+        next.page === 1 &&
+        next.pageSize >= total.value
+      ) {
+        return
+      }
       // Typing in a filter box should coalesce; clicking "next page" should not.
       schedule(shapeChanged ? debounceMs : 0)
     },
