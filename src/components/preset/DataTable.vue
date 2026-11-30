@@ -43,7 +43,7 @@ import type { ColumnLayoutField } from '../../core/columnStorage'
 import type { TableState } from '../../core/useTableState'
 import type { UseRowEditing } from '../../core/useRowEditing'
 import { provideTableFontFamily, useDefaultTableTheme, type TableTheme } from '../../core/context'
-import { mergeLabels, type TableLabels } from '../../core/labels'
+import { mergeLabels, type TableLabelOverrides } from '../../core/labels'
 import { useTableLabels } from '../../core/context'
 import type { UseRowSelection } from '../../core/useRowSelection'
 import { useRowExpansion, type UseRowExpansion } from '../../core/useRowExpansion'
@@ -292,7 +292,7 @@ const props = withDefaults(
      * component reads the same record for the toolbar and the banner it renders
      * itself. The three message props above win over it where both are given.
      */
-    labels?: Partial<TableLabels>
+    labels?: TableLabelOverrides
     /** BCP 47 tag for number and text handling; outranks the labels' `locale`. */
     locale?: string
     /**

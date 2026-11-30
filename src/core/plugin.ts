@@ -1,11 +1,11 @@
 import { computed, toValue, type App, type MaybeRefOrGetter, type Plugin } from 'vue'
 import { TableDefaultThemeKey, TableLabelsKey, type TableTheme } from './context'
-import { mergeLabels, type TableLabels } from './labels'
+import { mergeLabels, type TableLabelOverrides } from './labels'
 
 /** What `createTable` takes. Each option is a plain value, a ref or a getter. */
 export interface TablePluginOptions {
   /** Wording for every table in the app. */
-  labels?: MaybeRefOrGetter<Partial<TableLabels> | undefined>
+  labels?: MaybeRefOrGetter<TableLabelOverrides | undefined>
   /** The locale tag. Outranks the `locale` inside `labels`. */
   locale?: MaybeRefOrGetter<string | undefined>
   /** The palette of every `DataTable` and `TableRoot` that is given no `theme` prop. */
@@ -81,7 +81,7 @@ export function createTable(options: TablePluginOptions = {}): Plugin {
  * @deprecated Use `createTable({ labels })` instead; removed at 1.0.
  */
 export function createTableLabels(
-  labels: MaybeRefOrGetter<Partial<TableLabels> | undefined>,
+  labels: MaybeRefOrGetter<TableLabelOverrides | undefined>,
 ): Plugin {
   return createTable({ labels })
 }

@@ -31,7 +31,7 @@ import {
   type TableTheme,
 } from '../../core/context'
 import { listensForSelectedRows } from '../interactive'
-import { mergeLabels, type TableLabels } from '../../core/labels'
+import { mergeLabels, type TableLabelOverrides } from '../../core/labels'
 import { useTable } from '../../core/useTable'
 import type { TableState } from '../../core/useTableState'
 import type { ColumnLayoutState } from '../../core/useColumns'
@@ -105,7 +105,7 @@ const props = withDefaults(
     /** Header text for the bucket holding rows with no value. */
     blankGroupLabel?: string
     /** Wording for every string the table renders, over the inherited record. */
-    labels?: Partial<TableLabels>
+    labels?: TableLabelOverrides
     /**
      * Which palette the primitives that teleport to `<body>` paint: the filter
      * popover, the select, the menus and the drag ghost. Left out, the

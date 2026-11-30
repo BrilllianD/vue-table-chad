@@ -13,7 +13,7 @@ import type {
   SelectionMode,
 } from './types'
 import { useTableLabels, type TableContext } from './context'
-import { mergeLabels, type TableLabels } from './labels'
+import { mergeLabels, type TableLabels, type TableLabelOverrides } from './labels'
 import { useTableState, type TableState } from './useTableState'
 import { useColumns, type ColumnLayoutState } from './useColumns'
 import { devChecksEnabled, devWarn } from './devWarn'
@@ -144,7 +144,7 @@ export interface UseTableOptions<TRow> {
    * A getter, like `columns` and `source`, so switching locale re-renders the
    * table rather than needing it remounted. Only the keys given are replaced.
    */
-  labels?: () => Partial<TableLabels> | undefined
+  labels?: () => TableLabelOverrides | undefined
   /**
    * BCP 47 tag for number and text handling. Outranks `labels().locale`; with
    * neither, the runtime's own locale applies.

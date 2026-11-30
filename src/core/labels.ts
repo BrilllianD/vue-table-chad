@@ -16,7 +16,7 @@ import type { ColumnDataType, ConditionOperator, PinSide } from './types'
 /**
  * The strings a table renders, overridable per table.
  *
- * Pass a `Partial` of this to `useTable`'s `labels` option or to `DataTable`'s
+ * Pass a `TableLabelOverrides` to `useTable`'s `labels` option or to `DataTable`'s
  * `labels` prop; anything left out falls back to `DEFAULT_LABELS`.
  */
 export interface TableLabels {
@@ -263,6 +263,19 @@ export interface TableLabels {
 }
 
 /**
+ * What a `labels` override takes: any subset of `TableLabels`, down to a single operator or parse message.
+ *
+ * `Partial<TableLabels>` is one level deep, so `operators` and `parse` would
+ * stay exhaustive records and `{ operators: { contains: 'contient' } }` would
+ * not type-check, although `mergeLabels` merges both maps one level deeper.
+ * Every `Partial<TableLabels>` is assignable to this.
+ */
+export type TableLabelOverrides = Partial<Omit<TableLabels, 'operators' | 'parse'>> & {
+  operators?: Partial<TableLabels['operators']>
+  parse?: Partial<TableLabels['parse']>
+}
+
+/**
  * The English every table renders unless it is handed something else.
  *
  * Frozen, and deliberately: this is the base every merge starts from, so a
@@ -438,7 +451,7 @@ export const DEFAULT_LABELS: TableLabels = Object.freeze({
  * one it always was.
  */
 export function mergeLabels(
-  overrides: Partial<TableLabels> | undefined,
+  overrides: TableLabelOverrides | undefined,
   base: TableLabels = DEFAULT_LABELS,
 ): TableLabels {
   if (!overrides) return base

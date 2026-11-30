@@ -16,7 +16,7 @@ import {
   validateDraft,
   type CellErrors,
 } from './editing'
-import { DEFAULT_LABELS, mergeLabels, type TableLabels } from './labels'
+import { DEFAULT_LABELS, mergeLabels, type TableLabels, type TableLabelOverrides } from './labels'
 import { useTableLabels } from './context'
 import { readValue } from './sorting'
 import { defaultRowId } from './useRowSelection'
@@ -137,7 +137,7 @@ export interface UseRowEditingOptions<TRow> {
    * `labels` and locale), else over the app-wide `createTable` record when the
    * session is built in a component's setup, else over English.
    */
-  labels?: MaybeRefOrGetter<Partial<TableLabels> | undefined>
+  labels?: MaybeRefOrGetter<TableLabelOverrides | undefined>
   onSaved?: (row: TRow) => void
   onError?: (error: unknown, row: TRow) => void
 }

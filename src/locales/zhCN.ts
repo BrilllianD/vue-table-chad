@@ -19,6 +19,7 @@ const SIDES: Record<PinSide | 'none', string> = {
   none: '不冻结',
 }
 
+/** Simplified Chinese labels, a whole `TableLabels` with locale `zh-CN`. */
 export const zhCN: TableLabels = Object.freeze({
   locale: 'zh-CN',
   search: '搜索…',

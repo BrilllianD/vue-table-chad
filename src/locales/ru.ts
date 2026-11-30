@@ -23,6 +23,7 @@ const SIDES: Record<PinSide | 'none', string> = {
   none: 'нет',
 }
 
+/** Russian labels, a whole `TableLabels` with locale `ru-RU`. */
 export const ru: TableLabels = Object.freeze({
   locale: 'ru-RU',
   search: 'Поиск…',

@@ -31,19 +31,21 @@ function walk(dir: string, out: string[] = []): string[] {
   return out
 }
 
-/** The value exports of the public barrel — types excluded, see above. */
+/** The value exports of both public entries (`src/index.ts`, `src/locales/index.ts`) — types excluded, see above. */
 function valueExports(): string[] {
-  const source = readFileSync(join(root, 'src/index.ts'), 'utf8')
   const names = new Set<string>()
 
-  for (const match of source.matchAll(/^export \{([^}]*)\} from/gm)) {
-    for (const raw of (match[1] ?? '').split(',')) {
-      const name = raw.trim()
-      if (name && !name.startsWith('type ')) names.add(name.split(' as ').pop()!.trim())
+  for (const barrel of ['src/index.ts', 'src/locales/index.ts']) {
+    const source = readFileSync(join(root, barrel), 'utf8')
+    for (const match of source.matchAll(/^export \{([^}]*)\} from/gm)) {
+      for (const raw of (match[1] ?? '').split(',')) {
+        const name = raw.trim()
+        if (name && !name.startsWith('type ')) names.add(name.split(' as ').pop()!.trim())
+      }
     }
-  }
-  for (const match of source.matchAll(/^export \{ default as (\w+) \}/gm)) {
-    if (match[1]) names.add(match[1])
+    for (const match of source.matchAll(/^export \{ default as (\w+) \}/gm)) {
+      if (match[1]) names.add(match[1])
+    }
   }
 
   return [...names].sort()
@@ -75,7 +77,7 @@ function demonstrated(): { claimed: Set<string>; imported: Set<string> } {
   const imported = new Set<string>()
   const files = [...walk(join(root, 'demo/src')), ...walk(join(root, 'playground'))]
   const importPattern = new RegExp(
-    `import\\s*\\{([^}]*)\\}\\s*from\\s*'${PACKAGE_NAME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'`,
+    `import\\s*\\{([^}]*)\\}\\s*from\\s*'${PACKAGE_NAME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:/locales)?'`,
     'gs',
   )
 

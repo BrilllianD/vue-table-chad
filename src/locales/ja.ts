@@ -19,6 +19,7 @@ const SIDES: Record<PinSide | 'none', string> = {
   none: 'なし',
 }
 
+/** Japanese labels, a whole `TableLabels` with locale `ja-JP`. */
 export const ja: TableLabels = Object.freeze({
   locale: 'ja-JP',
   search: '検索…',

@@ -14,6 +14,7 @@ const SIDES: Record<PinSide | 'none', string> = {
   none: 'ninguna',
 }
 
+/** Spanish labels, a whole `TableLabels` with locale `es-ES`. */
 export const es: TableLabels = Object.freeze({
   locale: 'es-ES',
   search: 'Buscar…',

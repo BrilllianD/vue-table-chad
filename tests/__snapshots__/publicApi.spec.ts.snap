@@ -1790,6 +1790,7 @@ exports[`public API surface > names every export of both entries 1`] = `
     "StorageLike",
     "TableContext",
     "TableExportPayload",
+    "TableLabelOverrides",
     "TableLabels",
     "TablePluginOptions",
     "TableState",

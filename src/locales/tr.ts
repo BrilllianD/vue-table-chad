@@ -21,6 +21,7 @@ const SIDES: Record<PinSide | 'none', string> = {
   none: 'yok',
 }
 
+/** Turkish labels, a whole `TableLabels` with locale `tr-TR`. */
 export const tr: TableLabels = Object.freeze({
   locale: 'tr-TR',
   search: 'Ara…',

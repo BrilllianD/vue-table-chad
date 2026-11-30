@@ -110,7 +110,7 @@ export {
 export type { TableContext, TableTheme } from './core/context'
 
 export { DEFAULT_LABELS, mergeLabels } from './core/labels'
-export type { TableLabels } from './core/labels'
+export type { TableLabels, TableLabelOverrides } from './core/labels'
 
 export { createTable, createTableLabels } from './core/plugin'
 export type { TablePluginOptions } from './core/plugin'

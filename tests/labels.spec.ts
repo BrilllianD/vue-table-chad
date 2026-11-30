@@ -395,6 +395,16 @@ describe('createTable', () => {
     wrapper.unmount()
   })
 
+  it('takes a single operator override without a cast', () => {
+    const { record, wrapper } = readRecord(
+      createTable({ labels: { operators: { contains: 'contient' } } }),
+    )
+
+    expect(record.value.operators.contains).toBe('contient')
+    expect(record.value.operators.between).toBe(DEFAULT_LABELS.operators.between)
+    wrapper.unmount()
+  })
+
   it('lets locale outrank the one inside labels', () => {
     const { record, wrapper } = readRecord(createTable({ labels: ru, locale: 'en-GB' }))
 
@@ -517,10 +527,17 @@ describe('mergeLabels', () => {
   })
 
   it('keeps the fifteen operators an override did not name', () => {
-    const merged = mergeLabels({ operators: { contains: 'contient' } as never })
+    const merged = mergeLabels({ operators: { contains: 'contient' } })
 
     expect(merged.operators.contains).toBe('contient')
     expect(merged.operators.between).toBe(DEFAULT_LABELS.operators.between)
     expect(merged.parse.number).toBe(DEFAULT_LABELS.parse.number)
+  })
+
+  it('keeps the parse messages an override did not name', () => {
+    const merged = mergeLabels({ parse: { number: 'NaN!' } }, ru)
+
+    expect(merged.parse.number).toBe('NaN!')
+    expect(merged.parse.date).toBe(ru.parse.date)
   })
 })

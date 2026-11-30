@@ -10,7 +10,7 @@ import { generate } from '../scripts/generate-api-reference'
  * directions, so adding an export without describing it fails, and describing
  * a name that no longer exists fails too.
  *
- * It reads `src/index.ts` as text rather than importing it, because importing
+ * It reads `src/index.ts` and `src/locales/index.ts` (the `./locales` entry) as text rather than importing it, because importing
  * would only reveal runtime values — the reference covers types as well, and
  * types leave nothing behind to inspect.
  *
@@ -23,15 +23,17 @@ import { generate } from '../scripts/generate-api-reference'
 function exportedNames(): Set<string> {
   // Resolved from the working directory rather than `import.meta.url`: vitest
   // rewrites module URLs, and this file only ever runs from the repo root.
-  const source = readFileSync(resolve(process.cwd(), 'src/index.ts'), 'utf8')
   const names = new Set<string>()
-  for (const block of source.matchAll(/export\s*(?:type)?\s*\{([^}]*)\}/g)) {
-    for (const raw of block[1]!.split(',')) {
-      const entry = raw.trim().replace(/^type\s+/, '')
-      if (!entry) continue
-      // `export { default as DataTable }` — the alias is the public name.
-      const aliased = entry.match(/\bas\s+(\w+)/)
-      names.add(aliased ? aliased[1]! : entry.split(/\s/)[0]!)
+  for (const barrel of ['src/index.ts', 'src/locales/index.ts']) {
+    const source = readFileSync(resolve(process.cwd(), barrel), 'utf8')
+    for (const block of source.matchAll(/export\s*(?:type)?\s*\{([^}]*)\}/g)) {
+      for (const raw of block[1]!.split(',')) {
+        const entry = raw.trim().replace(/^type\s+/, '')
+        if (!entry) continue
+        // `export { default as DataTable }` — the alias is the public name.
+        const aliased = entry.match(/\bas\s+(\w+)/)
+        names.add(aliased ? aliased[1]! : entry.split(/\s/)[0]!)
+      }
     }
   }
   return names
@@ -47,6 +49,14 @@ describe('API reference', () => {
     expect(exported.size).toBeGreaterThan(100)
     expect(exported.has('DataTable')).toBe(true)
     expect(exported.has('useTableState')).toBe(true)
+  })
+
+  it('lists the ./locales exports', () => {
+    const locales = apiReference
+      .filter((entry) => entry.layer === 'locales')
+      .map((entry) => entry.name)
+      .sort()
+    expect(locales).toEqual(['es', 'ja', 'ru', 'tr', 'zhCN'])
   })
 
   it('documents every export', () => {
