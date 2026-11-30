@@ -39,8 +39,17 @@ const context = useTableContext()
 const labels = useTableLabels()
 
 const page = computed(() => props.page ?? context?.state.page.value ?? 1)
-const pageSize = computed(() => props.pageSize ?? context?.state.pageSize.value ?? DEFAULT_PAGE_SIZE)
+// Without a `pageSize` prop, the same rule `useTable` applies: a source that
+// owns its paging has one page, so a pager computing its own (a lone
+// `siblingCount` sends it down this path) must not list pages that change nothing.
 const total = computed(() => props.total ?? context?.source.total.value ?? 0)
+const pageSize = computed(
+  () =>
+    props.pageSize ??
+    (context?.source.ownsPaging
+      ? Math.max(1, total.value)
+      : (context?.state.pageSize.value ?? DEFAULT_PAGE_SIZE)),
+)
 
 function goTo(next: number): void {
   emit('update:page', next)

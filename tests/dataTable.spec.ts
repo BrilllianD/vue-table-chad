@@ -6,6 +6,7 @@ import TableRoot from '../src/components/primitives/TableRoot.vue'
 import TablePagination from '../src/components/primitives/TablePagination.vue'
 import TableRow from '../src/components/primitives/TableRow.vue'
 import { useLocalDataSource } from '../src/core/useLocalDataSource'
+import { useInfiniteDataSource } from '../src/core/useInfiniteDataSource'
 import { useTableState } from '../src/core/useTableState'
 import { useRowExpansion, type UseRowExpansion } from '../src/core/useRowExpansion'
 import { valuesFilter } from '../src/core/filters/model'
@@ -698,6 +699,25 @@ describe('pager configuration', () => {
     id: i + 1,
   }))
 
+  function mountOwnedPager(pagerProps: Record<string, unknown> = {}) {
+    const Host = defineComponent({
+      setup() {
+        const state = useTableState({ pageSize: 10 })
+        const source = useInfiniteDataSource<Person>(
+          async () => ({ rows: people, total: 250 }),
+          state.query,
+        )
+        return () =>
+          h(
+            TableRoot as never,
+            { columns, source, state },
+            { default: () => h(TablePagination, pagerProps) },
+          )
+      },
+    })
+    return mount(Host)
+  }
+
   function mountRootPager(siblingCount?: number) {
     const state = useTableState({ pageSize: 10 })
     state.setPage(10)
@@ -727,6 +747,21 @@ describe('pager configuration', () => {
     const twelve = wrapper.findAll('.vt-page-btn').find((b) => b.text() === '12')!
     await twelve.trigger('click')
     expect(state.page.value).toBe(12)
+    expect(wrapper.findComponent(TablePagination).emitted('update:page')).toEqual([[12]])
+    wrapper.unmount()
+  })
+
+  it('a prop-less pager under a source that owns its paging shows one page', async () => {
+    const wrapper = mountOwnedPager()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('250'))
+    expect(numbered(wrapper)).toEqual(['1'])
+    wrapper.unmount()
+  })
+
+  it('a pager given only sibling-count under a source that owns its paging shows one page', async () => {
+    const wrapper = mountOwnedPager({ siblingCount: 2 })
+    await vi.waitFor(() => expect(wrapper.text()).toContain('250'))
+    expect(numbered(wrapper)).toEqual(['1'])
     wrapper.unmount()
   })
 
