@@ -20,8 +20,9 @@ reported.
 ## Which side a primitive is on is declared in code
 
 `useTableContext()` returns `undefined` when there is no root, and is what an optional consumer
-calls. **`requireTableContext(name)` throws, and marks the four primitives that genuinely cannot
+calls. **`requireTableContext(name)` throws, and marks the five primitives that genuinely cannot
 work without a root** — `ColumnVisibilityMenu`, `RowGroupMenu`, `ActiveFilters` and
 `TableContextMenu`, each of which reads the whole column, group or filter model rather than taking
-it as props. Adding a fifth means adding a demo note saying so, the way the **Right-click menu**
-view says it for the fourth.
+it as props, and `ColumnDragGhost`, which reads the dragged column from the root's drag state.
+Adding a sixth means adding a demo note saying so, the way the **Right-click menu** view says it
+for `TableContextMenu` and the **Column layout** view for `ColumnDragGhost`.
