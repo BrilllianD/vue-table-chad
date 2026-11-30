@@ -22,7 +22,7 @@
  * Run with `pnpm size`, after `pnpm build`.
  */
 import { readFileSync, readdirSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 
@@ -89,6 +89,18 @@ for (const budget of BUDGETS) {
   if (actualKb > budget.budgetKb) {
     over.push(`${budget.file}: ${actualKb.toFixed(1)} kB > ${budget.budgetKb} kB`)
   }
+}
+
+// Everything under `dist/` ships (`files: ["dist"]`), so a file no budget covers is a file shipped
+// unweighed: a chunk vite splits out of the two entries would otherwise pass with the check green.
+// `.d.ts` files are types, never downloaded by a page.
+const unbudgeted = readdirSync(resolve(ROOT, 'dist'), { recursive: true, withFileTypes: true })
+  .filter((entry) => entry.isFile() && !entry.name.endsWith('.d.ts'))
+  .map((entry) => `dist/${relative(resolve(ROOT, 'dist'), resolve(entry.parentPath, entry.name)).split(sep).join('/')}`)
+  .filter((file) => !BUDGETS.some((budget) => (budget.file.endsWith('/') ? file.startsWith(budget.file) : file === budget.file)))
+for (const file of unbudgeted) {
+  console.error(`${file} — no budget. Give it a line in BUDGETS, or stop emitting it.`)
+  over.push(`${file}: no budget`)
 }
 
 if (over.length > 0) {

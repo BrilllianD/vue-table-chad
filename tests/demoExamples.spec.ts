@@ -1,6 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { readTabLabels } from '../scripts/generate-docs-index.ts'
+import { exampleFiles, examplesByTab } from '../demo/src/examples'
+import RecipesView from '../demo/src/views/RecipesView.vue'
 
 /**
  * The demo shows each view's docs example rather than a copy of it, and this is
@@ -8,15 +12,15 @@ import { describe, expect, it } from 'vitest'
  * directories can drift apart, each failing with the offender's name rather
  * than a bare boolean, in the style of `tests/apiSurface.spec.ts`.
  *
- * `examples.ts` is read as text rather than imported: its `?highlight` imports
- * are served by a Vite plugin that only runs in the demo's build, so importing
- * the module here would need the plugin, and the plugin would need a
- * highlighter — to check a table of strings.
+ * The module is importable here now (vitest carries the demo's highlight plugin), but the older
+ * cases still read `examples.ts` as text: they check what the file declares, and text names the
+ * offender without loading a highlighter. The last two cases read the `exampleFiles` map the app
+ * reads, because `Record<string, …>` hides a missing or mis-mapped key from typecheck and the app
+ * would crash on `example.html`.
  */
 const ROOT = resolve(import.meta.dirname, '..')
 const EXAMPLES_DIR = resolve(ROOT, 'docs/.vitepress/examples')
 const EXAMPLES_TS = resolve(ROOT, 'demo/src/examples.ts')
-const APP_VUE = resolve(ROOT, 'demo/src/App.vue')
 const DOCS = resolve(ROOT, 'docs')
 
 const examplesSource = readFileSync(EXAMPLES_TS, 'utf8')
@@ -45,18 +49,9 @@ function tabEntries(): TabEntry[] {
   })
 }
 
-/**
- * Tab ids as `App.vue` declares them.
- *
- * Bounded by the `satisfies` that closes the literal rather than by the first
- * `]`: the `layers` array below it has `id` fields too, and reading past the
- * end would report `preset` and `primitives` as tabs with no example.
- */
+/** Tab ids as `App.vue` declares them, from the one bounded read of its `tabs` array. */
 function tabIds(): string[] {
-  const text = readFileSync(APP_VUE, 'utf8')
-  const start = text.indexOf('const tabs')
-  const source = text.slice(start, text.indexOf('] satisfies', start))
-  return [...source.matchAll(/\{\s*id:\s*'([^']+)'/g)].map((m) => m[1]!)
+  return [...readTabLabels().keys()]
 }
 
 /** Filenames keyed in a `Record<string, …>` literal named `name`, in source order. */
@@ -124,5 +119,24 @@ describe('demo examples', () => {
       orphans,
       `files under ${relative(ROOT, EXAMPLES_DIR)} shown by no demo tab and mounted by no docs page`,
     ).toEqual([])
+  })
+
+  it('maps every file a tab names to its own source', () => {
+    const offenders = Object.entries(examplesByTab).flatMap(([tab, entry]) =>
+      entry.files.filter((file) => {
+        const mapped = exampleFiles[file]
+        // The plugin trims the same way (`vite-plugin-highlight.ts`, `load`).
+        return !mapped || mapped.code !== readFileSync(resolve(EXAMPLES_DIR, file), 'utf8').trimEnd()
+      }).map((file) => `${tab}: ${file}`),
+    )
+    expect(offenders, 'files a tab names that exampleFiles lacks or maps to another file').toEqual([])
+  })
+
+  it('renders every recipe from the map', () => {
+    const wrapper = mount(RecipesView)
+    const shown = wrapper.findAll('.code-example .code-file').map((node) => node.text())
+    expect(shown).toEqual(examplesByTab.recipes!.files)
+    expect(shown.filter((file) => !(file in exampleFiles))).toEqual([])
+    wrapper.unmount()
   })
 })

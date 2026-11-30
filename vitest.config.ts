@@ -3,10 +3,14 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, configDefaults } from 'vitest/config'
 import { playwright } from '@vitest/browser-playwright'
 import vue from '@vitejs/plugin-vue'
+import { highlight } from './scripts/vite-plugin-highlight.ts'
 
 // Inline projects inherit the root config since vitest 5, but the root here holds only projects and the browser project must not pick up the unit one's options, so each project spreads this.
 const shared = {
-  plugins: [vue()],
+  // The demo's `App.vue` and `examples.ts` need the highlight plugin and the `@docs` alias to load in a
+  // spec. `highlight` declares `enforce: 'pre'` so it claims `.vue?highlight` ids before the Vue
+  // plugin tries to compile them as components.
+  plugins: [highlight(), vue()],
   resolve: {
     // An array, not an object: order matters. The stylesheet subpath must be
     // matched before the bare package name, or the bare alias rewrites
@@ -17,6 +21,7 @@ const shared = {
       { find: '@brillliand/vue-table-chad', replacement: fileURLToPath(new URL('./src/index.ts', import.meta.url)) },
       { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
       { find: '@fixtures', replacement: fileURLToPath(new URL('./bench/fixtures.ts', import.meta.url)) },
+      { find: '@docs', replacement: fileURLToPath(new URL('./docs/nav.ts', import.meta.url)) },
     ],
   },
 }

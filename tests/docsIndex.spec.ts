@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { docPages } from '../docs/nav.ts'
-import { generate, TARGETS } from '../scripts/generate-docs-index.ts'
+import { generate, readTabLabels, tabsSource, TARGETS } from '../scripts/generate-docs-index.ts'
 
 /**
  * `docs/nav.ts` is the single source of truth for the page list — see
@@ -46,11 +46,11 @@ describe('docs index', () => {
   })
 
   it('matches every demoTabs entry to a real tab id in demo/src/App.vue', () => {
-    const text = readFileSync(resolve(ROOT, 'demo/src/App.vue'), 'utf8')
-    const start = text.indexOf('const tabs')
-    const end = text.indexOf('\n]', start)
-    const tabsSource = text.slice(start, end)
-    const known = new Set([...tabsSource.matchAll(/\{\s*id:\s*'([^']+)'/g)].map((m) => m[1]!))
+    // The slice must end at the `tabs` array's own `]`: `layers` below it reuses ids like `core`.
+    expect(tabsSource(), 'the tabs slice runs past its array').not.toContain('layers')
+    expect(tabsSource().trimEnd().endsWith(']')).toBe(true)
+    const known = new Set(readTabLabels().keys())
+    expect(known.size, 'tab ids found in App.vue').toBeGreaterThanOrEqual(20)
 
     const bad: string[] = []
     for (const page of docPages) {

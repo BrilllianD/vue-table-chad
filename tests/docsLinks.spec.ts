@@ -11,7 +11,10 @@ import { describe, expect, it } from 'vitest'
  * the scan found something first, then diff.
  */
 const ROOT = resolve(process.cwd())
-const SKIP = new Set(['node_modules', 'dist', '.git', '.idea', 'coverage'])
+// `.yman` is the tracker worktree (excluded in `.git/info/exclude`) and `.claude` is untracked, so
+// both are local-only: CI never sees them, and a closed task under `.yman/done/` can never be fixed,
+// so a dead link there would fail `pnpm test` on one machine with nothing to edit.
+const SKIP = new Set(['node_modules', 'dist', '.git', '.idea', 'coverage', '.yman', '.claude'])
 
 function markdownFiles(dir = ROOT): string[] {
   const found: string[] = []
@@ -71,6 +74,10 @@ describe('docs links', () => {
     // matched nothing would make every assertion below vacuously true.
     expect(files.length, 'markdown files found').toBeGreaterThanOrEqual(12)
     expect(links.length, 'relative links found').toBeGreaterThanOrEqual(20)
+    expect(
+      files.filter((f) => /^\.(yman|claude)\b/.test(relative(ROOT, f))).map(show),
+      'local-only markdown the walk must not follow',
+    ).toEqual([])
   })
 
   it('resolves every relative link', () => {
@@ -110,17 +117,28 @@ describe('docs links', () => {
     }
     expect(exported.size, 'names parsed out of src/index.ts').toBeGreaterThan(100)
 
+    // The whole text, not line by line: a per-line match skipped every wrapped import, which is the
+    // form a longer example takes.
     const unknown: string[] = []
+    let checked = 0
+    let multiLine = 0
     for (const file of files) {
-      readFileSync(file, 'utf8').split('\n').forEach((text, index) => {
-        const match = text.match(/^\s*import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'@brillliand\/vue-table-chad'/)
-        if (!match) return
+      const text = readFileSync(file, 'utf8')
+      const pattern = /^[ \t]*import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"]@brillliand\/vue-table-chad['"]/gm
+      for (const match of text.matchAll(pattern)) {
+        checked++
+        if (match[0].includes('\n')) multiLine++
+        const line = text.slice(0, match.index).split('\n').length
         for (const raw of match[1]!.split(',')) {
           const name = raw.trim().replace(/^type\s+/, '').split(/\s/)[0]
-          if (name && !exported.has(name)) unknown.push(`${show(file)}:${index + 1} -> ${name}`)
+          if (name && !exported.has(name)) unknown.push(`${show(file)}:${line} -> ${name}`)
         }
-      })
+      }
     }
+    // Floors measured when this was written: 25 statements, three of them wrapped
+    // (docs/getting-started.md:123 and :396, docs/getting-started-js.md:214).
+    expect(checked, 'import statements checked').toBeGreaterThanOrEqual(25)
+    expect(multiLine, 'wrapped import statements checked').toBeGreaterThanOrEqual(3)
     expect(unknown, 'names imported in docs that src/index.ts does not export').toEqual([])
   })
 })

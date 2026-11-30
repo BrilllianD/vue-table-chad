@@ -430,6 +430,35 @@ describe('preset stylesheet', () => {
   })
 
   /**
+   * Four pairs of rules have equal specificity, so source order alone decides which wins, and
+   * `table.css` says the risk is a split that moves one side into another partition. Nothing else
+   * here would notice: each rule still exists, it just stops winning. A selector counts as a rule's
+   * when it equals one item of the rule's selector list, exactly, so a longer selector that merely
+   * contains it does not.
+   */
+  it('keeps the four same-specificity pairs in one file, in order', () => {
+    const pairs = [
+      { file: 'grid.css', before: '.vt-th:not(:last-child)', after: '.vt-th[data-band-edge]', why: 'band edge repaints the column separator' },
+      { file: 'grid.css', before: '.vt-td:not(:last-child)', after: '.vt-td[data-band-edge]', why: 'band edge repaints the column separator' },
+      { file: 'grid.css', before: '.vt-tbody .vt-tr:nth-child(odd) .vt-td', after: ".vt-tbody .vt-tr[data-parity='odd'] .vt-td", why: 'data-parity overrides the DOM position' },
+      { file: 'grid.css', before: '.vt-tbody .vt-tr:nth-child(even) .vt-td', after: ".vt-tbody .vt-tr[data-parity='even'] .vt-td", why: 'data-parity overrides the DOM position' },
+      { file: 'editing.css', before: '.vt-tr[data-row-state] > .vt-td:first-child', after: ".vt-tr[data-row-state='error'] > .vt-td:first-child", why: 'the error stripe overrides the generic one' },
+      { file: 'header.css', before: '.vt-th[data-reorderable]', after: '.vt-th[data-sortable]', why: 'sortable cursor overrides the reorder one' },
+    ]
+    const all = rules()
+    const matches = (r: Rule, selector: string) => r.selector.split(',').some((item) => item.trim() === selector)
+    const offenders: string[] = []
+    for (const { file, before, after, why } of pairs) {
+      const inFile = all.filter((r) => r.file === file)
+      const beforeAt = inFile.map((r) => matches(r, before)).lastIndexOf(true)
+      const afterAt = inFile.findIndex((r) => matches(r, after))
+      if (beforeAt === -1 || afterAt === -1) offenders.push(`${file}: ${beforeAt === -1 ? before : after} missing from ${file}`)
+      else if (afterAt < beforeAt) offenders.push(`${file}: ${after} must follow ${before} (${why})`)
+    }
+    expect(offenders, 'a same-specificity pair whose later rule no longer comes later').toEqual([])
+  })
+
+  /**
    * The table in `## State hooks` is the consumer's list of what to key on, and
    * a hook added to a partition without a row there is invisible.
    */

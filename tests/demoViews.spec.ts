@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { DEFAULT_LABELS, createQueryState, useServerDataSource } from '@brillliand/vue-table-chad'
+import App from '../demo/src/App.vue'
+import { readTabLabels } from '../scripts/generate-docs-index.ts'
 import ComposedView from '../demo/src/views/ComposedView.vue'
 import LabelsView from '../demo/src/views/LabelsView.vue'
 import HeadlessView from '../demo/src/views/HeadlessView.vue'
@@ -22,8 +24,7 @@ import {
 /**
  * The demo views, mounted. Until now `tests/` only read demo files as text, so a view that showed
  * the wrong thing (a Manager that emptied on save, a timer per visit, an export count one short)
- * could not fail anything. `App.vue` is not mounted here: it imports `@docs`, which vitest has no
- * alias for.
+ * could not fail anything. `describe('every demo tab')` at the end mounts `App.vue` once per tab.
  */
 
 let wrapper: VueWrapper | undefined
@@ -32,6 +33,7 @@ afterEach(() => {
   wrapper?.unmount()
   wrapper = undefined
   document.body.innerHTML = ''
+  vi.restoreAllMocks()
   vi.useRealTimers()
   resetFakeServer()
   history.replaceState(null, '', location.pathname)
@@ -416,4 +418,55 @@ describe('LabelsView', () => {
     // The same string by the raw key, not an empty <code>.
     expect(keyed).toBe(injected)
   })
+})
+
+/**
+ * Above the slowest timer a view starts on mount: fake server latency up to 2000 ms, a detail load
+ * up to 1200 ms, then frames. The view reaches rest as a user would see it before it is unmounted.
+ */
+const SETTLE_MS = 5000
+
+describe('every demo tab', () => {
+  const tabs = [...readTabLabels()]
+
+  it('finds the tabs to mount', () => {
+    expect(tabs.length).toBeGreaterThanOrEqual(20)
+  })
+
+  it.each(tabs)('mounts %s (%s), settles, and leaves nothing running', async (id, label) => {
+    vi.useFakeTimers()
+    // Vue's devtools probe arms one timer the first time anything mounts under the fake clock and
+    // never clears it, so count from after a throwaway mount.
+    mount({ template: '<i />' }).unmount()
+    const baseline = vi.getTimerCount()
+
+    history.replaceState(null, '', `#${id}`)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const warnings: string[] = []
+    const errors: string[] = []
+
+    wrapper = mount(App, {
+      attachTo: document.body,
+      global: {
+        config: {
+          warnHandler: (message) => void warnings.push(message),
+          errorHandler: (err) => void errors.push(String(err)),
+        },
+      },
+    })
+    // The hash picked the tab, so 23 mounts are not 23 Overviews.
+    expect(wrapper.get('nav.tabs button[data-active]').text()).toBe(label)
+
+    await vi.advanceTimersByTimeAsync(SETTLE_MS)
+    wrapper.unmount()
+    wrapper = undefined
+    await flushPromises()
+
+    expect(errors, `${id} threw`).toEqual([])
+    expect(warnings, `${id} raised Vue warnings`).toEqual([])
+    expect(warn.mock.calls.map(String), `${id} called console.warn`).toEqual([])
+    expect(error.mock.calls.map(String), `${id} called console.error`).toEqual([])
+    expect(vi.getTimerCount(), `${id} left timers running after unmount`).toBe(baseline)
+  }, 30_000)
 })

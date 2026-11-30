@@ -27,7 +27,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const DEMO_APP = resolve(ROOT, 'demo/src/App.vue')
 
 /**
- * Tab id -> label, parsed from the `tabs` array in `demo/src/App.vue`.
+ * The source of the `tabs` array literal in `demo/src/App.vue`, from `const tabs` up to `satisfies`.
  *
  * Scoped to that one array on purpose: `App.vue` also declares a `layers`
  * array whose entries reuse the same ids (`core`, `preset`, …) with generic
@@ -36,16 +36,19 @@ const DEMO_APP = resolve(ROOT, 'demo/src/App.vue')
  * the array literal, not a bare `]`, since the literal is now wrapped in
  * `(...).map(...)` to append `docs`.
  */
-function readTabLabels(): Map<string, string> {
+export function tabsSource(): string {
   const text = readFileSync(DEMO_APP, 'utf8')
   const start = text.indexOf('const tabs')
   if (start === -1) throw new Error(`${DEMO_APP}: no \`const tabs\` array found`)
   const end = text.indexOf('satisfies', start)
   if (end === -1) throw new Error(`${DEMO_APP}: no \`satisfies\` closing the \`tabs\` array`)
-  const tabsSource = text.slice(start, end)
+  return text.slice(start, end)
+}
 
+/** Tab id -> label, in `App.vue`'s order, parsed from {@link tabsSource}. */
+export function readTabLabels(): Map<string, string> {
   const labels = new Map<string, string>()
-  for (const match of tabsSource.matchAll(/\{\s*id:\s*'([^']+)',\s*label:\s*'([^']+)'/g)) {
+  for (const match of tabsSource().matchAll(/\{\s*id:\s*'([^']+)',\s*label:\s*'([^']+)'/g)) {
     labels.set(match[1]!, match[2]!)
   }
   return labels
