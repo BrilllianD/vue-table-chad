@@ -117,7 +117,7 @@ export const TOKEN_CONTROLS: Record<ThemeToken, TokenControl> = {
   radiusPill: { group: 'Radius scale', kind: 'text', hint: 'fully rounded ends — a length, not a ratio' },
   radiusCircle: { group: 'Radius scale', kind: 'text', hint: 'a percentage, so it stays circular at any size' },
 
-  fontSize3xs: fontSize('the band-depth badge'),
+  fontSize3xs: fontSize('not read by the preset; kept for themes that set it'),
   fontSize2xs: fontSize('counts and secondary labels'),
   fontSizeXs: fontSize('menu and chip text'),
   fontSizeSm: fontSize('control text'),
@@ -218,6 +218,7 @@ export const TOKEN_CONTROLS: Record<ThemeToken, TokenControl> = {
   font: { group: 'Metrics', kind: 'text', hint: 'size and line height; the family comes from --vtc-font-family' },
   fontFamily: { group: 'Metrics', kind: 'text', hint: 'the typeface — inherit, or a family list' },
   truncationMarker: { group: 'Metrics', kind: 'text', hint: 'what a clipped cell ends with — Firefox only, others keep the ellipsis glyph' },
+  sortGlyphSize: { group: 'Metrics', kind: 'length', unit: 'px', min: 6, max: 28, hint: 'the ▲/▼ sort arrow in a header' },
 
   /* --------------------------------------------------------- scrollbars */
   scrollbarWidth: { group: 'Scrollbars', kind: 'text', hint: 'a keyword, not a length — auto, thin or none' },

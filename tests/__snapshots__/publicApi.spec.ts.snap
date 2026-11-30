@@ -1906,6 +1906,7 @@ exports[`public API surface > names every theme property 1`] = `
   "--vtc-scrollbar-thumb-hover",
   "--vtc-scrollbar-track",
   "--vtc-scrollbar-width",
+  "--vtc-sort-glyph-size",
   "--vtc-space-1",
   "--vtc-space-2",
   "--vtc-space-3",

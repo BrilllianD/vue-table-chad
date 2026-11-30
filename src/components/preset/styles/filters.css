@@ -34,7 +34,7 @@
 */
 .vt-filter-panel[data-inline] {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + var(--vtc-space-2));
   right: 0;
 }
 
@@ -42,8 +42,13 @@
   position: fixed;
   z-index: var(--vtc-z-popover);
   width: 268px;
-  /* Never taller than the viewport, so positioning always has a solution. */
-  max-height: calc(100vh - 16px);
+  /*
+   Never taller than the viewport, so positioning always has a solution. The
+   gap and inset match `GAP`/`MARGIN` in `usePopoverPosition.ts`, which cannot
+   read the theme, so retheming `--vtc-space-2`/`--vtc-space-7` moves only the
+   CSS side.
+  */
+  max-height: calc(100vh - var(--vtc-space-7));
   overflow-y: auto;
   background: var(--vtc-bg);
   border: var(--vtc-stroke-1) solid var(--vtc-border-strong);
@@ -79,7 +84,7 @@
 .vt-valuelist { padding: var(--vtc-space-4); display: flex; flex-direction: column; gap: var(--vtc-space-3); }
 
 .vt-valuelist-search {
-  padding: 5px var(--vtc-space-4);
+  padding: calc(var(--vtc-space-3) - var(--vtc-stroke-1)) var(--vtc-space-4);
   border: var(--vtc-stroke-1) solid var(--vtc-border);
   border-radius: var(--vtc-radius-sm);
   background: var(--vtc-bg);
@@ -170,7 +175,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px var(--vtc-space-2) 3px var(--vtc-space-4);
+  padding: calc(var(--vtc-space-2) - var(--vtc-stroke-1)) var(--vtc-space-2) calc(var(--vtc-space-2) - var(--vtc-stroke-1)) var(--vtc-space-4);
   background: var(--vtc-header-bg);
   border: var(--vtc-stroke-1) solid var(--vtc-border);
   border-radius: var(--vtc-radius-pill);

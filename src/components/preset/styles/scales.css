@@ -52,12 +52,12 @@
     `text` on purpose: `--vtc-text` is the foreground colour, and a scale that
     read `--vtc-text-sm` next to it would be a trap.
 
-    `3xs` sharing a value with `xs` is deliberate, not a leftover: it is the
-    sort glyph's size and nothing else's, and 9px rendered ▲/▼/⇅ as a hairline
-    beside a 14px bold header label. Keeping the name means the glyph stays
-    tunable on its own, without the rest of the secondary text following it.
+    The preset reads no `3xs` since the sort glyph got its own token
+    (`--vtc-sort-glyph-size`, in `tokens.css`). The name stays because a theme
+    may set it and removing a token is a breaking change; it equals `2xs` so
+    the ramp never runs backwards by name.
   */
-  --vtc-font-size-3xs: 11px;
+  --vtc-font-size-3xs: 10px;
   --vtc-font-size-2xs: 10px;
   --vtc-font-size-xs: 11px;
   --vtc-font-size-sm: 12px;

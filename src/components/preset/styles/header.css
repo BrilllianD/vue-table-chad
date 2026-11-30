@@ -32,7 +32,7 @@
 .vt-sort-label { overflow: hidden; text-overflow: ellipsis; }
 
 .vt-sort-icon {
-  font-size: var(--vtc-font-size-3xs);
+  font-size: var(--vtc-sort-glyph-size);
   /* The glyph is taller than the 9px it used to be; without this its line box
      grows the button and pushes the header past `--vtc-row-height`. */
   line-height: 1;

@@ -563,3 +563,22 @@ describe('delta units', () => {
     expect(flagged, 'a delta set or switched off with a bare 0 instead of 0%').toEqual([])
   })
 })
+
+describe('type scale', () => {
+  /** A consumer setting the ramp by its names must not get a smaller size from a larger name. */
+  it('never runs backwards by name', () => {
+    const css = SCALES.replace(/\/\*[\s\S]*?\*\//g, '')
+    const names = ['3xs', '2xs', 'xs', 'sm', 'md']
+    const sizes = names.map((n) => {
+      const m = css.match(new RegExp(`--vtc-font-size-${n}:\\s*(\\d+(?:\\.\\d+)?)px`))
+      return m ? Number(m[1]) : undefined
+    })
+    expect(sizes.filter((s) => s === undefined), 'every numbered font size is declared in px').toEqual([])
+    for (let i = 1; i < names.length; i++) {
+      expect(
+        sizes[i]!,
+        `--vtc-font-size-${names[i]} (${sizes[i]}px) is smaller than --vtc-font-size-${names[i - 1]} (${sizes[i - 1]}px)`,
+      ).toBeGreaterThanOrEqual(sizes[i - 1]!)
+    }
+  })
+})

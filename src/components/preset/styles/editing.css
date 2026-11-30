@@ -192,7 +192,7 @@
 */
 .vt-row-error {
   color: var(--vtc-danger);
-  font-size: 0.85em;
+  font-size: var(--vtc-font-size-sm);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -254,7 +254,7 @@
 */
 .vt-select-panel[data-inline] {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + var(--vtc-space-2));
   left: 0;
 }
 
@@ -265,7 +265,7 @@
   flex-direction: column;
   width: 240px;
   /* Never taller than the viewport, so positioning always has a solution. */
-  max-height: calc(100vh - 16px);
+  max-height: calc(100vh - var(--vtc-space-7));
   background: var(--vtc-bg);
   border: var(--vtc-stroke-1) solid var(--vtc-border-strong);
   border-radius: var(--vtc-radius);
@@ -281,7 +281,7 @@
 .vt-select-search {
   box-sizing: border-box;
   margin: var(--vtc-space-3);
-  padding: 5px var(--vtc-space-4);
+  padding: calc(var(--vtc-space-3) - var(--vtc-stroke-1)) var(--vtc-space-4);
   border: var(--vtc-stroke-1) solid var(--vtc-border);
   border-radius: var(--vtc-radius-sm);
   background: var(--vtc-bg);

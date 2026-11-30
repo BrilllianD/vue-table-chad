@@ -125,6 +125,7 @@ const THEME_TOKENS = [
   'font',
   'fontFamily',
   'truncationMarker',
+  'sortGlyphSize',
 
   // Scrollbars. Two size tokens because two mechanisms are in play: the
   // keyword the standard property takes, and the length only WebKit reads.

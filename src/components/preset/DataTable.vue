@@ -612,10 +612,10 @@ const loadingText = computed(() => props.loadingMessage ?? words.value.loading)
 const ruleStyle = computed(() => {
   const style: Record<string, string> = {}
   if (props.columnRules !== undefined) {
-    style['--vtc-body-border-vertical-width'] = props.columnRules ? '1px' : '0px'
+    style['--vtc-body-border-vertical-width'] = props.columnRules ? 'var(--vtc-stroke-1)' : '0px'
   }
   if (props.bandRules !== undefined) {
-    style['--vtc-band-border-width'] = props.bandRules ? '1px' : '0px'
+    style['--vtc-band-border-width'] = props.bandRules ? 'var(--vtc-stroke-1)' : '0px'
   }
   return Object.keys(style).length > 0 ? style : undefined
 })

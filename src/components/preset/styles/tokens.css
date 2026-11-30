@@ -259,6 +259,13 @@
   */
   --vtc-truncation-marker: '..';
   /*
+    The sort arrow's size. It has a role of its own because at 9px ▲/▼/⇅
+    rendered as a hairline beside a 14px bold header label, and its own name
+    lets it be tuned without moving the rest of the secondary text. It starts
+    at `xs`, so retheming the type scale carries it along.
+  */
+  --vtc-sort-glyph-size: var(--vtc-font-size-xs);
+  /*
     Scrollbars — the scroll box and the three popover lists that scroll.
 
     Described twice on purpose, because no single mechanism reaches every

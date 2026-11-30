@@ -25,7 +25,7 @@ its bottom edge take `--vtc-accent`, so overriding that border means matching th
 header rows. The preset also draws `cursor: pointer` off the capability pair,
 and off `data-grouped` and a collapsible band's `data-collapsible`, because a header that acts on
 a click has to say so before the click. A column the rows are grouped by carries no
-`data-sortable` at all — its click folds the band instead.
+`data-sortable` at all — its click folds the band instead. Every attribute the preset keys on is listed under [State hooks](#state-hooks).
 
 The default theme is a separate import. It is required with `DataTable`, whose published JS does not load it, and optional for primitives:
 
@@ -75,7 +75,12 @@ reaches the panels it teleports to `<body>`, copied when each one opens, so a bi
 Token names read **subject first, property last**: `--vtc-row-hover-bg` is the background of a
 hovered row and `--vtc-row-hover-border-color` is that row's outline, so the fill and the outline of
 one state sort next to each other. Every fill ends in `-bg`; every outline is a `-border-width` /
-`-border-color` pair.
+`-border-color` pair. Four fills predate the rule and do not end in `-bg`: `--vtc-loading-scrim`,
+`--vtc-scrollbar-track`, `--vtc-scrollbar-thumb` and `--vtc-scrollbar-thumb-hover`. And `group` names two
+features: `--vtc-group-bg` and `--vtc-group-indent-step` are row grouping, while
+`--vtc-header-group-border-width` / `-color` is the rule between the header rows that column bands create,
+the feature the rest of the theme calls `band` (`--vtc-band-border-*` is the rule beside a band). The
+classes repeat it: `.vt-group-toggle` folds a row group and `.vt-th-group-toggle` a column band.
 
 A **leading underscore** — `--_vtc-shadow-cursor`, `--_vtc-row-hover-clamped` — marks a property the
 stylesheet computes for itself. Those are machinery, not API: setting one from outside is not
@@ -472,6 +477,57 @@ view, and the browser's idea of "in view" knows nothing about a sticky header, s
 `--vtc-header-rows` is one of the [per-element channels](#per-element-channels): `DataTable`
 overwrites it inline on `.vt-scroll`, so a value you set there is lost. Set it only on a
 `.vt-scroll` you assembled from primitives, with a header of your own.
+
+## State hooks
+
+The attributes the preset's own rules key on, and so the ones to key your overrides on. An
+attribute set to nothing is a flag: it is there or it is not.
+
+| Attribute | On | Means |
+| --- | --- | --- |
+| `aria-disabled` | `.vt-select-option` | the option cannot be chosen |
+| `aria-expanded` | `.vt-detail-toggle` | the row's detail panel is open (`'true'`); the row itself carries `data-expanded` |
+| `aria-invalid` | `.vt-condition-value` | the bound is empty or unusable, which is why Apply keeps the panel open (`'true'`) |
+| `data-active` | `.vt-btn-icon`, `.vt-filter-tab`, `.vt-filter-trigger` | the control's state is on: a grouping, a pin, the selected tab, a filter in force |
+| `data-align` | `.vt-th`, `.vt-td` | the column's alignment (`'center'`, `'right'`) |
+| `data-band-edge` | `.vt-th`, `.vt-td` | the cell sits on the edge of a column band; the value is the band's depth |
+| `data-chosen` | `.vt-select-option` | the option is the current value |
+| `data-collapsed` | `.vt-th-group`, `.vt-group-row` | a column band or a row group is folded |
+| `data-collapsible` | `.vt-th-group` | the band can be folded by a click |
+| `data-column-bg` | `.vt-th`, `.vt-td` | the column sets its own background |
+| `data-column-hover` | `.vt-th`, `.vt-td` | the pointer is over the column |
+| `data-current` | `.vt-page-btn` | the button is the current page |
+| `data-cursor` | `.vt-th`, `.vt-td`, `.vt-tr` | the cell cursor: `'cell'` or `'column'` on a cell, present on the cursor's row |
+| `data-direction` | `.vt-sort` | `'asc'`, `'desc'` or `'none'` |
+| `data-dragging` | `.vt-th`, `.vt-resize` | the header is being dragged, or the resize handle is being dragged |
+| `data-drop` | `.vt-th` | a dragged column would land `'before'` or `'after'` this one |
+| `data-fill` | `.vt-table` | a fixed layout that stretches to the container |
+| `data-filterable` | `.vt-th` | the column can be filtered |
+| `data-grouped` | `.vt-th` | the rows are grouped by this column |
+| `data-groups-collapsed` | `.vt-th` | the groups of a grouped column are folded |
+| `data-inline` | `.vt-context-menu`, `.vt-filter-panel`, `.vt-select-panel` | the panel renders in place rather than teleported to `<body>` |
+| `data-invalid` | `.vt-cell-editor` | the draft failed validation |
+| `data-kind` | `.vt-cell-editor` | the editor's kind (`'checkbox'` and others); a styling hook, not state |
+| `data-layout` | `.vt-table` | `'fixed'` or `'auto'` |
+| `data-measuring` | `.vt-table` | the column-width probe's own state, not a hook to style |
+| `data-parity` | `.vt-tr` | `'odd'` or `'even'`, for row striping |
+| `data-pinned` | `.vt-th`, `.vt-td` | the column is pinned (`'left'` or `'right'`) |
+| `data-placeholder` | `.vt-select-trigger` | nothing is chosen yet |
+| `data-reorderable` | `.vt-th` | the header can be dragged to move the column |
+| `data-row-state` | `.vt-tr` | the row's standing with the server: `'dirty'`, `'saving'` or `'error'` |
+| `data-selected` | `.vt-tr` | the row is selected |
+| `data-sortable` | `.vt-th` | a click would sort the column, whether or not it is sorted |
+| `data-sorted` | `.vt-th` | the column is sorted (`'asc'` or `'desc'`) |
+| `data-sticky` | `.vt-scroll` | the header sticks while the body scrolls |
+| `data-theme` | `.vt-datatable`, `.vt-portal` | `'light'` or `'dark'` forces the palette; absent follows the system |
+
+State is `data-*`, with three `aria-*` exceptions that are hooks exactly as written: `aria-expanded` on
+`.vt-detail-toggle` (the row itself carries `data-expanded`), `aria-disabled` on `.vt-select-option` and
+`aria-invalid` on `.vt-condition-value`.
+
+Folds do not share one spelling. `data-collapsed` marks a band's header cell and a group row,
+`data-groups-collapsed` marks the header cell of a grouped column, and a row whose detail panel is open
+carries `data-expanded`, the opposite polarity.
 
 ## Per-row classes
 

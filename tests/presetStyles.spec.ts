@@ -428,4 +428,16 @@ describe('preset stylesheet', () => {
     expect(read).toContain('--vtc-danger')
     expect(read.filter((n) => !declared.has(n))).toEqual([])
   })
+
+  /**
+   * The table in `## State hooks` is the consumer's list of what to key on, and
+   * a hook added to a partition without a row there is invisible.
+   */
+  it('documents every attribute a preset rule keys on', () => {
+    const used = new Set<string>()
+    for (const r of rules()) for (const m of r.selector.matchAll(/\[((?:data|aria)-[\w-]+)/g)) used.add(m[1]!)
+    const docs = readFileSync(resolve(import.meta.dirname, '../docs/styling.md'), 'utf8')
+    const missing = [...used].filter((name) => !docs.includes(`\`${name}\``)).sort()
+    expect(missing, 'an attribute the preset styles that docs/styling.md does not list').toEqual([])
+  })
 })

@@ -56,7 +56,7 @@ describe('columnRules and bandRules', () => {
 
   it('turns column separators on and off', () => {
     const on = mountTable({ columnRules: true })
-    expect(styleOf(on)).toContain('--vtc-body-border-vertical-width: 1px')
+    expect(styleOf(on)).toContain('--vtc-body-border-vertical-width: var(--vtc-stroke-1)')
     on.unmount()
 
     // `false` is a value, not an absence: the token defaults to `0px`, so this
@@ -72,7 +72,7 @@ describe('columnRules and bandRules', () => {
     off.unmount()
 
     const on = mountTable({ bandRules: true }, true)
-    expect(styleOf(on)).toContain('--vtc-band-border-width: 1px')
+    expect(styleOf(on)).toContain('--vtc-band-border-width: var(--vtc-stroke-1)')
     on.unmount()
   })
 
@@ -85,7 +85,7 @@ describe('columnRules and bandRules', () => {
     const wrapper = mountTable({ columnRules: true, bandRules: false }, true)
 
     const style = styleOf(wrapper)
-    expect(style).toContain('--vtc-body-border-vertical-width: 1px')
+    expect(style).toContain('--vtc-body-border-vertical-width: var(--vtc-stroke-1)')
     expect(style).toContain('--vtc-band-border-width: 0px')
 
     wrapper.unmount()
@@ -100,7 +100,7 @@ describe('columnRules and bandRules', () => {
   it('has no band edges to reach without columnGroups', () => {
     const wrapper = mountTable({ bandRules: true })
 
-    expect(styleOf(wrapper)).toContain('--vtc-band-border-width: 1px')
+    expect(styleOf(wrapper)).toContain('--vtc-band-border-width: var(--vtc-stroke-1)')
     expect(wrapper.findAll('[data-band-edge]')).toHaveLength(0)
 
     wrapper.unmount()

@@ -8,7 +8,8 @@
 /* ---------------------------------------------------------------- buttons */
 
 .vt-btn {
-  padding: 5px var(--vtc-space-5);
+  /* Padding plus the hairline border lands on `--vtc-space-3`, so a thicker stroke keeps the control's height. */
+  padding: calc(var(--vtc-space-3) - var(--vtc-stroke-1)) var(--vtc-space-5);
   border: var(--vtc-stroke-1) solid var(--vtc-border);
   border-radius: var(--vtc-radius-sm);
   background: var(--vtc-bg);
