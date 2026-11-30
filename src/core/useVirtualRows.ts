@@ -50,6 +50,9 @@ export interface UseVirtualRowsOptions<TItem = unknown> {
    * items and not others; with no `itemKey` at all nothing is watched and the
    * composable stays the pure arithmetic it is without one.
    *
+   * It also lets measured heights (`measureItem`) follow their items across a
+   * list change, and re-anchors when `rowHeight` changes.
+   *
    * A plain function rather than a `MaybeRefOrGetter`, because `toValue` cannot
    * tell a getter from the function it would be returning.
    */
@@ -88,8 +91,10 @@ export interface UseVirtualRows<TItem> {
    *
    * A height equal to `rowHeight` is not recorded, so a list where every row is
    * the height it was declared to be keeps the pure arithmetic and allocates
-   * nothing. Measurements are dropped when the list changes — they were taken
-   * against items that are no longer at those indices.
+   * nothing. With an `itemKey` a measurement follows its item when the list
+   * changes (items that are gone forget theirs); without one it is dropped,
+   * because it was taken against items that are no longer at those indices.
+   * A change of `rowHeight` drops every measurement either way.
    */
   measureItem: (index: number, height: number) => void
 }
@@ -156,11 +161,50 @@ export function useVirtualRows<TItem>(
    * "derive per row, not per comparison" argument, one level up again.
    * `measuredFor` is the list the measurements describe: indices mean nothing
    * once the list changes under them, and comparing the array identity is how
-   * that is noticed without a watcher.
+   * that is noticed without a watcher — `adopt` remaps them by key on the next
+   * read.
    */
   const heights = new Map<number, number>()
   const revision = shallowRef(0)
   let measuredFor: readonly TItem[] | undefined
+  // The same measurements by item key, so they survive the list changing under
+  // them (an opened detail panel is itself a list change). Only filled with an
+  // `itemKey`; `measuredAt` is the `rowHeight` they were taken at.
+  let byKey = new Map<unknown, number>()
+  let measuredAt = 0
+
+  /**
+   * Brings the index map in line with `list` and `height`: a new `rowHeight`
+   * drops every measurement (taken at another density), a new list drops the
+   * index map and rebuilds it from the key map, pruning keys no longer present
+   * so a stream of new rows cannot grow it without bound.
+   *
+   * Writes no reactive state, only plain maps and `let`s — that is what makes it
+   * safe to call from the `offsets` computed. Do not bump `revision` here.
+   */
+  function adopt(list: readonly TItem[], height: number): void {
+    if (list === measuredFor && height === measuredAt) return
+    if (height !== measuredAt) {
+      heights.clear()
+      byKey = new Map()
+    } else {
+      heights.clear()
+      const keyOf = options.itemKey
+      if (keyOf && byKey.size > 0) {
+        const kept = new Map<unknown, number>()
+        list.forEach((item, index) => {
+          const key = keyOf(item, index)
+          const known = key === undefined ? undefined : byKey.get(key)
+          if (known === undefined) return
+          heights.set(index, known)
+          kept.set(key, known)
+        })
+        byKey = kept
+      }
+    }
+    measuredFor = list
+    measuredAt = height
+  }
 
   /**
    * Running offsets, one per item plus a final total — or `undefined` while
@@ -172,7 +216,8 @@ export function useVirtualRows<TItem>(
     // what a measurement bumps to invalidate this. Not dead code.
     // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     revision.value
-    if (heights.size === 0 || measuredFor !== all.value) return undefined
+    adopt(all.value, rowHeight.value)
+    if (heights.size === 0) return undefined
     const count = all.value.length
     const base = rowHeight.value
     const running = new Array<number>(count + 1)
@@ -191,38 +236,16 @@ export function useVirtualRows<TItem>(
    * multiplication by hand would have been a place that had to change.
    */
   function offsetFor(index: number): number {
-    const running = offsets.value
-    const clamped = Math.max(0, Math.min(index, all.value.length))
-    return running ? running[clamped]! : clamped * rowHeight.value
+    return offsetIn(offsets.value, rowHeight.value, all.value.length, index)
   }
 
   function indexAt(offset: number): number {
-    const last = Math.max(0, all.value.length - 1)
-    const target = Math.max(0, offset)
-    const running = offsets.value
-    if (!running) {
-      if (rowHeight.value <= 0) return 0
-      return Math.min(Math.floor(target / rowHeight.value), last)
-    }
-    // The item whose span covers `target`: the last one whose offset is at or
-    // below it. A binary search rather than a walk, because this runs per
-    // scroll event and the list is as long as the dataset.
-    let low = 0
-    let high = last
-    while (low < high) {
-      const middle = (low + high + 1) >> 1
-      if (running[middle]! <= target) low = middle
-      else high = middle - 1
-    }
-    return low
+    return indexIn(offsets.value, rowHeight.value, all.value.length, offset)
   }
 
   function measureItem(index: number, height: number): void {
-    if (!(height > 0) || index < 0) return
-    if (measuredFor !== all.value) {
-      heights.clear()
-      measuredFor = all.value
-    }
+    if (!(height > 0) || index < 0 || index >= all.value.length) return
+    adopt(all.value, rowHeight.value)
     // Against the declared height when nothing is stored, so a row that is
     // exactly as tall as it was declared to be records nothing and the whole
     // measured path stays switched off.
@@ -231,6 +254,9 @@ export function useVirtualRows<TItem>(
     // so a caller reading either must not be able to make this thrash.
     if (Math.abs(known - height) < 0.5) return
     heights.set(index, height)
+    const keyOf = options.itemKey
+    const key = keyOf ? keyOf(all.value[index]!, index) : undefined
+    if (key !== undefined) byKey.set(key, height)
     revision.value += 1
   }
 
@@ -299,21 +325,52 @@ export function useVirtualRows<TItem>(
    * Nothing happens when the anchor cannot be found at all (every candidate
    * gone, as after a filter that matches none of them) or when the list was
    * already at the top, where the offset means the same thing either way.
+   *
+   * It reads the *previous geometry* for where the top row was and the next one
+   * for where it is now, so measured heights above the viewport are counted on
+   * both sides rather than assumed uniform. A `rowHeight` change comes through
+   * the same path: same list, so the row keeps its index.
    */
-  function reanchor(next: readonly TItem[], previous: readonly TItem[]): void {
+  function reanchor(next: Geometry<TItem>, previous: Geometry<TItem>): void {
     const keyOf = options.itemKey
-    if (!keyOf || !windowed.value || next.length === 0 || previous.length === 0) return
+    if (!keyOf || !windowed.value || next.list.length === 0 || previous.list.length === 0) return
+    // A measurement-only recompute: the same list at the same density.
+    if (next.list === previous.list && next.height === previous.height) return
 
-    const height = rowHeight.value
-    const firstVisible = Math.min(Math.floor(scrollOffset.value / height), previous.length - 1)
+    const before = previous.list
+    const firstVisible = indexIn(
+      previous.running,
+      previous.height,
+      before.length,
+      scrollOffset.value,
+    )
     if (firstVisible <= 0) return
     // How far the row at the top of the viewport is scrolled past, which is
-    // preserved exactly when that row survives.
-    const withinRow = scrollOffset.value - firstVisible * height
-    if (keyOf(previous[firstVisible]!, firstVisible) === undefined) return
+    // preserved when that row survives.
+    const withinRow =
+      scrollOffset.value - offsetIn(previous.running, previous.height, before.length, firstVisible)
+
+    const place = (found: number, keepWithin: boolean): void => {
+      const top = offsetIn(next.running, next.height, next.list.length, found)
+      let offset = top
+      if (keepWithin) {
+        // Clamped below the row's new span, so 13px into a 40px row cannot
+        // land in the next 30px row.
+        const span = offsetIn(next.running, next.height, next.list.length, found + 1) - top
+        offset += Math.max(0, Math.min(withinRow, span - 1))
+      }
+      scrollOffset.value = Math.max(0, offset)
+    }
+
+    if (next.list === before) {
+      place(Math.min(firstVisible, next.list.length - 1), true)
+      return
+    }
+
+    if (keyOf(before[firstVisible]!, firstVisible) === undefined) return
 
     const positions = new Map<unknown, number>()
-    next.forEach((item, index) => {
+    next.list.forEach((item, index) => {
       const key = keyOf(item, index)
       // First wins: a duplicated key is a caller's bug, and the earlier item is
       // the one the old offset was nearer to.
@@ -321,12 +378,11 @@ export function useVirtualRows<TItem>(
     })
 
     for (let index = firstVisible; index >= 0; index -= 1) {
-      const found = positions.get(keyOf(previous[index]!, index))
+      const found = positions.get(keyOf(before[index]!, index))
       if (found === undefined) continue
       // The row that was at the top, back where it was — or, when that row is
       // gone, the surviving item above it brought to the top of the viewport.
-      const offset = index === firstVisible ? found * height + withinRow : found * height
-      scrollOffset.value = Math.max(0, offset)
+      place(found, index === firstVisible)
       return
     }
   }
@@ -334,10 +390,18 @@ export function useVirtualRows<TItem>(
   /*
    * Only when a caller asked for it. Without an `itemKey` this composable
    * installs no effect at all: `all` stays lazy, and a caller that never reads
-   * the window never walks the list.
+   * the window never walks the list. What is watched is the geometry — list,
+   * row height and the prefix sums — so the callback holds the previous one,
+   * measurements included. It never reads `scrollOffset`, so a scroll
+   * propagates nothing here.
    */
   if (options.itemKey) {
-    watch(all, (next, previous) => {
+    const geometry = computed<Geometry<TItem>>(() => ({
+      list: all.value,
+      height: rowHeight.value,
+      running: offsets.value,
+    }))
+    watch(geometry, (next, previous) => {
       if (previous) reanchor(next, previous)
     })
   }
@@ -357,4 +421,46 @@ export function useVirtualRows<TItem>(
     indexAt,
     measureItem,
   }
+}
+
+/** The list, the row height and the prefix sums they produced: one snapshot to anchor between. */
+interface Geometry<TItem> {
+  list: readonly TItem[]
+  height: number
+  running: number[] | undefined
+}
+
+function offsetIn(
+  running: number[] | undefined,
+  height: number,
+  count: number,
+  index: number,
+): number {
+  const clamped = Math.max(0, Math.min(index, count))
+  return running ? running[clamped]! : clamped * height
+}
+
+function indexIn(
+  running: number[] | undefined,
+  height: number,
+  count: number,
+  offset: number,
+): number {
+  const last = Math.max(0, count - 1)
+  const target = Math.max(0, offset)
+  if (!running) {
+    if (height <= 0) return 0
+    return Math.min(Math.floor(target / height), last)
+  }
+  // The item whose span covers `target`: the last one whose offset is at or
+  // below it. A binary search rather than a walk, because this runs per
+  // scroll event and the list is as long as the dataset.
+  let low = 0
+  let high = last
+  while (low < high) {
+    const middle = (low + high + 1) >> 1
+    if (running[middle]! <= target) low = middle
+    else high = middle - 1
+  }
+  return low
 }

@@ -56,8 +56,11 @@ by the window rather than accumulating down the list.
 the spacers and the scrollbar follow it. It costs one forced layout per update, on the rows in the
 window, which is why it is opt-in — a uniform body is exact without it. A row that measures exactly
 `row-height` is not recorded at all, so a body that turns out to be uniform anyway pays for the
-measuring and nothing else. Measurements describe indices in a list, so they are dropped when the
-list changes and taken again on the next render.
+measuring and nothing else. Measurements follow the row, not its index: the preset keys every row, so
+a measurement is kept across list changes for the rows still present (opening a detail panel is one)
+and forgotten for rows that left. Without an `item-key` they describe indices, so a new list drops
+them. A change of `row-height` drops every measurement, because they were taken at another density,
+and keeps the row at the top of the viewport where it was.
 
 ## It needs a box with a height
 

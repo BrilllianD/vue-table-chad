@@ -264,6 +264,63 @@ describe('useVirtualRows', () => {
       dispose()
     })
 
+    /** Rows 0..99 measured taller, scrolled to row 300, then `change` applied to the list. */
+    async function measuredAnchor(change: (list: string[]) => string[]) {
+      const { virtual, items, dispose } = anchored()
+      for (let i = 0; i < 100; i += 1) virtual.measureItem(i, ROW_HEIGHT + 10)
+      virtual.setScrollOffset(virtual.offsetFor(300))
+      virtual.items.value
+      // Measurements arrive after a render in real use, so the anchoring watcher
+      // has seen the measured geometry before the list changes.
+      await nextTick()
+
+      items.value = change(items.value as string[])
+      await nextTick()
+      return { virtual, dispose }
+    }
+
+    it('anchors on measured heights when rows below the window are removed', async () => {
+      const { virtual, dispose } = await measuredAnchor((list) =>
+        list.filter((_, index) => index < 400 || index > 410),
+      )
+
+      expect(virtual.items.value[OVERSCAN_ROWS]).toBe('row-300')
+      dispose()
+    })
+
+    it('anchors on measured heights when rows above the window are removed', async () => {
+      const { virtual, dispose } = await measuredAnchor((list) =>
+        list.filter((_, index) => index < 50 || index > 59),
+      )
+
+      expect(virtual.items.value[OVERSCAN_ROWS]).toBe('row-300')
+      const top = virtual.items.value[OVERSCAN_ROWS]!
+      expect(virtual.scrollOffset.value).toBe(virtual.offsetFor(Number(top.slice(4)) - 10))
+      dispose()
+    })
+
+    it('keeps the top row in view when rowHeight changes', async () => {
+      const height = ref(ROW_HEIGHT)
+      const scope = effectScope()
+      const items = shallowRef(Array.from({ length: 1000 }, (_, i) => `row-${i}`))
+      const virtual = scope.run(() =>
+        useVirtualRows(items, {
+          rowHeight: height,
+          viewportHeight: VIEWPORT,
+          itemKey: (item: string) => item,
+        }),
+      )!
+      virtual.setScrollOffset(ROW_HEIGHT * 500)
+      virtual.items.value
+
+      height.value = 30
+      await nextTick()
+
+      expect(virtual.items.value[OVERSCAN_ROWS]).toBe('row-500')
+      expect(virtual.scrollOffset.value).toBe(30 * 500)
+      scope.stop()
+    })
+
     it('leaves the offset alone when nothing above the window survives', async () => {
       const { virtual, items, dispose } = anchored()
 
@@ -373,6 +430,46 @@ describe('useVirtualRows', () => {
       // nothing about the item that took its place.
       items.value = items.value.slice(10)
       expect(virtual.totalSize.value).toBe(990 * ROW_HEIGHT)
+      dispose()
+    })
+
+    it('keeps a measurement with its item when the list changes, given an itemKey', () => {
+      const { virtual, items, dispose } = setup(1000, { itemKey: (item: string) => item })
+      virtual.measureItem(2, ROW_HEIGHT + 200)
+
+      items.value = [...items.value.slice(0, 600), 'new', ...items.value.slice(600)]
+
+      expect(virtual.offsetFor(500)).toBe(500 * ROW_HEIGHT + 200)
+      expect(virtual.totalSize.value).toBe(1001 * ROW_HEIGHT + 200)
+      dispose()
+    })
+
+    it('forgets the measurement of an item that left the list', () => {
+      const { virtual, items, dispose } = setup(1000, { itemKey: (item: string) => item })
+      virtual.measureItem(2, ROW_HEIGHT + 200)
+      const original = items.value
+
+      items.value = original.filter((item) => item !== 'row-2')
+      expect(virtual.totalSize.value).toBe(999 * ROW_HEIGHT)
+      items.value = original
+
+      expect(virtual.offsetFor(3)).toBe(3 * ROW_HEIGHT)
+      dispose()
+    })
+
+    it('drops every measurement when rowHeight changes', async () => {
+      const height = ref(ROW_HEIGHT)
+      const { virtual, dispose } = setup(1000, {
+        rowHeight: height,
+        itemKey: (item: string) => item,
+      })
+      virtual.measureItem(2, ROW_HEIGHT + 20)
+      expect(virtual.totalSize.value).toBe(1000 * ROW_HEIGHT + 20)
+
+      height.value = 30
+      await nextTick()
+
+      expect(virtual.totalSize.value).toBe(1000 * 30)
       dispose()
     })
 

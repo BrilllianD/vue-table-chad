@@ -107,6 +107,10 @@ A style binding rather than a stylesheet, because of where the tokens are declar
 `.vt-datatable` itself, so a value set on an ancestor never reaches them and a rule elsewhere has to
 out-specify them. An inline property lands on the right element and wins without `!important`.
 
+In [virtual mode](./virtualization.md) the `rowHeight` prop wins over the token: `DataTable` writes
+`--vtc-row-height` inline on the scroll box from the prop, so a `rowHeight` set in a theme is ignored
+there. Set the prop.
+
 Every field is optional and an absent one is not emitted at all, so a theme sets what it means to
 change and leaves the rest — including the light/dark switch — to the stylesheet. The return value
 is a plain object, so themes compose:

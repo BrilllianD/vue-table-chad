@@ -58,6 +58,8 @@ const props = withDefaults(
      * Identity for an item, which keeps the scroll offset pointing at the same
      * item when the list changes under it. See `UseVirtualRowsOptions.itemKey`
      * — the `v-for` key the caller already writes is usually the right one.
+     * Whether it is set is read once, at setup; a different function later is
+     * honoured, but one added later is not.
      */
     itemKey?: (item: TItem, index: number) => unknown
     /**
@@ -114,9 +116,11 @@ const virtual = useVirtualRows<TItem>(
     overscan: () => props.overscan,
     enabled: () => props.enabled,
     // Forwarded through a lambda rather than by reference, so a caller passing
-    // a different function later is honoured. An item with no key is not an
-    // anchor, which is what a caller passing none at all means.
-    itemKey: (item, index) => props.itemKey?.(item, index),
+    // a different function later is honoured. Only when the prop is set at
+    // setup: an always-present lambda would make the composable install its
+    // anchoring watcher for every body, keyed or not. Presence is therefore
+    // read once; adding an `itemKey` later is not noticed.
+    itemKey: props.itemKey ? (item, index) => props.itemKey?.(item, index) : undefined,
   },
 )
 
@@ -177,12 +181,19 @@ onScopeDispose(() => detach?.())
  * Assigning `scrollTop` fires a scroll event that reports the number just
  * written, so this settles rather than loops.
  */
-watch(virtual.scrollOffset, (offset) => {
-  const box = props.scrollParent
-  if (!box || props.enabled === false) return
-  if (Math.abs(box.scrollTop - offset) < 1) return
-  box.scrollTop = offset
-})
+watch(
+  virtual.scrollOffset,
+  (offset) => {
+    const box = props.scrollParent
+    if (!box || props.enabled === false) return
+    if (Math.abs(box.scrollTop - offset) < 1) return
+    box.scrollTop = offset
+  },
+  // Post-flush: the spacers must be patched first, or the browser clamps the new
+  // `scrollTop` to the old `scrollHeight` and the scroll event that follows
+  // overwrites the correction with the clamped value.
+  { flush: 'post' },
+)
 
 /*
  * The end of the list, announced once per arrival rather than once per scroll.
