@@ -8,6 +8,33 @@ own hardware before reading any delta as a win.
 cursor, grouping, async options — so treat these as the last recorded numbers, not the current
 ones.
 
+## Runner change: vitest 4 to 5 (#85)
+
+Vitest 5 removed the top-level `bench` export, so `bench/measure.ts` wraps the test-context `bench`
+fixture and the call sites are unchanged. Measured at `e9734de` plus that change, one machine, one
+run each (means, ms; the 4.1.12 run shared the machine with another project's tests, the 5.1.2 run
+did not):
+
+| Interaction | vitest 4.1.12 | vitest 5.1.2 |
+| --- | ---: | ---: |
+| `setPage` | 0.0062 | 0.0051 |
+| `setPage`, grouped 2 levels | 0.0920 | 0.0618 |
+| group collapse toggle | 0.0160 | 0.0103 |
+| search keystroke | 0.0075 | 0.0072 |
+| search settling | 30.20 | 28.18 |
+| `toggleSort` on text | 6.94 | 5.19 |
+| selection toggle | 0.0023 | 0.0020 |
+| column resize | 0.1221 | 0.0649 |
+| header band fold | 0.1167 | 0.0650 |
+
+The ms-scale pure-function rows (search settling, `toggleSort`) moved by 7 to 25 percent, inside
+this machine's run-to-run spread (rme up to 17 percent on `toggleSort`); the sub-0.2 ms rows came
+out up to 45 percent lower, which is the one-run, busier-machine caveat above more than a runner
+effect, and no row moved the wrong way. The `Now` column above still stands: no row crossed an order
+of magnitude. Vitest 5 samples longer than 4 did: `pnpm bench` takes about 6 to 7 minutes instead
+of about 4, and prints no result tables unless run with `--reporter=verbose`. It also warns that the
+100k global search reads module export getters often enough to add overhead; left as is.
+
 ## What an interaction costs
 
 The load-bearing table. 10k rows, a filter and a sort applied, page size 25.

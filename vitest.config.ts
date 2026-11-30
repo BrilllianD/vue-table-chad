@@ -4,7 +4,7 @@ import { defineConfig, configDefaults } from 'vitest/config'
 import { playwright } from '@vitest/browser-playwright'
 import vue from '@vitejs/plugin-vue'
 
-// Inline projects do not inherit the root `plugins` and `resolve` in vitest 4, so both projects spread this.
+// Inline projects inherit the root config since vitest 5, but the root here holds only projects and the browser project must not pick up the unit one's options, so each project spreads this.
 const shared = {
   plugins: [vue()],
   resolve: {

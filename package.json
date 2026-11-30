@@ -80,8 +80,8 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@vitejs/plugin-vue": "6.0.11",
-    "@vitest/browser": "4.1.12",
-    "@vitest/browser-playwright": "4.1.12",
+    "@vitest/browser": "5.1.2",
+    "@vitest/browser-playwright": "5.1.2",
     "@vue/test-utils": "2.4.11",
     "eslint": "^10.9.1",
     "eslint-plugin-vue": "^10.10.0",
@@ -93,7 +93,7 @@
     "vite": "8.4.0",
     "vite-plugin-dts": "^4.5.4",
     "vitepress": "1.6.4",
-    "vitest": "4.1.12",
+    "vitest": "5.1.2",
     "vue": "3.5.46",
     "vue-eslint-parser": "^10.4.1",
     "vue-tsc": "3.3.14"

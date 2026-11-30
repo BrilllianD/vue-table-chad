@@ -1,4 +1,5 @@
-import { bench, describe } from 'vitest'
+import { describe } from 'vitest'
+import { bench } from './measure'
 import { effectScope, ref, shallowRef } from 'vue'
 import {
   filterRows,
