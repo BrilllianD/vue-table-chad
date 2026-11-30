@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick, shallowRef } from 'vue'
+import { effectScope, nextTick, ref, shallowRef } from 'vue'
 import { useTable, type UseTableOptions } from '../src/core/useTable'
 import { ru } from '../src/locales'
 import type { TableLabels } from '../src/core/labels'
 import { useLocalDataSource } from '../src/core/useLocalDataSource'
 import { useInfiniteDataSource } from '../src/core/useInfiniteDataSource'
 import { useServerDataSource } from '../src/core/useServerDataSource'
-import { useTableState } from '../src/core/useTableState'
+import { createQueryState, useTableState } from '../src/core/useTableState'
 import type { ColumnDef, DataSource } from '../src/core/types'
 import { useRowEditing, type RowChange, type UseRowEditingOptions } from '../src/core/useRowEditing'
 import { valuesFilter } from '../src/core/filters/model'
@@ -668,6 +668,114 @@ describe('useTable across a query-shape change', () => {
     await nextTick()
     expect(result.table.rows.value.map((row) => row.name)).toEqual(['Ada', 'Grace'])
     scope.stop()
+  })
+})
+
+describe('useTable hands back the caller\'s state', () => {
+  function placed() {
+    const state = useTableState({ pageSize: 3 })
+    const { table, dispose } = setup({ state, cellCursor: () => true })
+    return { state, table, dispose }
+  }
+
+  it('returns the very object it was given', () => {
+    const { state, table, dispose } = placed()
+    expect(table.state).toBe(state)
+    dispose()
+  })
+
+  it('carries the cursor on the caller\'s own setPage', async () => {
+    const { state, table, dispose } = placed()
+    await nextTick()
+    table.cellCursor.moveTo({ rowId: people[1]!.id, columnId: 'salary' })
+    const requests = table.cellCursor.focusRequests.value
+
+    state.setPage(2)
+
+    expect(table.cellCursor.position.value).toEqual({ rowId: people[4]!.id, columnId: 'salary' })
+    expect(table.cellCursor.focusRequests.value).toBe(requests + 1)
+    dispose()
+  })
+
+  it('carries the cursor on a page written to a hoisted query', async () => {
+    const external = ref(createQueryState({ pageSize: 3 }))
+    const state = useTableState({ state: external })
+    const { table, dispose } = setup({ state, cellCursor: () => true })
+    await nextTick()
+    table.cellCursor.moveTo({ rowId: people[1]!.id, columnId: 'salary' })
+    const requests = table.cellCursor.focusRequests.value
+
+    external.value = { ...external.value, page: 2 }
+
+    expect(table.cellCursor.position.value).toEqual({ rowId: people[4]!.id, columnId: 'salary' })
+    expect(table.cellCursor.focusRequests.value).toBe(requests + 1)
+    dispose()
+  })
+
+  it('anchors once for a page-size change, from the same offset', async () => {
+    const { state, table, dispose } = placed()
+    await nextTick()
+    table.cellCursor.moveTo({ rowId: people[1]!.id, columnId: 'salary' })
+    state.setPage(2)
+    await nextTick()
+    const requests = table.cellCursor.focusRequests.value
+
+    state.setPageSize(4)
+
+    expect(table.cellCursor.position.value).toEqual({ rowId: people[1]!.id, columnId: 'salary' })
+    expect(table.cellCursor.focusRequests.value).toBe(requests + 1)
+    dispose()
+  })
+
+  describe('stays silent for the implicit changes', () => {
+    it('a filter that resets the page', async () => {
+      const { state, table, dispose } = placed()
+      await nextTick()
+      table.cellCursor.moveTo({ rowId: people[1]!.id, columnId: 'salary' })
+      state.setPage(2)
+      await nextTick()
+      const requests = table.cellCursor.focusRequests.value
+
+      state.setFilter('department', valuesFilter(['Research']))
+      await nextTick()
+
+      expect(table.cellCursor.focusRequests.value).toBe(requests)
+      dispose()
+    })
+
+    it('a sort and a page write in one tick', async () => {
+      const { state, table, dispose } = placed()
+      await nextTick()
+      table.cellCursor.moveTo({ rowId: people[1]!.id, columnId: 'salary' })
+      await nextTick()
+      const requests = table.cellCursor.focusRequests.value
+
+      state.setSort('name', 'asc')
+      state.setPage(2)
+      await nextTick()
+
+      expect(table.cellCursor.focusRequests.value).toBe(requests)
+      dispose()
+    })
+
+    it('virtual mode sizing the page', async () => {
+      const on = shallowRef(false)
+      const { table, dispose } = setup({
+        state: useTableState({ pageSize: 3 }),
+        cellCursor: () => true,
+        virtual: () => on.value,
+      })
+      await nextTick()
+      table.cellCursor.moveTo({ rowId: people[1]!.id, columnId: 'salary' })
+      await nextTick()
+      const requests = table.cellCursor.focusRequests.value
+
+      on.value = true
+      await nextTick()
+
+      expect(table.cellCursor.focusRequests.value).toBe(requests)
+      dispose()
+    })
   })
 })
 

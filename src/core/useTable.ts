@@ -42,7 +42,8 @@ export interface UseTableOptions<TRow> {
    * Leave it out and the table builds a state no source reads, so sorting,
    * filtering, search and paging change the headers but not the rows; it warns
    * in development. To hoist the query into a store or the URL, build the state
-   * yourself with `useTableState({ state: yourRef })` and pass it here.
+   * yourself with `useTableState({ state: yourRef })` and pass it here. It comes
+   * back as `table.state`, the same object.
    */
   state?: TableState
   /** `false` (the default), `true`, or `'single'`. */
@@ -187,6 +188,13 @@ export interface UseTableOptions<TRow> {
  */
 export interface UseTable<TRow> extends TableContext<TRow> {
   /**
+   * The `state` option itself, not a copy.
+   *
+   * Every page and page-size change on it carries the cell cursor, so
+   * `table.state.setPage` and your own `state.setPage` behave the same.
+   */
+  state: TableState
+  /**
    * Always present, unlike the optional fields of the same name on
    * `TableContext`. Those are optional because a context assembled by hand may
    * leave them out; `useTable` builds both every time, and saying so here
@@ -308,12 +316,30 @@ export function useTable<TRow>(
    * `setPageSize` returns early on an unchanged size, which is what stops the
    * `total` dependency here from writing in a loop.
    */
+  let correcting = false
+  /**
+   * Runs a page or size write `useTable` makes itself, which must not move the
+   * cursor. The page watcher below reads the flag, because it cannot tell
+   * those writes from a caller's.
+   */
+  function correct(write: () => void): void {
+    correcting = true
+    try {
+      write()
+    } finally {
+      correcting = false
+    }
+  }
+
   let sizeBeforeVirtual: number | undefined
   watch(
     [() => options.virtual?.() ?? false, () => options.source().total.value],
     ([on, total]) => {
       if (!on) {
-        if (sizeBeforeVirtual !== undefined) state.setPageSize(sizeBeforeVirtual)
+        if (sizeBeforeVirtual !== undefined) {
+          const size = sizeBeforeVirtual
+          correct(() => state.setPageSize(size))
+        }
         sizeBeforeVirtual = undefined
         return
       }
@@ -338,7 +364,7 @@ export function useTable<TRow>(
       // Captured on the way in, not on the way out: by then the page size is
       // the dataset's length and the number the caller chose is gone.
       if (sizeBeforeVirtual === undefined) sizeBeforeVirtual = state.pageSize.value
-      state.setPageSize(total)
+      correct(() => state.setPageSize(total))
       // A server source skips the refetch this resize would cause when its last
       // response already held every row (see useServerDataSource's watch).
     },
@@ -657,58 +683,27 @@ export function useTable<TRow>(
   const cursor = computed(() => (cursorEnabled() ? cellCursor : undefined))
 
   /**
-   * Every explicit page change carries the cursor along: same offset down the
-   * page, same column.
+   * Where the cursor last sat on the screen, recorded the moment it moves.
    *
-   * Paging is reading, and the eye is already at a height on the screen. Left
-   * alone the cursor keeps naming a row this page does not hold, so the ring
-   * vanishes, the tab stop falls back to the first cell and the focused cell is
-   * gone from the document — the caret lands on `<body>`. Re-anchoring is the
-   * same answer the keyboard route already gave; here it covers the pager
-   * control and a programmatic `setPage` as well, because both come through
-   * this pair of writers.
-   *
-   * Wrapping the two writers rather than watching `page` is what keeps the
-   * *implicit* resets out: a new filter, sort or search sends the table back to
-   * page 1 by assigning the field, not by calling `setPage`, and re-anchoring
-   * there would pull the caret out of the search box the user is typing in.
-   *
-   * A no-op write anchors nothing. `setPage` clamps and `setPageSize` returns
-   * early on an unchanged size, so the guard is what the state already decided
-   * rather than a second opinion about it.
-   *
-   * The offset is read *before* the write, because afterwards there is nothing
-   * left to read it from: the cursor's row is on no page and `rowOffset` says
-   * `-1`. `anchorAt` then resolves it whenever the new rows arrive — the same
-   * tick for a local source, some tick later for a server one, which is why
-   * this is not simply a `moveTo` on the line after the write.
-   *
-   * The rendered ids are read before the write for a second reason, and the
-   * offset alone was never enough without them. In that later tick the rows are
-   * *still* the outgoing page: the source has not been asked yet, and with
-   * `keepPreviousData` it goes on rendering that page for the whole fetch. So
-   * the anchor is handed the list it is replacing, and waits for rows that are
-   * not it.
+   * The page watcher below runs *after* the write that turned the page, and by
+   * then a local source already answers for the new page, so `rowOffset` says
+   * `-1` and the outgoing rows are gone from every reactive read. A sync
+   * watcher on the position keeps the answer from before; the post-flush
+   * `rendered` effect further down refreshes it when the rows change under a
+   * still cursor. Returning before reading anything when the cursor is off or
+   * unplaced keeps a cursor-less table from ever asking `getRowId`.
    */
-  function turnPage(write: () => void): void {
-    const page = state.page.value
-    const size = state.pageSize.value
-    /*
-     * A cursor nobody has placed stays unplaced. Turning the page must not give
-     * an untouched table a ring, nor pull the caret into it — and `rowOffset`
-     * is read only past this point, so a table with the cursor switched off
-     * never asks `getRowId` for an identity its rows may not carry.
-     */
-    const placed = cursorEnabled() && cellCursor.position.value !== null
-    const offset = placed ? Math.max(0, cellCursor.rowOffset.value) : 0
-    const columnId = placed ? cellCursor.columnId.value : undefined
-    const replacing = placed ? cellCursor.rowIds.value : undefined
-
-    write()
-    if (state.page.value === page && state.pageSize.value === size) return
-    if (!placed) return
-    cellCursor.anchorAt(offset, columnId, { focus: true, replacing })
-  }
+  let lastPlace: { offset: number; columnId: string; rowIds: readonly RowId[] } | undefined
+  watch(
+    () => cellCursor.position.value,
+    (position) => {
+      if (!cursorEnabled() || position === null) return
+      const offset = cellCursor.rowOffset.value
+      if (offset < 0) return
+      lastPlace = { offset, columnId: position.columnId, rowIds: cellCursor.rowIds.value }
+    },
+    { flush: 'sync' },
+  )
 
   /**
    * Where the cursor sat on the screen at the end of the last render, or
@@ -748,6 +743,7 @@ export function useTable<TRow>(
       // visible with a `-1` would lose the offset the next change wants.
       if (offset < 0 || columnId === undefined) return
       rendered = { offset, columnId, rowIds: cellCursor.rowIds.value }
+      lastPlace = rendered
     },
     { flush: 'post' },
   )
@@ -761,7 +757,7 @@ export function useTable<TRow>(
    * by another name. So the row the cursor names is routinely not on the page
    * that comes back, and left alone the ring vanishes, `tabStop` falls back to
    * the first cell, and the focused cell leaves the document. That is the same
-   * failure `turnPage` exists to prevent, arrived at by a different route, and
+   * failure the page watcher below exists to prevent, arrived at by a different route, and
    * it gets the same answer.
    *
    * Silent — no `focus` flag — and that is not a hedge, it is the rule. These
@@ -786,6 +782,9 @@ export function useTable<TRow>(
    * than as `state.query`, which is what keeps `page` and `pageSize` out of it:
    * an anchor must survive the page turn that created it.
    */
+  const shapeOf = () =>
+    [state.sort.value, state.filters.value, state.globalSearch.value, state.groupBy.value] as const
+  let settledShape = shapeOf()
   watch(
     [
       () => state.sort.value,
@@ -794,12 +793,13 @@ export function useTable<TRow>(
       () => state.groupBy.value,
     ],
     () => {
+      settledShape = shapeOf()
       const keep = cursorEnabled() && cellCursor.position.value !== null ? rendered : undefined
       if (!keep) {
         cellCursor.cancelAnchor()
         return
       }
-      // `replacing` for the reason `turnPage` names it: a server source goes on
+      // `replacing` for the reason the page watcher names it: a server source goes on
       // rendering the outgoing rows for the whole fetch, and they are not an
       // answer to where the cursor belongs in the result that has not landed.
       cellCursor.anchorAt(keep.offset, keep.columnId, { replacing: keep.rowIds })
@@ -808,15 +808,50 @@ export function useTable<TRow>(
   )
 
   /*
-   * The state everyone else sees. A spread rather than a mutation: `options.state`
-   * may be a caller's own object, and rewriting their `setPage` under them is
-   * not this composable's to do.
+   * Every page or page-size change carries the cursor along: same offset down
+   * the page, same column, whichever handle made it — `state.setPage`, the
+   * pager, or a write to a hoisted query ref.
+   *
+   * Paging is reading, and the eye is already at a height on the screen. Left
+   * alone the cursor keeps naming a row this page does not hold, so the ring
+   * vanishes, the tab stop falls back to the first cell and the focused cell is
+   * gone from the document — the caret lands on `<body>`. `focus` because the
+   * person asked for this move; `replacing` because a server source goes on
+   * rendering the outgoing rows for the whole fetch, and `anchorAt` must wait
+   * for rows that are not them.
+   *
+   * Sync, and a watcher rather than a wrapper on the setters, so the caller's
+   * own `state` behaves like the one `useTable` returns — it *is* that object —
+   * and a page written to an external ref is covered too. The price is that it
+   * runs after the write, which is why the offset comes from `lastPlace`.
+   *
+   * Each return keeps an implicit change silent:
+   * - `correcting`: the clamp below and virtual mode's page size are
+   *   `useTable`'s own writes;
+   * - a size change away from page 1: the first half of `setPageSize`, whose
+   *   `page = 1` write follows and anchors once (from page 1 that write is a
+   *   no-op, so this run is the only one);
+   * - a changed sort, filter, search or grouping: the page-1 reset of a new
+   *   query shape, which the shape watcher below owns, silently, so typing in
+   *   the search box keeps the caret;
+   * - no placed cursor: paging must not give an untouched table a ring, nor
+   *   pull the caret into it.
    */
-  const pagedState: TableState = {
-    ...state,
-    setPage: (page) => turnPage(() => state.setPage(page)),
-    setPageSize: (size) => turnPage(() => state.setPageSize(size)),
-  }
+  watch(
+    [() => state.page.value, () => state.pageSize.value],
+    ([page, size], [, previousSize]) => {
+      if (correcting) return
+      if (size !== previousSize && page !== 1) return
+      const shape = shapeOf()
+      if (shape.some((field, i) => field !== settledShape[i])) return
+      if (!cursorEnabled() || cellCursor.position.value === null) return
+      cellCursor.anchorAt(lastPlace?.offset ?? 0, lastPlace?.columnId ?? cellCursor.columnId.value, {
+        focus: true,
+        replacing: lastPlace?.rowIds,
+      })
+    },
+    { flush: 'sync' },
+  )
 
   const pagination = usePagination(
     () => state.page.value,
@@ -828,14 +863,14 @@ export function useTable<TRow>(
         ? Math.max(1, options.source().total.value)
         : state.pageSize.value,
     () => options.source().total.value,
-    { siblingCount: () => options.siblingCount?.(), onChange: pagedState.setPage },
+    { siblingCount: () => options.siblingCount?.(), onChange: state.setPage },
   )
 
   /*
    * The pager clamps only what it displays and the local source only its slice,
    * so a restored or refreshed page past the end of a shrunken server result
    * used to ask for a page that does not exist and render nothing under
-   * "21-25 of 25". Written to the raw `state`, not `pagedState`: this is an
+   * "21-25 of 25". Written inside `correct`: this is an
    * implicit correction, like the page-1 reset on a new filter, and must not
    * re-anchor the cursor. `total > 0` because a server source reports 0 before
    * its first answer and after a failure, which is "unknown", not "one page".
@@ -844,7 +879,7 @@ export function useTable<TRow>(
   watch(
     [() => state.page.value, pagination.pageCount, () => options.source().total.value],
     ([page, count, total]) => {
-      if (total > 0 && page > count) state.setPage(count)
+      if (total > 0 && page > count) correct(() => state.setPage(count))
     },
     { immediate: true },
   )
@@ -877,7 +912,7 @@ export function useTable<TRow>(
 
   return {
     labels,
-    state: pagedState,
+    state,
     columns,
     // A getter, so swapping the source (local ⇄ server) reaches everyone holding
     // the context rather than only the pieces that read it reactively.

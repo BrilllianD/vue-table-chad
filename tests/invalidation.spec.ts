@@ -992,6 +992,41 @@ describe('what an interaction is allowed to recompute', () => {
     h.stop()
   })
 
+  it('a page turn on the caller\'s state carries the cursor and redoes nothing', () => {
+    const scope = effectScope()
+    const h = scope.run(() => {
+      const state = useTableState({ pageSize: 25 })
+      const source = useLocalDataSource<Employee>(rows, employeeColumns, () => state.query.value, {
+        debounceMs: 0,
+      })
+      const table = useTable<Employee>({
+        columns: () => employeeColumns,
+        source: () => source,
+        state,
+        cellCursor: () => true,
+      })
+      return { state, source, table }
+    })!
+    h.table.rows.value
+    h.table.displayRows.value
+    h.table.cellCursor.moveTo({ rowId: h.table.rows.value[2]!.id, columnId: 'salary' })
+    reset()
+
+    h.state.setPage(2)
+    h.table.rows.value
+    h.table.displayRows.value
+
+    expect(counters.filter).toBe(0)
+    expect(counters.sort).toBe(0)
+    expect(counters.count).toBe(0)
+    expect(counters.aggregate).toBe(0)
+    expect(h.table.cellCursor.position.value).toEqual({
+      rowId: h.table.rows.value[2]!.id,
+      columnId: 'salary',
+    })
+    scope.stop()
+  })
+
   it('a cursor clamped at the edge writes no state at all', () => {
     const h = harness()
     h.cursor.moveTo({ rowId: h.source.rows.value[0]!.id, columnId: 'name' })

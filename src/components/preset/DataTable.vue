@@ -663,9 +663,9 @@ const extraColumns = computed(() => (leadingColumn.value ? 1 : 0) + (actionsColu
  * the top would make every page turn cost a second gesture to get back to it.
  *
  * Turning the page is all this does. Carrying the cursor across belongs to
- * `useTable`, which wraps `setPage` and `setPageSize` so the pager control and
- * a programmatic page change restore the cursor the same way this gesture does
- * — one answer to "the page was replaced", rather than one per route in.
+ * `useTable`, which watches the page and page size so every route in — the
+ * pager control, a programmatic page change, this gesture — restores the
+ * cursor the same way: one answer to "the page was replaced".
  *
  * A clamped page change moves nothing at all: `pagination.go` refuses to step
  * past either end, so `setPage` is never reached and there is nothing to

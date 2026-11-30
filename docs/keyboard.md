@@ -147,7 +147,8 @@ and a page turn that cannot happen moves nothing at all. It works whether or not
 rendered: a keyboard route that only exists when a control is on screen is not a keyboard route.
 
 **Every** page change does this, not only the keyboard one. A click on the pager, a new page size,
-and a `setPage` from your own code all restore the cursor the same way, and the focus follows it
+and a `setPage` from your own code (on the `state` you passed, which is `table.state`, or as a page
+written to a hoisted query) all restore the cursor the same way, and the focus follows it
 onto the new cell — the cell the caret was on has left the document, and leaving the focus behind
 strands a keyboard user on `<body>`.
 
