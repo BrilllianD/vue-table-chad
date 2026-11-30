@@ -73,6 +73,14 @@ would let a bare CSS import there be tree-shaken away, silently shipping an unst
   (the custom property, so the nested `.vt-select-panel` and `.vt-drag-ghost` rules resolve to it too)
   with the table's computed family, read on open. It is the one value taken from computed style rather
   than from a prop, because the family's source is the page, not the table.
+- **Inline theme overrides reach `.vt-portal` through `portalTheme.ts`.** `DataTable` publishes a
+  reader of its frame's own `style`; each teleporting panel binds `usePortalStyle`, which copies every
+  `THEME_TOKENS` property set inline there, read on open. A stylesheet rule on `.vt-datatable` is not
+  forwarded: computed style cannot tell it from the palette, and copying the palette would freeze the
+  media query into the panel.
+- **The stylesheet reads seven `--vtc-` names it never declares.** They are the per-element channels
+  components write inline, listed in `tests/theme.spec.ts` `ELEMENT_CHANNELS` and in
+  `docs/styling.md`; they are not tokens, and are not forwarded to `.vt-portal`.
 - **A palette preset is nine literals, and `styles/themes/` is the third partition.** Everything else
   colour-valued derives from `--vtc-bg`, `--vtc-header-bg`, `--vtc-text`, `--vtc-text-muted`,
   `--vtc-border`, `--vtc-border-strong`, `--vtc-accent`, `--vtc-accent-contrast` and `--vtc-danger`,
@@ -80,6 +88,10 @@ would let a bare CSS import there be tree-shaken away, silently shipping an unst
   demo's hand-copied palettes made. `tests/presetStyles.spec.ts` cannot see the directory;
   `tests/themePresets.spec.ts` holds it to the nine, to both selector forms, and to contrast floors,
   which is the check that caught five palettes whose own accent carries no foreground.
+  A preset also states `color-scheme`, `light` or `dark`, which names the palette for native
+  controls rather than painting with it. Every preset states it, light ones included, because the
+  dark blocks in `tokens.css` set it too and a preset outranks only what it restates;
+  `tests/themePresets.spec.ts` checks it against the preset's own `--vtc-bg`.
 - **`data-vtc-theme` is a separate attribute from `data-theme`, and is read from an ancestor.** The
   prop's value space is closed and `tokens.css` is written around it, so a third value there would
   leave the dark media query applying underneath a named palette. The ancestor form is what reaches
