@@ -364,6 +364,42 @@ describe('DataTable column drag-and-drop', () => {
     wrapper.unmount()
   })
 
+  it('puts no aria-sort and no extra tab stop on a grouped column', async () => {
+    const columns = personColumns.map((c) =>
+      c.id === 'department' ? { ...c, sortable: false, filterable: false } : c,
+    )
+    const Host = defineComponent({
+      setup() {
+        const state = useTableState({ pageSize: 3, initialGroupBy: ['department'] })
+        const source = useLocalDataSource<Person>(people, columns, state.query)
+        return () => h(DataTable as never, { columns, source, state })
+      },
+    })
+    const wrapper = mount(Host, { attachTo: document.body })
+    const th = headerFor(wrapper as never, 'department')
+    expect(th.attributes('data-grouped')).toBe('true')
+    expect(th.attributes('aria-sort')).toBeUndefined()
+    expect(th.attributes('tabindex')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('ignores a keydown that something already handled', async () => {
+    const wrapper = mountTable()
+    const th = headerFor(wrapper, 'name')
+    const event = new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    event.preventDefault()
+    th.element.dispatchEvent(event)
+    await nextTick()
+
+    expect(headerIds(wrapper)).toEqual(['name', 'department', 'salary', 'hiredAt', 'active'])
+    wrapper.unmount()
+  })
+
   it('leaves Alt+Arrow typed into a field inside a header alone', async () => {
     const wrapper = mountTable()
     const th = headerFor(wrapper, 'name')

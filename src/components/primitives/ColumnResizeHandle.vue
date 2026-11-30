@@ -17,10 +17,14 @@ const props = defineProps<{
    * the header cell's measured width instead.
    */
   width?: number
+  /**
+   * The floor the handle clamps to. Inside a table it narrows the column's own
+   * `minWidth`: the larger of the two applies.
+   */
   minWidth?: number
   /**
-   * The ceiling the handle clamps to when no table context knows the column.
-   * Inside a table the column's own `maxWidth` wins out only when this is left off.
+   * The ceiling the handle clamps to. Inside a table it narrows the column's own
+   * `maxWidth`: the smaller of the two applies.
    */
   maxWidth?: number
 }>()
@@ -40,8 +44,17 @@ const column = computed(() =>
   context?.columns.all.value.find((candidate) => candidate.id === props.columnId),
 )
 // 60 mirrors MIN_WIDTH in core/useColumns.ts, the floor `setWidth` applies.
-const min = computed(() => props.minWidth ?? column.value?.minWidth ?? 60)
-const max = computed(() => props.maxWidth ?? column.value?.maxWidth)
+// A prop only ever narrows the column's own bounds, so `apply` clamps to the
+// same numbers `aria-valuemin` and `aria-valuemax` announce.
+const min = computed(() =>
+  column.value
+    ? Math.max(props.minWidth ?? 0, column.value.minWidth ?? 60)
+    : (props.minWidth ?? 60),
+)
+const max = computed(() => {
+  const bounds = [props.maxWidth, column.value?.maxWidth].filter((n) => n !== undefined)
+  return bounds.length > 0 ? Math.min(...bounds) : undefined
+})
 // ARIA requires a value on a focusable separator. A flex column has no
 // resolved width, so it has none to announce.
 const valueNow = computed(() => {
@@ -71,7 +84,7 @@ function apply(width: number): void {
   // to both bounds, and a caller mirroring widths must agree with the layout.
   let next = Math.min(Math.max(Math.round(width), min.value), max.value ?? Infinity)
   if (context) {
-    context.columns.setWidth(props.columnId, width)
+    context.columns.setWidth(props.columnId, next)
     const stored = context.columns.layout.value.widths[props.columnId]
     if (typeof stored === 'number') next = stored
   }

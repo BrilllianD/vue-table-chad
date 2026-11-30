@@ -169,6 +169,10 @@ const contentColumns = computed<ResolvedColumn<TRow>[]>((previous) => {
  * the value and text, so this re-runs one comparison per row rather than
  * rows x columns formatters per pointermove. Not cached per cell: a hit would
  * skip a `format` call and drop any reactive dependency the formatter reads.
+ *
+ * A cache hit hands the context the previous column object. The default context
+ * reads only `accessor` and `format`; a hand-built one reading other fields
+ * would see the old def.
  */
 const resolved = computed(() =>
   contentColumns.value.map((column) => {

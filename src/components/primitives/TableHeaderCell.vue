@@ -250,7 +250,11 @@ function onKeydown(event: KeyboardEvent): void {
             ? 'descending'
             : 'none'
     "
-    :tabindex="draggable && column.sortable === false && column.filterable === false ? 0 : undefined"
+    :tabindex="
+      draggable && action !== 'group' && column.sortable === false && column.filterable === false
+        ? 0
+        : undefined
+    "
     @click="onClick"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"

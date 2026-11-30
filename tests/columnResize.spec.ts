@@ -3,6 +3,7 @@ import { defineComponent, h } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import DataTable from '../src/components/preset/DataTable.vue'
 import ColumnResizeHandle from '../src/components/primitives/ColumnResizeHandle.vue'
+import { TableContextKey } from '../src/core/context'
 import { useLocalDataSource } from '../src/core/useLocalDataSource'
 import { useTableState } from '../src/core/useTableState'
 import { people, personColumns, type Person } from './fixtures'
@@ -90,12 +91,14 @@ describe('column resize handle', () => {
     el.dispatchEvent(pointerEvent('pointerdown', { buttons: 1 }))
     el.dispatchEvent(pointerEvent('lostpointercapture'))
     el.dispatchEvent(pointerEvent('pointermove', { clientX: 100, buttons: 1 }))
+    await wrapper.vm.$nextTick()
     expect(widthOf(wrapper)).toContain('width: 200px')
     expect(handleOf(wrapper, 'name').emitted('resize')).toBeUndefined()
 
     el.dispatchEvent(pointerEvent('pointerdown', { buttons: 1 }))
     el.dispatchEvent(pointerEvent('pointermove', { clientX: 50, buttons: 0 }))
     el.dispatchEvent(pointerEvent('pointermove', { clientX: 100, buttons: 1 }))
+    await wrapper.vm.$nextTick()
     expect(widthOf(wrapper)).toContain('width: 200px')
     expect(handleOf(wrapper, 'name').emitted('resize')).toBeUndefined()
     wrapper.unmount()
@@ -117,6 +120,32 @@ describe('column resize handle', () => {
     const wrapper = mount(ColumnResizeHandle, { props: { columnId: 'x', width: 120 } })
     await wrapper.trigger('dblclick')
     expect(wrapper.emitted('reset')).toEqual([['x']])
+  })
+
+  it('a prop bound narrows the column bounds inside a table', async () => {
+    const wrapper = mountTable()
+    // The preset's own handle passes no prop bounds, so mount one against the same context.
+    const context = (handleOf(wrapper, 'name').vm.$ as unknown as { provides: Record<symbol, unknown> })
+      .provides[TableContextKey as unknown as symbol]
+    const handle = mount(ColumnResizeHandle, {
+      props: { columnId: 'name', minWidth: 150, maxWidth: 250 },
+      global: { provide: { [TableContextKey as unknown as symbol]: context } },
+    })
+    handle.element.setPointerCapture = vi.fn()
+    handle.element.releasePointerCapture = vi.fn()
+    expect(handle.attributes('aria-valuemin')).toBe('150')
+    expect(handle.attributes('aria-valuemax')).toBe('250')
+
+    handle.element.dispatchEvent(pointerEvent('pointerdown', { clientX: 0, buttons: 1 }))
+    handle.element.dispatchEvent(pointerEvent('pointermove', { clientX: -500, buttons: 1 }))
+    await wrapper.vm.$nextTick()
+    expect(widthOf(wrapper)).toContain('width: 150px')
+    expect(handle.emitted('resize')!.at(-1)).toEqual(['name', 150])
+    handle.element.dispatchEvent(pointerEvent('pointermove', { clientX: 500, buttons: 1 }))
+    await wrapper.vm.$nextTick()
+    expect(widthOf(wrapper)).toContain('width: 250px')
+    handle.unmount()
+    wrapper.unmount()
   })
 
   it('carries aria-valuenow, min and max', () => {
