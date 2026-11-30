@@ -211,7 +211,10 @@ theme and column-width decisions live in `src/components/preset/CLAUDE.md`, the 
 ## Verification
 
 **Per push, by CI** — `bitbucket-pipelines.yml` is the list, and all of it gates except one step:
-`pnpm bench` on a shared runner is a trend to read rather than a threshold to fail.
+`pnpm bench` on a shared runner is a trend to read rather than a threshold to fail. The same step
+also builds the site (`pnpm build:site`) and the standalone page (`pnpm build:docs`), so a branch
+that breaks either is red before Pages publishes it — about a minute per pipeline, bought on
+purpose; publishing itself stays on GitHub and ungated.
 
 **Per task, locally**
 - `pnpm test`, `pnpm typecheck` and `pnpm lint` — the same CI gates, before the commit rather than
