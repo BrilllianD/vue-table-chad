@@ -13,6 +13,7 @@ Releases up to 0.6.0 are described in their `Release version` commits
 - Fix: `useInfiniteDataSource` starts the list over when its `pageSize` changes instead of fetching overlapping offsets, ends the list on an empty page even when `total` says more, and cancels an in-flight page when the query changes so a late append cannot skip pages of the new query; it declares the new optional `DataSource.ownsPaging`, so `useTable` gives it a one-page pager without `virtual`. (#25)
 - Added: a server or infinite fetcher can return `groups`, whole-group counts by group path, and under `groupMode: 'server'` a band's `totalCount` reports them instead of the rows on the page; the new `GroupCount` type describes one entry; `DataSource.groupCounts` may now return `undefined`, and the server and infinite sources now provide it. (#47)
 - Added: `DataSource` declares an optional `filteredRows`, so a hand-rolled source holding every row gets cross-page `selectedRows` and a full export without matching an undeclared field. (#47)
+- Fix: a nested header band no longer merges across a shallower column after a reorder; a folded band keeps a column the user has not hidden on screen, and the column menu never hides the last column on screen; a column added after a layout was saved keeps its declared neighbour instead of landing at the end; a restored width respects the column's min and max; a layout change made as the table unmounts is saved; regrouping by another column no longer carries folded bands over to the new column's same-named values. (#27)
 
 ## 0.7.1
 

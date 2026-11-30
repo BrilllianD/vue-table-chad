@@ -68,6 +68,17 @@ export function groupPathKey(path: readonly FilterValue[]): string {
 }
 
 /**
+ * How many levels deep a band key is: `0` for `ROOT_GROUP_KEY`, otherwise the
+ * number of values `groupPathKey` joined.
+ *
+ * Inverts `groupPathKey`'s join, so it relies on the same assumption stated at
+ * `KEY_SEPARATOR`: no `facetKey` contains U+001F.
+ */
+export function groupKeyDepth(key: string): number {
+  return key === ROOT_GROUP_KEY ? 0 : key.split(KEY_SEPARATOR).length
+}
+
+/**
  * The sort a grouped table actually needs: the grouped columns first, in
  * grouping order, then whatever the user sorted by.
  *

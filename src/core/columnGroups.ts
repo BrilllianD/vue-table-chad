@@ -219,8 +219,13 @@ export function buildHeaderRows<TRow>(
       const path = paths[index]!
 
       // A column shallower than this row has already been emitted above, with a
-      // rowspan that carries it down through here. Nothing to place.
-      if (path.length < level) continue
+      // rowspan that carries it down through here. Nothing to place, and it
+      // occupies this slot, so a run of one band cannot continue across it:
+      // merging the members on either side would colspan over the skipped cell.
+      if (path.length < level) {
+        open = undefined
+        continue
+      }
 
       if (path.length === level) {
         open = undefined

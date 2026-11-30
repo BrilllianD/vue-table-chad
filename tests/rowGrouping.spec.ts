@@ -259,6 +259,48 @@ describe('useRowGrouping', () => {
     return { scope, ids, grouping }
   }
 
+  describe('regrouping', () => {
+    // `Engineering`-style collision: a department value that is also another column's value.
+    const rows = [
+      { id: 1, name: 'Sales', department: 'Sales', salary: 1, hiredAt: '2020-01-01', active: true },
+      { id: 2, name: 'Ops', department: 'Sales', salary: 2, hiredAt: '2020-01-01', active: false },
+      { id: 3, name: 'Ops', department: 'Ops', salary: 3, hiredAt: '2020-01-01', active: true },
+    ] as unknown as Person[]
+
+    function grouped(groupBy: string[]) {
+      const scope = effectScope()
+      const ids = ref(groupBy)
+      const grouping = scope.run(() =>
+        useRowGrouping<Person>(rows, personColumns, { groupBy: () => ids.value }),
+      )!
+      return { scope, ids, grouping }
+    }
+
+    it('does not carry a folded band over to another column with a same-named value', () => {
+      const { scope, ids, grouping } = grouped(['department'])
+      const sales = grouping.groups.value.find((group) => group.value === 'Sales')!
+      grouping.toggle(sales.key, true)
+      expect(grouping.isCollapsed(sales.key)).toBe(true)
+
+      ids.value = ['name']
+      const same = grouping.groups.value.find((group) => group.value === 'Sales')!
+      expect(same.key).toBe(sales.key)
+      expect(grouping.isCollapsed(same.key)).toBe(false)
+      expect(grouping.displayRows.value.some((item) => item.kind === 'row' && item.row === rows[0])).toBe(true)
+      scope.stop()
+    })
+
+    it('keeps a fold while the levels above a new level still group the same way', () => {
+      const { scope, ids, grouping } = grouped(['department'])
+      const sales = grouping.groups.value.find((group) => group.value === 'Sales')!
+      grouping.toggle(sales.key, true)
+
+      ids.value = ['department', 'active']
+      expect(grouping.isCollapsed(sales.key)).toBe(true)
+      scope.stop()
+    })
+  })
+
   it('is a plain row list until something is grouped', () => {
     const { scope, ids, grouping } = setup([])
     expect(grouping.isGrouped.value).toBe(false)

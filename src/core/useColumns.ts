@@ -1,4 +1,4 @@
-import { computed, ref, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { toValue } from 'vue'
 import type { ColumnDef, ColumnGroupDef, PinSide, ResolvedColumn, SortDirection } from './types'
 import { columnBandEdges, columnGroupPaths, type BandEdge } from './columnGroups'
@@ -230,7 +230,23 @@ export function useColumns<TRow>(
   if (storage) {
     // Batched (default flush), so a resize drag writes once per tick rather
     // than once per pointermove.
-    watch(layout, (value) => writeColumnLayout(value, storage), { deep: true })
+    // Tracked so a scope stopped before the batched job runs can still write
+    // what that job would have: stopping disposes a queued watcher.
+    let written = JSON.stringify(layout.value)
+    watch(
+      layout,
+      (value) => {
+        writeColumnLayout(value, storage)
+        written = JSON.stringify(value)
+      },
+      { deep: true },
+    )
+    // Not `flush: 'sync'`, which would write per pointermove during a resize drag.
+    if (getCurrentScope()) {
+      onScopeDispose(() => {
+        if (JSON.stringify(layout.value) !== written) writeColumnLayout(layout.value, storage)
+      })
+    }
   }
 
   const source = computed(() => toValue(columns))
@@ -273,9 +289,18 @@ export function useColumns<TRow>(
       }
     }
     // Columns added after the order was captured keep their declared position
-    // relative to what is left, rather than vanishing.
+    // relative to what is left, rather than vanishing: each lands right after
+    // its nearest declared predecessor the saved order placed, or first when
+    // it has none.
+    if (byId.size === 0) return result
+    let insertAt = 0
     for (const column of defs) {
-      if (byId.has(column.id)) result.push(column)
+      if (byId.has(column.id)) {
+        result.splice(insertAt, 0, column)
+        insertAt += 1
+      } else {
+        insertAt = result.indexOf(column) + 1
+      }
     }
     return result
   })
@@ -297,14 +322,18 @@ export function useColumns<TRow>(
    * hideable is the row's identity, and a band is no more entitled to take it
    * away than the column menu is.
    *
-   * Depends on `collapsedGroups` and the declared columns, never on `hidden`,
-   * `order`, `widths` or `pinned`. Resizing a column therefore cannot make this
+   * Depends on `collapsedGroups`, `hidden` and the declared columns, never on
+   * `order`, `widths` or `pinned`. Hiding is a deliberate user action, not a
+   * drag, so reading it is cheap; resizing a column still cannot make this
    * recompute, which is what keeps a drag off the O(columns) path entirely.
+   * `hidden` matters because a band whose kept column the user hid would
+   * otherwise show nothing at all.
    */
   const collapsedColumnIds = computed<Set<string>>(() => {
     const folded = layout.value.collapsedGroups
     const result = new Set<string>()
     if (folded.length === 0) return result
+    const hidden = new Set(layout.value.hidden)
 
     const paths = groupPaths.value
     const byId = new Map((groupDefs.value ?? []).map((group) => [group.id, group]))
@@ -321,13 +350,19 @@ export function useColumns<TRow>(
       const requested = declared === undefined ? [] : [declared].flat()
       // Declared order, not display order, so dragging a column about cannot
       // change which one a folded band shows.
+      // A hidden column cannot be the one left standing: the band would show
+      // nothing, header cell and caret included.
       const keep = new Set(
-        requested.filter((id) => members.some((member) => member.id === id)),
+        requested.filter((id) => members.some((member) => member.id === id) && !hidden.has(id)),
       )
-      // A `collapseTo` naming nothing in the band would fold it out of
-      // existence. Falling back to the first member keeps the promise that a
-      // band always leaves one column standing.
-      if (keep.size === 0) keep.add(members[0]!.id)
+      // A `collapseTo` naming nothing usable would fold the band out of
+      // existence. Falling back to the first member the user has not hidden
+      // keeps the promise that a band leaves one column standing; when every
+      // member is hidden the user asked for that, so nothing is kept.
+      if (keep.size === 0) {
+        const first = members.find((member) => !hidden.has(member.id))
+        if (first) keep.add(first.id)
+      }
 
       for (const member of members) {
         if (keep.has(member.id) || member.hideable === false) continue
@@ -350,7 +385,8 @@ export function useColumns<TRow>(
    */
   function resolvedWidthOf(column: ColumnDef<TRow>, pinned: PinSide | false): number | undefined {
     const stored = layout.value.widths[column.id]
-    if (stored !== undefined) return stored
+    // Clamped like `setWidth`, so a min/max tightened since the save still holds.
+    if (stored !== undefined) return clampWidth(column, stored)
     if (column.width !== undefined) return column.width
     if (column.flex && !pinned) return undefined
     const measured = autoWidths.value[column.id]

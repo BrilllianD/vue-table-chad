@@ -236,6 +236,17 @@ describe('buildHeaderRows', () => {
     expect(shape(rows[1]!)).toEqual(['detail-l:1', 'detail-r:1'])
   })
 
+  it('does not merge a nested band across a shallower column', () => {
+    const groups: ColumnGroupDef[] = [{ id: 'outer' }, { id: 'inner', parent: 'outer' }] as ColumnGroupDef[]
+    const rows = buildHeaderRows(
+      [resolved('a', 'inner'), resolved('x'), resolved('b', 'inner')],
+      groups,
+    )
+
+    expect(shape(rows[0]!)).toEqual(['outer:1', 'x^3', 'outer:1'])
+    expect(shape(rows[1]!)).toEqual(['inner:1', 'inner:1'])
+  })
+
   it('gives every row the same column count once spans are counted', () => {
     const columns = groupedPersonColumns.map((column) => resolved(column.id, column.group))
     const rows = buildHeaderRows(columns, personColumnGroups)

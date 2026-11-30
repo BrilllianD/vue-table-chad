@@ -219,6 +219,74 @@ describe('useColumns persistence', () => {
   })
 })
 
+describe('useColumns layout restore', () => {
+  it('puts a column added after the order was saved at its declared place', () => {
+    const storage = memoryStorage({ [KEY]: JSON.stringify({ order: ['department', 'salary'] }) })
+    const { columns, dispose } = setup({ storage: { key: KEY, storage } })
+    // `name` is declared first and unsaved: first. `hiredAt` and `active`
+    // follow their declared predecessor `salary`.
+    expect(columns.all.value.map((column) => column.id)).toEqual([
+      'name',
+      'department',
+      'salary',
+      'hiredAt',
+      'active',
+    ])
+    dispose()
+  })
+
+  it('lands a new column after its declared predecessor even when neighbours were swapped', () => {
+    const storage = memoryStorage({
+      [KEY]: JSON.stringify({ order: ['salary', 'department', 'active', 'hiredAt'] }),
+    })
+    const { columns, dispose } = setup({ storage: { key: KEY, storage } })
+    // `name` has no predecessor: first.
+    expect(columns.all.value.map((column) => column.id)).toEqual([
+      'name',
+      'salary',
+      'department',
+      'active',
+      'hiredAt',
+    ])
+    dispose()
+  })
+
+  it('clamps a restored width to the column minWidth and maxWidth', () => {
+    const defs = personColumns.map((column) =>
+      column.id === 'name'
+        ? { ...column, minWidth: 120 }
+        : column.id === 'salary'
+          ? { ...column, maxWidth: 200 }
+          : column,
+    )
+    const storage = memoryStorage({
+      [KEY]: JSON.stringify({ widths: { name: 70, salary: 500 } }),
+    })
+    const scope = effectScope()
+    const columns = scope.run(() => useColumns<Person>(defs, { storage: { key: KEY, storage } }))!
+    const width = (id: string) => columns.all.value.find((column) => column.id === id)?.resolvedWidth
+    expect(width('name')).toBe(120)
+    expect(width('salary')).toBe(200)
+    scope.stop()
+  })
+
+  it('saves a layout change made in the tick the scope stops', () => {
+    const storage = memoryStorage()
+    const { columns, dispose } = setup({ storage: { key: KEY, storage } })
+    columns.toggleVisibility('department', false)
+    dispose()
+    expect((saved(storage) as { hidden: string[] }).hidden).toEqual(['department'])
+  })
+
+  it('writes nothing on stop when the layout is unchanged', () => {
+    const storage = memoryStorage()
+    const setItem = vi.spyOn(storage, 'setItem')
+    const { dispose } = setup({ storage: { key: KEY, storage } })
+    dispose()
+    expect(setItem).not.toHaveBeenCalled()
+  })
+})
+
 describe('DataTable storage-key', () => {
   function mountTable(props: Record<string, unknown> = {}) {
     const Host = defineComponent({

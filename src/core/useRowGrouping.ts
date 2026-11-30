@@ -1,6 +1,6 @@
-import { computed, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { computed, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import type { AggregateResult, ColumnDef, DisplayRow, RowGroup, SortRule } from './types'
-import { ROOT_GROUP_KEY, buildGroupTree, flattenTree, groupKeysOf, groupSortRules } from './grouping'
+import { ROOT_GROUP_KEY, buildGroupTree, flattenTree, groupKeyDepth, groupKeysOf, groupSortRules } from './grouping'
 import { aggregateRow } from './aggregation'
 import { sortRows } from './sorting'
 
@@ -64,7 +64,12 @@ export interface UseRowGrouping<TRow> {
   /** Just the group headers, in display order. */
   groups: ComputedRef<RowGroup<TRow>[]>
   isGrouped: ComputedRef<boolean>
-  /** Collapsed group keys. Writable, so collapse state can be hoisted or saved. */
+  /**
+   * Collapsed group keys. Writable, so collapse state can be hoisted or saved.
+   *
+   * Changing `groupBy` drops the keys below the first changed level, since they
+   * name other columns' values now. Restore a saved list after setting `groupBy`.
+   */
   collapsed: Ref<string[]>
 
   isCollapsed: (key: string) => boolean
@@ -115,6 +120,24 @@ export function useRowGrouping<TRow>(
   // the exceptions to the default, either way round.
   const collapsed = ref<string[]>([...(options.initialCollapsed ?? [])])
   const inverted = ref(options.collapsedByDefault ?? false)
+
+  // A key holds values, not columns: `dept=Engineering` and `team=Engineering`
+  // are the same string. A key of depth d still names the same bands while
+  // levels 1..d group by the same columns, so only deeper keys are dropped
+  // (`['dept']` to `['dept','team']` keeps the fold; `['dept']` to `['team']`
+  // drops it). Sync, so a read of `displayRows` right after never sees it stale.
+  watch(
+    groupBy,
+    (next, prev) => {
+      let common = 0
+      while (common < next.length && common < prev.length && next[common] === prev[common]) {
+        common += 1
+      }
+      const kept = collapsed.value.filter((key) => groupKeyDepth(key) <= common)
+      if (kept.length !== collapsed.value.length) collapsed.value = kept
+    },
+    { flush: 'sync' },
+  )
 
   function isCollapsed(key: string): boolean {
     return collapsed.value.includes(key) !== inverted.value

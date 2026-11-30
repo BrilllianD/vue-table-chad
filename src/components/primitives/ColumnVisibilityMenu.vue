@@ -41,14 +41,20 @@ const themeAttribute = computed(() =>
 const fontStyle = usePortalFontStyle(() => open.value)
 
 const columns = computed(() => context.columns.all.value)
-/** Never let the user hide the last visible column. */
-const visibleCount = computed(() => columns.value.filter((column) => column.visible).length)
+/**
+ * Never let the user hide the last column on screen. A column folded away by a
+ * band is visible but not on screen, so it does not count.
+ */
+const visibleCount = computed(
+  () => columns.value.filter((column) => column.visible && !column.collapsed).length,
+)
 
 function canHide(columnId: string): boolean {
   const column = columns.value.find((entry) => entry.id === columnId)
   if (!column) return false
   if (column.hideable === false) return false
-  return !(column.visible && visibleCount.value <= 1)
+  // A folded-away column stays hideable: hiding it removes nothing from screen.
+  return !(column.visible && !column.collapsed && visibleCount.value <= 1)
 }
 
 async function move(event: MouseEvent, columnId: string, delta: number): Promise<void> {
