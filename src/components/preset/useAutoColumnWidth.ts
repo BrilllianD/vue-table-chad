@@ -36,7 +36,8 @@ export interface AutoColumnWidthOptions<TRow> {
  * a header cell's width *is* the column's — the widest of the header and every
  * rendered body cell.
  *
- * It costs one forced layout, on mount and on the first render that has rows.
+ * It costs one forced layout, on mount, on the first render that has rows, on a
+ * newly shown undeclared column and on `remeasure` — never on a row-count change.
  */
 function probe(box: HTMLElement): Record<string, number> {
   const table = box.querySelector<HTMLTableElement>('.vt-table')
@@ -62,22 +63,29 @@ function probe(box: HTMLElement): Record<string, number> {
  * Not on scroll, not on a page turn, not on a filter: `setAutoWidths` writes
  * each id once, and re-running with a different window on screen is exactly how
  * a column ends up a different width depending on where you had scrolled to.
- * The trigger is instead "some visible column has no width yet, and there are
- * rows to measure it against" — which is the mount for a table with data, and
- * the first render with rows for one whose source is still loading. A
+ * The trigger is instead "some visible column has never been measured, and
+ * there are rows to measure it against" — which is the mount for a table with
+ * data, and the first render with rows for one whose source is still loading.
+ * The row count itself is watched only as "is it above zero", so a filter or a
+ * short last page does not force a layout whose result would be discarded. A
  * header-only table is left alone deliberately: measuring it would cache the
  * header's width as the column's before a single cell had been seen.
  */
 export function useAutoColumnWidth<TRow>(options: AutoColumnWidthOptions<TRow>): {
   remeasure: () => void
 } {
+  // The ids the probe has returned a usable width for. A plain Set, not reactive
+  // state: it is read only inside the watch source below, which re-runs when
+  // `visible` moves, and `setAutoWidths` (which a measurement ends in) moves it.
+  const measured = new Set<string>()
+
   function unmeasured(): string {
     const columns = options.columns()
     if (!columns) return ''
     // The ids still waiting on a number, as a string: a fresh array would be a
     // new value every evaluation and this watcher would run on every render.
     return columns.visible.value
-      .filter((column) => column.width === undefined && !column.flex)
+      .filter((column) => column.width === undefined && !column.flex && !measured.has(column.id))
       .map((column) => column.id)
       .join(',')
   }
@@ -86,21 +94,26 @@ export function useAutoColumnWidth<TRow>(options: AutoColumnWidthOptions<TRow>):
     const columns = options.columns()
     const box = options.box.value
     if (!columns || !box) return
-    columns.setAutoWidths(probe(box))
+    const widths = probe(box)
+    // The test `setAutoWidths` applies: a zero is a table with no layout, and
+    // that id must stay eligible for the next probe.
+    for (const [id, width] of Object.entries(widths)) if (width > 0) measured.add(id)
+    columns.setAutoWidths(widths)
   }
 
   function measureWhenReady(): void {
-    if (options.renderedRows() === 0) return
+    if (options.renderedRows() === 0 || unmeasured() === '') return
     measure()
   }
 
   onMounted(measureWhenReady)
   // Post-flush, so the DOM being measured is the one this change produced.
-  watch([unmeasured, options.renderedRows], measureWhenReady, { flush: 'post' })
+  watch([unmeasured, () => options.renderedRows() > 0], measureWhenReady, { flush: 'post' })
 
   return {
     remeasure: () => {
       options.columns()?.clearAutoWidths()
+      measured.clear()
       measure()
     },
   }

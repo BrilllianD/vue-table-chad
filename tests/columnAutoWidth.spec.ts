@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, ref, type Ref } from 'vue'
 import DataTable from '../src/components/preset/DataTable.vue'
 import { useAutoColumnWidth } from '../src/components/preset/useAutoColumnWidth'
 import { useLocalDataSource } from '../src/core/useLocalDataSource'
@@ -37,7 +37,11 @@ function scrollBox(headers: Record<string, number>): HTMLElement {
 }
 
 /** Mounts the composable, since it registers a hook and a watcher. */
-function host(box: HTMLElement, columns: ReturnType<typeof useColumns<Person>>, rows = 3) {
+function host(
+  box: HTMLElement,
+  columns: ReturnType<typeof useColumns<Person>>,
+  rows: number | Ref<number> = 3,
+) {
   const api = ref<ReturnType<typeof useAutoColumnWidth<Person>> | null>(null)
   const wrapper = mount(
     defineComponent({
@@ -45,7 +49,7 @@ function host(box: HTMLElement, columns: ReturnType<typeof useColumns<Person>>, 
         api.value = useAutoColumnWidth<Person>({
           box: ref(box),
           columns: () => columns,
-          renderedRows: () => rows,
+          renderedRows: () => (typeof rows === 'number' ? rows : rows.value),
         })
         return () => h('div')
       },
@@ -116,6 +120,26 @@ describe('useAutoColumnWidth', () => {
 
     api.value!.remeasure()
     expect(columns.all.value[0]!.resolvedWidth).toBe(140)
+    wrapper.unmount()
+    box.remove()
+  })
+
+  it('a filter or a short page does not measure again', async () => {
+    const columns = useColumns<Person>(personColumns)
+    const box = scrollBox({ name: 92, department: 210, salary: 70 })
+    const rect = vi.fn(() => ({ width: 92 }) as DOMRect)
+    for (const cell of box.querySelectorAll<HTMLElement>('.vt-th[data-column]')) {
+      cell.getBoundingClientRect = rect
+    }
+    const rows = ref(3)
+    const { wrapper } = host(box, columns, rows)
+    await nextTick()
+    expect(rect).toHaveBeenCalled()
+
+    rect.mockClear()
+    rows.value = 2
+    await nextTick()
+    expect(rect).not.toHaveBeenCalled()
     wrapper.unmount()
     box.remove()
   })
