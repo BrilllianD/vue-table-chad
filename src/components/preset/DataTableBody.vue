@@ -16,7 +16,8 @@
  * Every slot it renders belongs to `DataTable`'s public API, so `DataTable`
  * forwards them down wholesale. Two of them — `cell:<id>` and `editor:<id>` —
  * carry a column id in the name, which is why that forwarding is a generic
- * `v-for` over the slots rather than a list of names.
+ * `v-for` over the slots rather than a list of names. `cell:<id>` gets the row's
+ * `index` as `TableRow`'s own cell slot does.
  */
 import { computed, nextTick, normalizeClass, ref, watch } from 'vue'
 import CellEditor from '../primitives/CellEditor.vue'
@@ -897,6 +898,7 @@ function cancelCell(row: TRow, cursor: UseCellCursor<TRow> | undefined): void {
                 :column="column"
                 :value="value"
                 :text="cellText(column, value, text)"
+              :index="item.index"
               >
                 {{ cellText(column, value, text) }}
               </slot>
@@ -915,6 +917,7 @@ function cancelCell(row: TRow, cursor: UseCellCursor<TRow> | undefined): void {
                 :column="column"
                 :value="value"
                 :text="cellText(column, value, text)"
+              :index="item.index"
               >
                 {{ cellText(column, value, text) }}
               </slot>
@@ -927,6 +930,7 @@ function cancelCell(row: TRow, cursor: UseCellCursor<TRow> | undefined): void {
               :column="column"
               :value="value"
               :text="cellText(column, value, text)"
+              :index="item.index"
             >
               {{ cellText(column, value, text) }}
             </slot>

@@ -135,16 +135,42 @@ const labels = useTableLabels()
               @click="cellProps.fold()"
             >
               <span class="vt-group-caret" aria-hidden="true">▸</span>
-              <span class="vt-th-label">{{ cell.column.header ?? cell.column.id }}</span>
+              <span class="vt-th-label">
+                <slot
+                  :name="`header:${cell.column.id}`"
+                  :column="cell.column"
+                  :label="cell.column.header ?? cell.column.id"
+                >
+                  {{ cell.column.header ?? cell.column.id }}
+                </slot>
+              </span>
             </button>
 
+            <!--
+              The `#default` template only exists when the caller filled a `header:<id>` slot, so a
+              table without one renders `SortTrigger`'s own label and today's DOM.
+            -->
             <SortTrigger
               v-else-if="cell.column.sortable !== false"
               :column-id="cell.column.id"
               :label="cell.column.header ?? cell.column.id"
-            />
+            >
+              <template v-if="$slots[`header:${cell.column.id}`]" #default>
+                <slot
+                  :name="`header:${cell.column.id}`"
+                  :column="cell.column"
+                  :label="cell.column.header ?? cell.column.id"
+                />
+              </template>
+            </SortTrigger>
             <span v-else class="vt-th-label">
-              {{ cell.column.header ?? cell.column.id }}
+              <slot
+                :name="`header:${cell.column.id}`"
+                :column="cell.column"
+                :label="cell.column.header ?? cell.column.id"
+              >
+                {{ cell.column.header ?? cell.column.id }}
+              </slot>
             </span>
 
             <ColumnFilterPopover

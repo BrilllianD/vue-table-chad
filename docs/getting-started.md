@@ -203,16 +203,19 @@ The preset owns no logic; every prop here is forwarded to a composable or a prim
 | `expandable` | `boolean` | `false` | A disclosure column, and a detail panel under each open row. The panel's content is the `#detail` slot. Under `virtual` it needs `measureRows` — see [Expandable detail rows](detail-rows.md). |
 | `expansion` | `UseRowExpansion<TRow>` | table-owned | An expansion from `useRowExpansion`, for a caller that wants to open, read or store which rows are open. Implies `expandable`. |
 | `showDetailToggle` | `boolean` | `true` | The disclosure button and `Alt`+`↓`/`↑`. Off, panels open only from code through the expansion — see [Expandable detail rows](detail-rows.md#detail-rows-without-the-toggle). |
-| `getRowId` | `(row) => RowId` | `row.id` | Identity for selection, drafts, cursor and render keys. |
-| `isRowSelectable` | `(row) => boolean` | all | Greys out the checkbox for rows it refuses. |
+| `getRowId` | `(row) => RowId` | `row.id` | Identity for selection, drafts, cursor and render keys. Read once at setup. |
+| `isRowSelectable` | `(row) => boolean` | all | Greys out the checkbox for rows it refuses. Read on every call, so a replacement function applies to the rows on screen. |
 | `rowClickSelect` | `boolean` | `false` | Shift- and Ctrl/Cmd-click on the row itself, not only on its checkbox. An unmodified click still never changes the selection, so `@row-click` keeps working. |
 | `rowClass` | `string \| string[] \| Record<string, boolean> \| (row) => …` | — | Classes on each body data row's `<tr>`; a function of the row for per-row state. Not on group or detail rows. See [Styling](styling.md#per-row-classes). |
+| `query` | `QueryState` | table-owned | `v-model:query` — the query, for a caller that wants to set it from outside. Only the fields that differ are written. |
+| `selection` | `RowId[]` | table-owned | `v-model:selection` — the selected ids. Cannot say "everything matching"; `selectionState` can, and wins when both are bound. |
 | `selectionState` | `SelectionState` | table-owned | `v-model:selection-state` — the whole selection, for a caller that wants to seed, store or restore it. See [Selection](selection.md#owning-the-selection-yourself). |
+| `columnOrder` | `string[]` | table-owned | `v-model:column-order` — the column order as ids, to persist and restore. An empty array is ignored at setup. |
 | `columnGroups` | `ColumnGroupDef[]` | — | Header bands. Optional even when columns declare `group`. |
 | `initialLayout` | `Partial<ColumnLayoutState>` | — | Read once at setup. |
 | `storageKey` | `string` | — | Remembers the column layout in `localStorage`. |
 | `storageFields` | `ColumnLayoutField[]` | all five | Which of visibility/order/width/pin/folded bands to remember. |
-| `pageSize` | `number` | `10` | Ignored when `state` is supplied — that state is the authority. |
+| `pageSize` | `number` | `10` | At setup, read only when the table builds its own state — a supplied `state` is the authority then. Every later change is written to the state in use, except while `virtual` is on. |
 | `pageSizes` | `number[]` | `[10, 25, 50, 100]` | Options of the pager's size select; the current page size is always listed. |
 | `siblingCount` | `number` | `1` | Numbered pages each side of the current one. |
 | `virtual` | `boolean` | `false` | Every row as one continuous scroll, only the visible ones in the DOM. Mutually exclusive with paging: the page size becomes the whole result set and no pager is rendered. |
@@ -223,8 +226,8 @@ The preset owns no logic; every prop here is forwarded to a composable or a prim
 | `reorderable` | `boolean` | `true` | Drag headers to reorder. |
 | `initialGroupBy` | `string[]` | `[]` | Outermost level first. |
 | `groupMode` | `'client' \| 'server'` | `'client'` | See [Grouping](grouping.md). |
-| `groupsCollapsed` | `boolean` | `false` | Every band folded on first render. |
-| `blankGroupLabel` | `string` | `'Blank'` | Header for the no-value bucket. |
+| `groupsCollapsed` | `boolean` | `false` | Every band folded on first render. Read once at setup. |
+| `blankGroupLabel` | `string` | `'Blank'` | Header for the no-value bucket. Read once at setup. |
 | `showFooter` | `boolean` | `false` | Aggregates every loaded row using the columns' `aggregate`. |
 | `footerLabel` | `string` | `'Total'` | Text in the footer's leading cell. |
 | `showToolbar` / `showSearch` / `showColumnsMenu` / `showGroupMenu` / `showPagination` | `boolean` | `true` | Regions on or off. |
@@ -245,7 +248,7 @@ The preset owns no logic; every prop here is forwarded to a composable or a prim
 | `contextMenu` | `boolean` | `false` | A right-click menu over cells and header cells. Off means off: no listener is bound and a right-click gets the browser's own menu. See [The right-click menu](context-menu.md). |
 
 Events: `update:query(query)`, `update:selection(ids)`, `update:selectionState(state)`,
-`update:selectedRows(rows)`, `update:columnOrder(order)`, `rowClick(row, event)`,
+`selectedRowsChange(rows)` (`@selected-rows-change`), `update:columnOrder(order)`, `rowClick(row, event)`,
 `rowDblclick(row, event)`, `rowSaved(row)`, `rowSaveError(row, error)`, `endReached()`,
 `export(payload)`.
 
@@ -259,7 +262,7 @@ with a cell cursor a double click with Shift, Ctrl, Cmd or Alt held on such a ce
 `export` fires *before* the download, carrying the serialised text; `preventDefault()` on the
 payload cancels it, for a consumer who would rather POST the text or name the file from the query.
 
-Two of the others are gated on being listened for. `update:selectedRows` resolves the selected rows
+Two of the others are gated on being listened for. `selectedRowsChange` resolves the selected rows
 across the whole filtered set, which is a walk over the dataset, so a table that never binds it
 pays nothing. `endReached` is what a virtual table wires to an infinite source's `loadMore` — see
 [Virtual rows](virtualization.md).
@@ -268,7 +271,8 @@ pays nothing. `endReached` is what a virtual table wires to an infinite source's
 
 | Slot | Props | Replaces |
 | --- | --- | --- |
-| `cell:<columnId>` | `row`, `column`, `value`, `text` | One column's cell content. |
+| `cell:<columnId>` | `row`, `column`, `value`, `text`, `index` | One column's cell content. `index` is the row's place, as on the `TableRow` primitive. |
+| `header:<columnId>` | `column`, `label` | The label inside that column's header cell. The sort trigger, filter button and fold button stay. |
 | `editor:<columnId>` | editor props, plus `row`, `column` | That column's edit control. |
 | `toolbar` | `state`, `selection`, `total` | The whole toolbar row. |
 | `headerGroup` | band props | A header band's cell. |
@@ -283,17 +287,25 @@ pays nothing. `endReached` is what a virtual table wires to an infinite source's
 | `pagination` | `state`, `total` | The pager. |
 | `contextMenu` | `columnId`, `rowId`, `close` | Items added after the built-in ones, inside the same panel. Needs `contextMenu`. See [The right-click menu](context-menu.md). |
 
-`cell:<id>` and `editor:<id>` carry a column id in the name, so there is no fixed list — the preset
+`cell:<id>`, `header:<id>` and `editor:<id>` carry a column id in the name, so there is no fixed list — the preset
 forwards whatever you passed, which is what keeps its own fallbacks (plain cell text, the default
 group header) working for the columns you did not override.
 
 ## What a template ref exposes
 
-Four things, for code that would rather not wire a slot or an event:
+Twelve members, for code that would rather not wire a slot or an event. The ones backed by the root (`state`, `columns`, `selection`, `cursor`, `pagination`, `dnd`, `grouping`) are `undefined` until it mounts:
 
 | Member | What it is |
 | --- | --- |
+| `state` | The query state: `state.setFilter(...)`, `state.setSort(...)` and the rest set it programmatically. |
+| `columns` | The column layout: `columns.resetLayout()`, pin, hide, reorder. |
 | `selection` | The `UseRowSelection` behind the checkboxes, or `undefined` when `selectable` is off. |
+| `cursor` | The cell cursor, or `undefined` without `cellCursor`. |
+| `pagination` | The pager's model. |
+| `dnd` | The column drag-and-drop model. |
+| `grouping` | The row grouping: collapse state and the display list. |
+| `editing` | The editing session passed as `editing`, if any. |
+| `source` | The data source passed as `source`. |
 | `getSelectedRows()` | The selected rows themselves, resolved across pages where the source holds them all. A function, not a computed: resolving is a walk, and a function makes that a cost you ask for when you want the answer. |
 | `expansion` | The open detail rows, for a caller that wants to drive them from outside without owning the composable. `undefined` when the table is neither `expandable` nor handed an `expansion`. |
 | `remeasureColumns()` | Measure the undeclared column widths again, for a caller that swapped the dataset for one whose cells are a different size. Widths a user dragged are untouched. |

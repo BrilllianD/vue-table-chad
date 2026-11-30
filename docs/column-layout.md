@@ -123,7 +123,7 @@ wires it into the context, `TableHeaderCell` reports hits from its own box, and 
 renders the label that follows the pointer.
 
 ```vue
-<DataTable :columns="columns" :source="source" :state="state" @update:column-order="save" />
+<DataTable :columns="columns" :source="source" :state="state" v-model:column-order="order" />
 <DataTable :columns="columns" :source="source" :state="state" :reorderable="false" />   <!-- off -->
 ```
 
@@ -138,8 +138,9 @@ Per column: `{ id: 'actions', reorderable: false }`.
 - Keyboard equivalent: `Alt` + `←`/`→` on a focused header. The move stays inside the column's pin
   group and stops at its edge; pinning or unpinning is the column menu's job (a drop onto a pinned
   column still adopts its side, above). `Esc` cancels a drag in flight.
-- `@update:column-order` fires for every order change, dragged or not — persist it and feed it
-  back through `initialLayout.order`.
+- `v-model:column-order` binds the order: it updates for every change, dragged or not — persist it,
+  and pass it back to restore. An empty array is ignored at setup, so a fresh `ref([])` cannot wipe
+  a stored layout.
 
 Styling hooks: `[data-reorderable]`, `[data-dragging]` and `[data-drop='before'|'after']` on the
 `<th>`, plus `.vt-drag-ghost`.

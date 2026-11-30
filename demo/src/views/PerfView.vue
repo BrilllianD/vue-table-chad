@@ -284,7 +284,7 @@ function reset(): void {
     blurb="The whole 10 000 rows, timed in the browser rather than in a benchmark. Each button runs
            its interaction several times and reports the median with the worst case beside it —
            measured to the frame after the paint, not to the tick after the patch."
-    :api="['useLocalDataSource', 'debounceMs', 'DataTable pageSize', 'useTableState']"
+    :api="['useLocalDataSource', 'debounceMs', 'useTableState']"
   >
     <template #controls>
       <ControlGroup legend="Interactions" hint="Each one runs several times and adds a row to the table below.">
@@ -369,7 +369,6 @@ function reset(): void {
         :columns="employeeColumns"
         :source="source"
         :state="state"
-        :page-size="pageSize"
         :virtual="virtual"
         :group-mode="'client'"
         show-footer

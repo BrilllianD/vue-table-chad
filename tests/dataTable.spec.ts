@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { enableAutoUnmount, mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, reactive, ref } from 'vue'
 import DataTable from '../src/components/preset/DataTable.vue'
 import TableRoot from '../src/components/primitives/TableRoot.vue'
 import TablePagination from '../src/components/primitives/TablePagination.vue'
@@ -14,6 +16,7 @@ import type { ResolvedColumn, SelectionState } from '../src/core/types'
 import {
   aggregatedPersonColumns,
   groupedPersonColumns,
+  headerIds,
   people,
   personColumnGroups,
   personColumns,
@@ -1605,7 +1608,7 @@ describe('reading the selection from code', () => {
             source,
             state,
             selectable: true,
-            'onUpdate:selectedRows': (rows: Person[]) => emitted.push(rows),
+            onSelectedRowsChange: (rows: Person[]) => emitted.push(rows),
           })
       },
     })
@@ -2039,6 +2042,213 @@ describe('DataTable detail rows', () => {
     table.value!.expansion!.expandAll(people.slice(0, 2))
     await nextTick()
     expect(wrapper.findAll('.vt-detail-row')).toHaveLength(2)
+    wrapper.unmount()
+  })
+})
+
+/**
+ * Props that change after mount. `setProps` only reaches the root, which here is the host, so the
+ * host holds a `reactive` bag and spreads it into the table on every render.
+ */
+function mountLive(
+  initial: Record<string, unknown>,
+  slots: Record<string, (props: never) => unknown> = {},
+  options: { state?: boolean } = {},
+) {
+  const live = reactive<Record<string, unknown>>({ ...initial })
+  const table = ref<{
+    columns: { setOrder: (order: string[]) => void; resetLayout: () => void }
+    state: { setFilter: (id: string, filter: ReturnType<typeof valuesFilter>) => void }
+  } | null>(null)
+  const Host = defineComponent({
+    setup() {
+      const state = useTableState({ pageSize: 3 })
+      const source = useLocalDataSource<Person>(people, columns, state.query, { debounceMs: 0 })
+      return () =>
+        h(DataTable as never, { columns, source, ...(options.state === false ? {} : { state }), ref: table, ...live }, slots)
+    },
+  })
+  const wrapper = mount(Host, { attachTo: document.body })
+  return { wrapper, live, table }
+}
+
+const queryOf = (extra: Record<string, unknown>) => ({
+  sort: [],
+  filters: {},
+  groupBy: [],
+  page: 1,
+  pageSize: 3,
+  globalSearch: '',
+  ...extra,
+})
+
+describe('v-model pairs and live props', () => {
+  it('rows follow a query set from outside, and a v-model round trip emits once per change', async () => {
+    const updates: unknown[] = []
+    const holder: { live?: Record<string, unknown> } = {}
+    const { wrapper, live } = mountLive({
+      query: queryOf({}),
+      'onUpdate:query': (next: unknown) => {
+        updates.push(next)
+        if (holder.live) holder.live.query = next
+      },
+    })
+    holder.live = live
+    await nextTick()
+    updates.length = 0
+
+    live.query = queryOf({ filters: { department: valuesFilter(['Research']) } })
+    await nextTick()
+    await nextTick()
+    expect(bodyText(wrapper)).toHaveLength(2)
+    expect(bodyText(wrapper)[0]).toContain('Alan Turing')
+    expect(updates).toHaveLength(1)
+
+    live.query = queryOf({ filters: { department: valuesFilter(['Research']) }, page: 1, sort: [{ columnId: 'name', direction: 'desc' }] })
+    await nextTick()
+    await nextTick()
+    expect(bodyText(wrapper)[0]).toContain('Katherine Johnson')
+    expect(updates).toHaveLength(2)
+    wrapper.unmount()
+  })
+
+  it('checks the rows named by selection, moves them, and yields to selectionState', async () => {
+    const { wrapper, live } = mountLive({ selectable: true, selection: [2] })
+    await nextTick()
+    const checked = () =>
+      wrapper.findAll('tbody tr').map((row) => (row.find('input[type="checkbox"]').element as HTMLInputElement).checked)
+    expect(checked()).toEqual([false, true, false])
+
+    live.selection = [3]
+    await nextTick()
+    expect(checked()).toEqual([false, false, true])
+    wrapper.unmount()
+
+    const bound = mountLive({
+      selectable: true,
+      selection: [2],
+      selectionState: { mode: 'ids', ids: [1] } satisfies SelectionState,
+    })
+    await nextTick()
+    expect(
+      bound.wrapper.findAll('tbody tr').map((row) => (row.find('input[type="checkbox"]').element as HTMLInputElement).checked),
+    ).toEqual([true, false, false])
+    bound.live.selection = [3]
+    await nextTick()
+    expect(
+      bound.wrapper.findAll('tbody tr').map((row) => (row.find('input[type="checkbox"]').element as HTMLInputElement).checked),
+    ).toEqual([true, false, false])
+    bound.wrapper.unmount()
+  })
+
+  it('reorders the columns from columnOrder, twice', async () => {
+    const { wrapper, live } = mountLive({ columnOrder: ['salary', 'name', 'department', 'hiredAt', 'active'] })
+    await nextTick()
+    expect(headerIds(wrapper)).toEqual(['salary', 'name', 'department', 'hiredAt', 'active'])
+    live.columnOrder = ['active', 'hiredAt', 'department', 'name', 'salary']
+    await nextTick()
+    expect(headerIds(wrapper)).toEqual(['active', 'hiredAt', 'department', 'name', 'salary'])
+    wrapper.unmount()
+  })
+
+  it('declares a prop for every update: event, on both components', () => {
+    for (const component of [DataTable, TableRoot]) {
+      const options = component as unknown as { emits: string[] | Record<string, unknown>; props: Record<string, unknown> }
+      const emits = Array.isArray(options.emits) ? options.emits : Object.keys(options.emits)
+      const updates = emits.filter((name) => name.startsWith('update:'))
+      expect(updates.length).toBeGreaterThan(0)
+      for (const name of updates) {
+        const prop = name.slice('update:'.length)
+        expect(Object.keys(options.props), name).toContain(prop)
+      }
+      expect(emits).toContain('selectedRowsChange')
+      expect(emits).not.toContain('update:selectedRows')
+    }
+  })
+
+  it('emits selectedRowsChange only when someone listens', async () => {
+    const quiet = mountLive({ selectable: true })
+    await quiet.wrapper.find('thead input[type="checkbox"]').trigger('click')
+    await nextTick()
+    expect((quiet.wrapper.findComponent(TableRoot as never) as unknown as VueWrapper).emitted('selectedRowsChange')).toBeUndefined()
+    quiet.wrapper.unmount()
+
+    const rows: Person[][] = []
+    const loud = mountLive({ selectable: true, onSelectedRowsChange: (next: Person[]) => rows.push(next) })
+    await loud.wrapper.find('thead input[type="checkbox"]').trigger('click')
+    await nextTick()
+    expect(rows.at(-1)).toHaveLength(3)
+    expect((loud.wrapper.findComponent(TableRoot as never) as unknown as VueWrapper).emitted('selectedRowsChange')).toBeDefined()
+    loud.wrapper.unmount()
+  })
+
+  it('exposes the root handles on a template ref, and the docs list exactly those', async () => {
+    const { wrapper, table } = mountLive({})
+    await nextTick()
+    const vm = table.value!
+    vm.columns.setOrder(['salary', 'name', 'department', 'hiredAt', 'active'])
+    await nextTick()
+    expect(headerIds(wrapper)[0]).toBe('salary')
+    vm.columns.resetLayout()
+    await nextTick()
+    expect(headerIds(wrapper)).toEqual(['name', 'department', 'salary', 'hiredAt', 'active'])
+
+    vm.state.setFilter('department', valuesFilter(['Research']))
+    await nextTick()
+    await nextTick()
+    expect(bodyText(wrapper)).toHaveLength(2)
+
+    const doc = readFileSync(resolve(import.meta.dirname, '../docs/getting-started.md'), 'utf8')
+    const section = doc.split('## What a template ref exposes')[1]!.split(/\n## /)[0]!
+    const documented = [...section.matchAll(/^\| `(\w+)(?:\(\))?` \|/gm)].map((match) => match[1])
+    const tableVm = (wrapper.findComponent(DataTable as never) as unknown as VueWrapper).vm
+    expect(Object.keys(tableVm.$.exposed!)).toEqual(documented)
+    wrapper.unmount()
+  })
+
+  it('renders #header:salary inside the salary header, with sort and filter intact', async () => {
+    const { wrapper } = mountLive({}, {
+      'header:salary': ((props: { label: string }) => h('em', { class: 'custom' }, `Pay ${props.label}`)) as never,
+    })
+    const th = wrapper.get('th[data-column="salary"]')
+    expect(th.find('em.custom').text()).toBe('Pay Salary')
+    await th.get('.vt-sort').trigger('click')
+    await nextTick()
+    await nextTick()
+    expect(bodyText(wrapper)[0]).toContain('Item 10')
+    expect(th.find('.vt-filter-trigger').exists()).toBe(true)
+    // Another column keeps the stock label.
+    expect(wrapper.get('th[data-column="name"] .vt-sort').text()).toContain('Name')
+    wrapper.unmount()
+  })
+
+  it('applies a pageSize change on a mounted table', async () => {
+    const { wrapper, live } = mountLive({ pageSize: 3 })
+    expect(wrapper.findAll('tbody tr')).toHaveLength(3)
+    live.pageSize = 2
+    await nextTick()
+    await nextTick()
+    expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+    wrapper.unmount()
+  })
+
+  it('reads isRowSelectable on every call', async () => {
+    const { wrapper, live } = mountLive({ selectable: true, isRowSelectable: () => true })
+    const disabled = () =>
+      wrapper.findAll('tbody tr').map((row) => (row.find('input[type="checkbox"]').element as HTMLInputElement).disabled)
+    expect(disabled()).toEqual([false, false, false])
+    live.isRowSelectable = (row: Person) => row.active
+    await nextTick()
+    await nextTick()
+    expect(disabled()).toEqual([false, false, true])
+    wrapper.unmount()
+  })
+
+  it('hands the row index to #cell:name', () => {
+    const { wrapper } = mountLive({}, {
+      'cell:name': ((props: { index: number }) => h('b', { class: 'ix' }, String(props.index))) as never,
+    })
+    expect(wrapper.findAll('.ix').map((node) => node.text())).toEqual(['0', '1', '2'])
     wrapper.unmount()
   })
 })

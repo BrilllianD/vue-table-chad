@@ -11,7 +11,7 @@
  * on the way out, why `autofocusCursor` waits for `onMounted` — are all in
  * `useTable`, with the comments that explain them.
  */
-import { computed, getCurrentInstance, toRef, useAttrs, watch } from 'vue'
+import { computed, getCurrentInstance, toRaw, toRef, useAttrs, watch } from 'vue'
 import type {
   ColumnDef,
   ColumnGroupDef,
@@ -61,17 +61,42 @@ const props = withDefaults(
     state?: TableState
     selectable?: boolean | SelectionMode
     /**
-     * The selection itself, for a caller that wants to own it —
-     * `v-model:selection-state`. Left out, the table owns it.
+     * The query, for a caller that wants to set it from outside —
+     * `v-model:query`, paired with `update:query`. Left out, the table owns it.
      *
-     * `selectionState` rather than `selection`, because `update:selection`
-     * already exists and carries `RowId[]`; binding `v-model:selection` would
-     * silently repurpose that event's payload. This one carries the whole
-     * `SelectionState` union, which is what a caller has to hold to represent
-     * "everything matching" as well as a list of ids.
+     * Writes only the fields that differ from the table's own, so an echo of
+     * what the table just emitted writes nothing. `groupBy` is applied only in
+     * `groupMode: 'server'`; a client grouping never lives in the query.
+     */
+    query?: QueryState
+    /**
+     * The selected row ids — `v-model:selection`, paired with `update:selection`.
+     * Left out, the table owns the selection.
+     *
+     * An ids-only view of the selection: it cannot say "everything matching the
+     * filters". `selectionState` can, and wins when both are bound.
+     */
+    selection?: RowId[]
+    /**
+     * The whole selection, for a caller that wants to own it —
+     * `v-model:selection-state`, paired with `update:selectionState`. Left out,
+     * the table owns it.
+     *
+     * Carries the `SelectionState` union, which is what a caller has to hold to
+     * represent "everything matching" as well as a list of ids. Outranks
+     * `selection` when both are bound.
      */
     selectionState?: SelectionState
+    /**
+     * The column order, as ids — `v-model:column-order`, paired with
+     * `update:columnOrder`. Persist what it emits and pass it back to restore.
+     * An empty array is ignored at setup, so a fresh `ref([])` cannot wipe a
+     * stored layout.
+     */
+    columnOrder?: string[]
+    /** Read once at setup. */
     getRowId?: (row: TRow) => RowId
+    /** Read on every call, so a replacement function applies to the rows already on screen. */
     isRowSelectable?: (row: TRow) => boolean
     /** Header bands, giving a multi-row header and per-band collapse. */
     columnGroups?: ColumnGroupDef[]
@@ -83,7 +108,12 @@ const props = withDefaults(
      * `DEFAULT_COLUMN_LAYOUT_FIELDS`: hidden, order, widths, pinned, collapsedGroups.
      */
     storageFields?: ColumnLayoutField[]
-    /** Rows per page. Ignored when a `state` is supplied — that state decides. */
+    /**
+     * Rows per page. At setup it is read only when the table builds its own
+     * state — a supplied `state` decides then. Every later change is written to
+     * the state in use, except while `virtual` is on, where the page is the
+     * whole dataset and the change is dropped.
+     */
     pageSize?: number
     /**
      * Renders every row as one scroll rather than a page at a time: here that
@@ -103,9 +133,9 @@ const props = withDefaults(
     initialGroupBy?: string[]
     /** Who performs the grouping — `'client'` (the default) or `'server'`. */
     groupMode?: GroupMode
-    /** Renders every group folded shut until the user opens it. */
+    /** Renders every group folded shut until the user opens it. Read once at setup. */
     groupsCollapsed?: boolean
-    /** Header text for the bucket holding rows with no value. */
+    /** Header text for the bucket holding rows with no value. Read once at setup. */
     blankGroupLabel?: string
     /** Wording for every string the table renders, over the inherited record. */
     labels?: TableLabelOverrides
@@ -141,8 +171,11 @@ const emit = defineEmits<{
   'update:selection': [ids: RowId[]]
   /** The whole selection, for `v-model:selection-state`. */
   'update:selectionState': [state: SelectionState]
-  /** The selected rows themselves — see the watcher for what it costs. */
-  'update:selectedRows': [rows: TRow[]]
+  /**
+   * The selected rows themselves — see the watcher for what it costs. Not an
+   * `update:`: there is no `selectedRows` prop to update.
+   */
+  selectedRowsChange: [rows: TRow[]]
   /** Fires on every order change — dragged, keyboard-moved or menu-moved. */
   'update:columnOrder': [order: string[]]
 }>()
@@ -169,7 +202,8 @@ const table = useTable<TRow>({
   state: props.state,
   selectable: () => props.selectable,
   getRowId: props.getRowId,
-  isRowSelectable: props.isRowSelectable,
+  // Reading the prop at call time is what makes a replaced function live.
+  isRowSelectable: (row) => props.isRowSelectable?.(row) ?? true,
   columnGroups: () => props.columnGroups,
   initialLayout: props.initialLayout,
   storageKey: props.storageKey,
@@ -313,6 +347,76 @@ watch(
   },
 )
 
+/*
+ * `selection`, inbound: ids set from outside. Skipped while `selectionState`
+ * is bound (the state wins), on `undefined`, on the echo of what this table
+ * emitted (`selectedIds` is a computed, so the parent hands back the same
+ * array) and on the same ids in the same order.
+ */
+function sameIds(a: readonly RowId[], b: readonly RowId[]): boolean {
+  return a.length === b.length && a.every((id, index) => id === b[index])
+}
+if (props.selection && !props.selectionState) {
+  table.rowSelection.state.value = { mode: 'ids', ids: [...props.selection] }
+}
+watch(
+  () => props.selection,
+  (next) => {
+    if (!next || props.selectionState) return
+    const current = table.rowSelection.selectedIds.value
+    if (next === current || sameIds(next, current)) return
+    table.rowSelection.state.value = { mode: 'ids', ids: [...next] }
+  },
+)
+
+/*
+ * `columnOrder`, inbound. Compared with the resolved order the outbound watcher
+ * above reports, which is what an echo of it equals.
+ */
+const resolvedOrder = () => columns.all.value.map((column) => column.id)
+if (props.columnOrder && props.columnOrder.length > 0) columns.setOrder([...props.columnOrder])
+watch(
+  () => props.columnOrder,
+  (next) => {
+    if (!next || next.join(' ') === resolvedOrder().join(' ')) return
+    columns.setOrder([...next])
+  },
+)
+
+/*
+ * `query`, inbound. Writes only the fields that differ, so an echo writes
+ * nothing, and `page` last because a filter, a sort or a page-size write resets
+ * it to 1 and would override the page that was asked for. `groupBy` only in
+ * server mode: a client grouping is not part of the query (`useTableState`).
+ */
+function applyQuery(next: QueryState): void {
+  const current = state.query.value
+  if (toRaw(next.sort) !== toRaw(current.sort)) state.sort.value = next.sort
+  if (toRaw(next.filters) !== toRaw(current.filters)) state.filters.value = next.filters
+  if (next.pageSize !== current.pageSize) state.setPageSize(next.pageSize)
+  if (next.globalSearch !== current.globalSearch) state.globalSearch.value = next.globalSearch
+  if (state.groupMode.value === 'server' && toRaw(next.groupBy) !== toRaw(current.groupBy)) {
+    state.groupBy.value = next.groupBy
+  }
+  if (next.page !== state.query.value.page) state.setPage(next.page)
+}
+if (props.query) applyQuery(props.query)
+watch(
+  () => props.query,
+  (next) => {
+    if (next && next !== state.query.value) applyQuery(next)
+  },
+)
+
+// Live `pageSize`: the setup value is read by `useTable` (and yields to a supplied state); a
+// later change goes to the state in use. Not while virtual, whose page size is the dataset.
+watch(
+  () => props.pageSize,
+  (size) => {
+    if (size !== undefined && !props.virtual) state.setPageSize(size)
+  },
+)
+
 /**
  * Whether anyone is listening for the rows.
  *
@@ -334,7 +438,7 @@ watch(
     if (props.selectable === false) return
     emit('update:selection', table.rowSelection.selectedIds.value)
     emit('update:selectionState', current)
-    if (wantsSelectedRows()) emit('update:selectedRows', table.rowSelection.selectedRows.value)
+    if (wantsSelectedRows()) emit('selectedRowsChange', table.rowSelection.selectedRows.value)
   },
 )
 

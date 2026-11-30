@@ -10,15 +10,19 @@
  * `<TableRoot>` and assemble the same pieces differently (see
  * `playground/src/examples/ComposedCustom.vue`).
  */
-import { computed, getCurrentInstance, onScopeDispose, ref, shallowRef, useSlots, watch, watchEffect } from 'vue'
+import type { VNode } from 'vue'
+import { computed, getCurrentInstance, onScopeDispose, ref, shallowRef, toRef, useSlots, watch, watchEffect } from 'vue'
 import type {
+  AggregateResult,
   ColumnDef,
   ColumnGroupDef,
   DataSource,
+  HeaderGroupCell,
   GroupMode,
   PinSide,
   QueryState,
   ResolvedColumn,
+  RowGroup,
   RowId,
   SelectionMode,
   SelectionState,
@@ -47,7 +51,8 @@ import { provideTableFontFamily, useDefaultTableTheme, type TableTheme } from '.
 import { mergeLabels, type TableLabelOverrides } from '../../core/labels'
 import { useTableLabels } from '../../core/context'
 import type { UseRowSelection } from '../../core/useRowSelection'
-import { useRowExpansion, type UseRowExpansion } from '../../core/useRowExpansion'
+import { useRowExpansion, type DetailState, type UseRowExpansion } from '../../core/useRowExpansion'
+import type { useTable } from '../../core/useTable'
 import { devChecksEnabled, devWarn } from '../../core/devWarn'
 import type { UseColumnsResult } from '../../core/useColumns'
 import { listensForSelectedRows } from '../interactive'
@@ -119,15 +124,34 @@ const props = withDefaults(
       | Record<string, boolean>
       | ((row: TRow) => string | string[] | Record<string, boolean> | undefined)
     /**
-     * The selection itself, for a caller that wants to own it —
-     * `v-model:selection-state`. Left out, the table owns it.
-     *
-     * Not `v-model:selection`: `update:selection` already exists and carries
-     * `RowId[]`, and this carries the whole `SelectionState`, which is the only
-     * shape that can also say "everything matching the filters".
+     * The query, for a caller that wants to set it from outside —
+     * `v-model:query`, paired with `update:query`. Left out, the table owns it.
+     * Only the fields that differ from the table's own are written.
+     */
+    query?: QueryState
+    /**
+     * The selected row ids — `v-model:selection`, paired with `update:selection`.
+     * An ids-only view: it cannot say "everything matching the filters", which
+     * `selectionState` can, and that one wins when both are bound.
+     */
+    selection?: RowId[]
+    /**
+     * The whole selection, for a caller that wants to own it —
+     * `v-model:selection-state`, paired with `update:selectionState`. The only
+     * shape that can also say "everything matching the filters", and it
+     * outranks `selection` when both are bound.
      */
     selectionState?: SelectionState
+    /**
+     * The column order, as ids — `v-model:column-order`, paired with
+     * `update:columnOrder`. Persist what it emits and pass it back to restore;
+     * an empty array is ignored at setup so a fresh `ref([])` cannot wipe a
+     * stored layout.
+     */
+    columnOrder?: string[]
+    /** Read once at setup. */
     getRowId?: (row: TRow) => RowId
+    /** Read on every call, so a replacement function applies to the rows on screen. */
     isRowSelectable?: (row: TRow) => boolean
     /**
      * Header bands, giving a multi-row header with a collapse control on each.
@@ -142,7 +166,11 @@ const props = withDefaults(
     storageKey?: string
     /** Which parts of the layout to remember. Defaults to all five, `DEFAULT_COLUMN_LAYOUT_FIELDS`: visibility, order, widths, pins and folded bands. */
     storageFields?: ColumnLayoutField[]
-    /** Rows per page. Defaults to 10, from `useTableState` — see `DEFAULT_PAGE_SIZE`. */
+    /**
+     * Rows per page. Defaults to 10, from `useTableState` — see `DEFAULT_PAGE_SIZE`.
+     * At setup it is read only when the table builds its own state; every later
+     * change is written to the state in use, except while `virtual` is on.
+     */
     pageSize?: number
     /** Options of the pager's size select. The current page size is always listed. Defaults to 10, 25, 50, 100. */
     pageSizes?: number[]
@@ -201,9 +229,9 @@ const props = withDefaults(
      * the data source to perform, keeping groups whole across pages.
      */
     groupMode?: GroupMode
-    /** Renders every band folded shut until the user opens it. */
+    /** Renders every band folded shut until the user opens it. Read once at setup. */
     groupsCollapsed?: boolean
-    /** Header text for the band holding rows with no value. */
+    /** Header text for the band holding rows with no value. Read once at setup. */
     blankGroupLabel?: string
     /**
      * Renders a footer row aggregating every loaded row, using the same
@@ -442,9 +470,9 @@ const emit = defineEmits<{
   /**
    * The selected rows themselves, resolved across pages where the source holds
    * them. Costs a walk over the filtered set, so it is only computed when this
-   * event is actually listened for.
+   * event is actually listened for. Not an `update:`: there is no prop to update.
    */
-  'update:selectedRows': [rows: TRow[]]
+  selectedRowsChange: [rows: TRow[]]
   'update:columnOrder': [order: string[]]
   rowClick: [row: TRow, event: MouseEvent]
   /** A body row was double-clicked. Same payload as `rowClick`; the two clicks still each report `rowClick`. Not fired for a double click on a control in the row, the selection cell, or (while `editing`) a cell that opens an editor; see `docs/getting-started.md`. */
@@ -975,6 +1003,76 @@ function pinnedWidth(cols: ResolvedColumn<TRow>[], side: PinSide): string {
  * which is right: F2 asks to edit and nothing else.
  */
 /**
+ * Every slot, once, typed over the row. Replaces the `Partial<Record<string, (_: any) => any>>`
+ * the forwarding below used to leave in the shipped declarations, which made `#cell:salary="{ row }"`
+ * an `any`. Each shape was checked against its `<slot>` site; the site wins.
+ */
+defineSlots<{
+  toolbar?: (props: {
+    state: TableState
+    selection: UseRowSelection<TRow> | undefined
+    total: number
+  }) => VNode[]
+  headerGroup?: (props: { cell: HeaderGroupCell<TRow>; collapsed: boolean; label: string }) => VNode[]
+  /** Replaces the label only; the sort trigger, filter button and fold button stay. */
+  [name: `header:${string}`]: ((props: { column: ResolvedColumn<TRow>; label: string }) => VNode[]) | undefined
+  [name: `cell:${string}`]:
+    | ((props: {
+        row: TRow
+        column: ResolvedColumn<TRow>
+        value: unknown
+        text: string
+        index: number
+      }) => VNode[])
+    | undefined
+  [name: `editor:${string}`]:
+    | ((props: {
+        value: unknown
+        error: string | null | undefined
+        disabled: boolean | undefined
+        kind: ReturnType<typeof editorFor>
+        update: (next: unknown) => void
+        commit: () => void
+        cancel: () => void
+        blur: () => void
+        row: TRow
+        column: ResolvedColumn<TRow>
+      }) => VNode[])
+    | undefined
+  group?: (props: { group: RowGroup<TRow>; collapsed: boolean; columnLabel: string }) => VNode[]
+  groupAggregate?: (props: {
+    column: ResolvedColumn<TRow>
+    result: AggregateResult<TRow> | undefined
+    text: string
+  }) => VNode[]
+  detail?: (props: {
+    row: TRow
+    index: number
+    depth: number
+    // `any` data: the `expansion` prop is typed `UseRowExpansion<TRow>`, so the caller's `TDetail` is not
+    // known here, and `unknown` would make every panel cast what its own `loadDetail` returned.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- see above
+    detail: DetailState<any>
+    reload: () => void
+  }) => VNode[]
+  rowActions?: (props: {
+    row: TRow
+    rowState: 'dirty' | 'saving' | 'error' | undefined
+    editing: UseRowEditing<TRow> | undefined
+  }) => VNode[]
+  footer?: (props: {
+    column: ResolvedColumn<TRow>
+    result: AggregateResult<TRow> | undefined
+    text: string
+  }) => VNode[]
+  empty?: () => VNode[]
+  loading?: () => VNode[]
+  error?: (props: { error: unknown; refresh: () => void }) => VNode[]
+  pagination?: (props: { state: TableState; total: number }) => VNode[]
+  contextMenu?: (props: { columnId: string; rowId: RowId | undefined; close: () => void }) => VNode[]
+}>()
+
+/**
  * The slot names to hand down to `DataTableBody`, typed as plain strings on
  * purpose.
  *
@@ -984,7 +1082,8 @@ function pinnedWidth(cols: ResolvedColumn<TRow>[], side: PinSide): string {
  * circle as TS7022 while generating the declarations, so the shipped types are
  * built from a file the type-checker was unhappy with. The annotation here is
  * what cuts it: the names leave the script already `string[]`, so nothing the
- * template declares points back at `$slots`.
+ * template declares points back at `$slots`. `defineSlots` above carries the
+ * public type; this list only says which names to forward.
  *
  * A function rather than a computed: the slots object is replaced on re-render
  * rather than mutated reactively, so a cached list could describe the previous
@@ -993,6 +1092,10 @@ function pinnedWidth(cols: ResolvedColumn<TRow>[], side: PinSide): string {
 const slots = useSlots()
 function forwardedSlotNames(): string[] {
   return Object.keys(slots)
+}
+/** The per-column `header:<id>` slots, which belong to `DataTableHeader` rather than the body. */
+function headerSlotNames(): string[] {
+  return forwardedSlotNames().filter((name) => name.startsWith('header:'))
 }
 
 /**
@@ -1006,6 +1109,11 @@ function forwardedSlotNames(): string[] {
 interface TableRootView<T extends Record<string, unknown>> {
   selection: UseRowSelection<T> | undefined
   columns: UseColumnsResult<T>
+  state: ReturnType<typeof useTable<T>>['state']
+  cursor: UseCellCursor<T> | undefined
+  pagination: UsePagination
+  dnd: ReturnType<typeof useTable<T>>['dnd']
+  grouping: ReturnType<typeof useTable<T>>['grouping']
 }
 
 /*
@@ -1019,7 +1127,7 @@ const root = shallowRef<TableRootView<TRow> | null>(null)
 const tableBody = shallowRef<{ commitRow: (row: TRow) => Promise<boolean> } | null>(null)
 
 /**
- * `update:selectedRows`, forwarded only when someone up here is listening.
+ * `selectedRowsChange`, forwarded only when someone up here is listening.
  *
  * `TableRoot` resolves the rows only for a listener, because resolving them is
  * a walk over the filtered set — and a forwarder bound unconditionally *is* a
@@ -1033,7 +1141,7 @@ const tableBody = shallowRef<{ commitRow: (row: TRow) => Promise<boolean> } | nu
 const instance = getCurrentInstance()
 function selectedRowsListener(): Record<string, (rows: TRow[]) => void> {
   if (!listensForSelectedRows(instance)) return {}
-  return { 'update:selectedRows': (rows: TRow[]) => emit('update:selectedRows', rows) }
+  return { selectedRowsChange: (rows: TRow[]) => emit('selectedRowsChange', rows) }
 }
 
 /**
@@ -1044,6 +1152,15 @@ function selectedRowsListener(): Record<string, (rows: TRow[]) => void> {
  * `selection` is — one table, one answer, whichever way you reach it.
  */
 const selectionApi = computed(() => root.value?.selection)
+
+// The root's handles, each `undefined` until the root mounts. A computed over the root view, the
+// `selectionApi` pattern: `defineExpose` unwraps a ref, so a caller reads the handle itself.
+const stateApi = computed(() => root.value?.state)
+const columnsApi = computed(() => root.value?.columns)
+const cursorApi = computed(() => root.value?.cursor)
+const paginationApi = computed(() => root.value?.pagination)
+const dndApi = computed(() => root.value?.dnd)
+const groupingApi = computed(() => root.value?.grouping)
 
 /**
  * The selected rows, resolved across pages where the source holds them all.
@@ -1071,7 +1188,23 @@ const autoWidth = useAutoColumnWidth<TRow>({
 })
 
 defineExpose({
+  /** The query state: set a sort or a filter programmatically. */
+  state: stateApi,
+  /** The column layout: reset, pin, hide, reorder. */
+  columns: columnsApi,
   selection: selectionApi,
+  /** The cell cursor, or `undefined` without `cellCursor`. */
+  cursor: cursorApi,
+  /** The pager's model. */
+  pagination: paginationApi,
+  /** The column drag-and-drop model. */
+  dnd: dndApi,
+  /** The row grouping: collapse state and the display list. */
+  grouping: groupingApi,
+  /** The editing session passed as `editing`, if any. */
+  editing: toRef(props, 'editing'),
+  /** The data source passed as `source`. */
+  source: toRef(props, 'source'),
   getSelectedRows,
   /**
    * The open detail rows, for a caller that wants to drive them from outside
@@ -1344,7 +1477,10 @@ function onPaste(
     :source="source"
     :state="state"
     :selectable="props.selectable"
+    :query="props.query"
+    :selection="props.selection"
     :selection-state="selectionState"
+    :column-order="props.columnOrder"
     :get-row-id="getRowId"
     :is-row-selectable="isRowSelectable"
     :column-groups="columnGroups"
@@ -1525,6 +1661,9 @@ function onPaste(
               <template v-if="$slots.headerGroup" #headerGroup="bandProps">
                 <slot name="headerGroup" v-bind="bandProps" />
               </template>
+              <template v-for="name in headerSlotNames()" #[name]="headerProps">
+                <slot :name="(name as `header:${string}`)" v-bind="headerProps ?? {}" />
+              </template>
             </DataTableHeader>
 
             <DataTableBody
@@ -1578,8 +1717,12 @@ function onPaste(
                 body's own fallback content — the empty message, the default
                 group header, the plain cell text — working.
               -->
+              <!--
+                The cast is a one-line why: `name` is a plain `string` (see `forwardedSlotNames`), which
+                `defineSlots`' template-literal keys cannot index; the declared types are not widened.
+              -->
               <template v-for="name in forwardedSlotNames()" #[name]="slotProps">
-                <slot :name="name" v-bind="slotProps ?? {}" />
+                <slot :name="(name as `cell:${string}`)" v-bind="slotProps ?? {}" />
               </template>
             </DataTableBody>
 

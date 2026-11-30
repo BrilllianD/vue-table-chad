@@ -339,7 +339,7 @@ const editableColumns = computed(() =>
     >
       <template #editor:country="{ value, column, error, disabled, update, cancel, blur }">
         <StaticSelect
-          :options="column.options"
+          :options="column.options ?? []"
           :model-value="value"
           :error="error"
           :disabled="disabled"

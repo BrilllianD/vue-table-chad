@@ -151,11 +151,11 @@ The `toolbar` slot hands you the whole composable:
 
 ### The rows, not the ids
 
-`@update:selected-rows` carries the row objects, and unlike `selectedOnPage` it answers across pages
+`@selected-rows-change` carries the row objects, and unlike `selectedOnPage` it answers across pages
 — including in `all-matching` mode, where there are no ids to send at all:
 
 ```vue
-<DataTable ... selectable @update:selected-rows="rows = $event" />
+<DataTable ... selectable @selected-rows-change="rows = $event" />
 ```
 
 It resolves against the whole filtered set when the source holds one (`useLocalDataSource` does; a
@@ -197,8 +197,14 @@ a function makes that a cost you ask for at the moment you want the answer.
 const selectionState = ref<SelectionState>({ mode: 'ids', ids: [] })   // or whatever you stored
 ```
 
-Not `v-model:selection`: `update:selection` already carries `RowId[]`, and only the state can also
-say "everything matching the filters".
+`v-model:selection` binds only the ids, which is enough when "everything matching the filters" is
+not a state you need to hold:
+
+```vue
+<DataTable ... selectable v-model:selection="ids" />
+```
+
+When both are bound, `selectionState` wins and `selection` is ignored.
 
 ## Selecting more rows than are loaded
 

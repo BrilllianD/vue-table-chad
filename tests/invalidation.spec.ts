@@ -6,6 +6,7 @@ import {
   effectScope,
   h,
   nextTick,
+  reactive,
   shallowRef,
   watch,
   type ShallowRef,
@@ -1270,6 +1271,64 @@ describe('what an interaction is allowed to recompute', () => {
       expect(counters.filter).toBe(1)
       expect(counters.sort).toBe(sortsBefore)
       h.stop()
+    })
+  })
+
+  /*
+   * Inbound props, through the preset: a host holds a `reactive` bag and spreads it into the
+   * table, because `setProps` only reaches the host. Each case counts passes after the first
+   * paint settled.
+   */
+  describe('inbound props', () => {
+    async function mountBound(initial: Record<string, unknown>) {
+      const live = reactive<Record<string, unknown>>({ ...initial })
+      const Host = defineComponent({
+        setup() {
+          const state = useTableState({ pageSize: 25 })
+          const source = useLocalDataSource<Employee>(shallowRef<Employee[]>([...rows]), employeeColumns, state.query, {
+            debounceMs: 0,
+          })
+          return () => h(DataTable as never, { columns: employeeColumns, source, state, ...live })
+        },
+      })
+      const wrapper = mount(Host, { attachTo: document.body })
+      await nextTick()
+      await nextTick()
+      reset()
+      return { wrapper, live }
+    }
+    const base = { sort: [], filters: {}, groupBy: [], page: 1, pageSize: 25, globalSearch: '' }
+
+    it('an inbound query that only moves the page runs no filter or sort', async () => {
+      const { wrapper, live } = await mountBound({ query: base })
+      const first = wrapper.get('tbody tr:first-child').text()
+      live.query = { ...base, page: 2 }
+      await nextTick()
+      await nextTick()
+      expect(wrapper.get('tbody tr:first-child').text()).not.toBe(first)
+      expect(counters.filter).toBe(0)
+      expect(counters.sort).toBe(0)
+      wrapper.unmount()
+    })
+
+    it('a pageSize change runs no filter or sort', async () => {
+      const { wrapper, live } = await mountBound({ pageSize: 25 })
+      live.pageSize = 10
+      await nextTick()
+      await nextTick()
+      expect(wrapper.findAll('tbody tr')).toHaveLength(10)
+      expect(counters.filter).toBe(0)
+      expect(counters.sort).toBe(0)
+      wrapper.unmount()
+    })
+
+    it('an inbound query with a new sort sorts exactly once', async () => {
+      const { wrapper, live } = await mountBound({ query: base })
+      live.query = { ...base, sort: [{ columnId: 'name', direction: 'desc' }] }
+      await nextTick()
+      await nextTick()
+      expect(counters.sort).toBe(1)
+      wrapper.unmount()
     })
   })
 })

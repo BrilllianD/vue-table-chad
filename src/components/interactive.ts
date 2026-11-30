@@ -141,7 +141,7 @@ export function isHeaderControl(target: EventTarget | null): boolean {
 }
 
 /**
- * Whether the component's caller bound an `update:selectedRows` listener, in either spelling.
+ * Whether the component's caller bound a `selectedRowsChange` listener, in either spelling.
  *
  * Read from the vnode rather than from `attrs`, which a declared emit never
  * reaches; both spellings, because a render function may write either. The one
@@ -150,5 +150,5 @@ export function isHeaderControl(target: EventTarget | null): boolean {
  */
 export function listensForSelectedRows(instance: ComponentInternalInstance | null): boolean {
   const props = instance?.vnode.props
-  return Boolean(props?.['onUpdate:selectedRows'] ?? props?.['onUpdate:selected-rows'])
+  return Boolean(props?.onSelectedRowsChange ?? props?.['onSelected-rows-change'])
 }

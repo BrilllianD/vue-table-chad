@@ -302,17 +302,25 @@ exports[`public API surface > describes every component 1`] = `
       "rowDblclick",
       "rowSaveError",
       "rowSaved",
+      "selectedRowsChange",
       "update:columnOrder",
       "update:query",
-      "update:selectedRows",
       "update:selection",
       "update:selectionState",
     ],
     "exposed": [
+      "columns",
+      "cursor",
+      "dnd",
+      "editing",
       "expansion",
       "getSelectedRows",
+      "grouping",
+      "pagination",
       "remeasureColumns",
       "selection",
+      "source",
+      "state",
     ],
     "props": {
       "autofocusCursor": {
@@ -335,6 +343,10 @@ exports[`public API surface > describes every component 1`] = `
         "type": "Boolean",
       },
       "columnGroups": {
+        "required": false,
+        "type": "Array",
+      },
+      "columnOrder": {
         "required": false,
         "type": "Array",
       },
@@ -450,6 +462,10 @@ exports[`public API surface > describes every component 1`] = `
         "required": false,
         "type": "Array",
       },
+      "query": {
+        "required": false,
+        "type": "Object",
+      },
       "reorderable": {
         "default": true,
         "required": false,
@@ -481,6 +497,10 @@ exports[`public API surface > describes every component 1`] = `
           "Boolean",
           "String",
         ],
+      },
+      "selection": {
+        "required": false,
+        "type": "Array",
       },
       "selectionState": {
         "required": false,
@@ -1111,9 +1131,9 @@ exports[`public API surface > describes every component 1`] = `
   },
   "TableRoot": {
     "emits": [
+      "selectedRowsChange",
       "update:columnOrder",
       "update:query",
-      "update:selectedRows",
       "update:selection",
       "update:selectionState",
     ],
@@ -1144,6 +1164,10 @@ exports[`public API surface > describes every component 1`] = `
         "type": "Boolean",
       },
       "columnGroups": {
+        "required": false,
+        "type": "Array",
+      },
+      "columnOrder": {
         "required": false,
         "type": "Array",
       },
@@ -1195,6 +1219,10 @@ exports[`public API surface > describes every component 1`] = `
         "required": false,
         "type": "Number",
       },
+      "query": {
+        "required": false,
+        "type": "Object",
+      },
       "renderedRowIds": {
         "required": false,
         "type": "Array",
@@ -1211,6 +1239,10 @@ exports[`public API surface > describes every component 1`] = `
           "Boolean",
           "String",
         ],
+      },
+      "selection": {
+        "required": false,
+        "type": "Array",
       },
       "selectionState": {
         "required": false,
