@@ -39,6 +39,8 @@ const HASH_PREFIX = '#state?q='
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+const knownColumn = (id: string): boolean => employeeColumns.some((column) => column.id === id)
+
 const isPositiveInt = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1
 
 /** One filter, only if it has the shape `filterRows` reads; anything else is dropped. */
@@ -65,7 +67,9 @@ function isFilter(value: unknown): value is QueryState['filters'][string] {
  *
  * A link is input. "Must not brick the page" covers a well-formed wrong shape
  * as much as a parse error: `{"sort":1}` parses fine and then throws in
- * `sortFor` during render if it is spread over the defaults unchecked.
+ * `sortFor` during render if it is spread over the defaults unchecked. A column
+ * id the table does not have is dropped the same way: it would sort or group
+ * by nothing and still be written back into the URL.
  */
 function queryFromJson(parsed: unknown): QueryState {
   const query = createQueryState({ pageSize: 10 })
@@ -81,14 +85,16 @@ function queryFromJson(parsed: unknown): QueryState {
         (rule.direction === 'asc' || rule.direction === 'desc'),
     )
   ) {
-    query.sort = sort as QueryState['sort']
+    query.sort = (sort as QueryState['sort']).filter((rule) => knownColumn(rule.columnId))
   }
   if (isRecord(filters)) {
     for (const [id, filter] of Object.entries(filters)) {
-      if (isFilter(filter)) query.filters[id] = filter
+      if (knownColumn(id) && isFilter(filter)) query.filters[id] = filter
     }
   }
-  if (Array.isArray(groupBy) && groupBy.every((id) => typeof id === 'string')) query.groupBy = groupBy
+  if (Array.isArray(groupBy) && groupBy.every((id) => typeof id === 'string')) {
+    query.groupBy = groupBy.filter(knownColumn)
+  }
   if (isPositiveInt(page)) query.page = page
   if (isPositiveInt(pageSize)) query.pageSize = pageSize
   if (typeof globalSearch === 'string') query.globalSearch = globalSearch

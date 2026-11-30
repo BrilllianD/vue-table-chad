@@ -102,9 +102,27 @@ describe('Performance view', () => {
     await vi.waitFor(() => expect(host.find('.vt-scroll').exists()).toBe(true))
     await vi.waitFor(() => expect(renderedRows().length).toBeGreaterThan(0))
 
+    const box = host.find('.vt-scroll').element
+    const before = box.scrollTop
+
     button('Scroll 2000 rows').click()
     await vi.waitFor(finished('Scroll 2000 rows'), { timeout: 30_000 })
 
     expect(resultRow('Scroll 2000 rows')?.Unchanged).toBe('0')
+    expect(box.scrollTop).toBe(before)
   }, 60_000)
+
+  it('counts a sample that changes nothing as Unchanged', async () => {
+    const host = mountView()
+    await vi.waitFor(() => expect(renderedRows().length).toBeGreaterThan(0))
+
+    // `measure` is the view's own, reached through the test-utils proxy over its setup state.
+    const { measure } = host.vm as unknown as {
+      measure: (label: string, runs: number, step: (run: number) => void) => Promise<void>
+    }
+    await measure('No-op', 3, () => {})
+    await vi.waitFor(() => expect(resultRow('No-op')).toBeDefined())
+
+    expect(resultRow('No-op')?.Unchanged).toBe('3')
+  }, 30_000)
 })

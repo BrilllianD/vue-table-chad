@@ -132,6 +132,58 @@ describe('StateView', () => {
 
     expect(inspected()).toMatchObject({ filters: {}, page: 2 })
   })
+
+  const link = (value: unknown) => '#state?q=' + encodeURIComponent(JSON.stringify(value))
+  const defaults = { sort: [], filters: {}, groupBy: [], page: 1, pageSize: 10 }
+
+  it.each([
+    ['1', 1],
+    ['[]', []],
+    ['null', null],
+  ])('renders the default query for a link holding %s', (_label, value) => {
+    history.replaceState(null, '', link(value))
+    wrapper = mount(StateView, { attachTo: document.body })
+
+    expect(inspected()).toMatchObject(defaults)
+  })
+
+  it.each([[0], ['2']])('keeps page 1 for a link whose page is %j', (page) => {
+    history.replaceState(null, '', link({ page }))
+    wrapper = mount(StateView, { attachTo: document.body })
+
+    expect(inspected()).toMatchObject({ page: 1 })
+  })
+
+  it('drops a conditions filter whose op is neither and nor or', () => {
+    history.replaceState(null, '', link({ filters: { name: { kind: 'conditions', op: 'xor', rules: [] } } }))
+    wrapper = mount(StateView, { attachTo: document.body })
+
+    expect(inspected()).toMatchObject({ filters: {} })
+  })
+
+  it('drops sort, filter and groupBy entries naming a column the table does not have', () => {
+    history.replaceState(
+      null,
+      '',
+      link({
+        sort: [
+          { columnId: 'nope', direction: 'asc' },
+          { columnId: 'name', direction: 'desc' },
+        ],
+        filters: {
+          nope: { kind: 'values', include: [], includeBlanks: false },
+          department: { kind: 'values', include: [], includeBlanks: false },
+        },
+        groupBy: ['nope', 'department'],
+      }),
+    )
+    wrapper = mount(StateView, { attachTo: document.body })
+
+    const shown = inspected()
+    expect(shown.sort).toEqual([{ columnId: 'name', direction: 'desc' }])
+    expect(Object.keys(shown.filters as object)).toEqual(['department'])
+    expect(shown.groupBy).toEqual(['department'])
+  })
 })
 
 describe('OverviewView', () => {

@@ -21,7 +21,8 @@
  *    was times a no-op, and a no-op averaged in makes the median flatter than
  *    any render is. The rendered rows are fingerprinted before and after each
  *    sample, outside the timed window, and the samples that moved nothing are
- *    counted and shown beside the numbers rather than averaged in silently.
+ *    counted in the Unchanged column beside the numbers. They are still averaged
+ *    in, so a non-zero count means the median is flatter than the render.
  *
  * It is also the proving ground for virtualization, and now measures it
  * directly. Turn the page size up to 5000 and the numbers stop being about the
