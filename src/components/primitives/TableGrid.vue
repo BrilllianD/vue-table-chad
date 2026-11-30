@@ -38,7 +38,7 @@ import {
 } from '../../core/cellCursor'
 import type { UseCellCursor } from '../../core/useCellCursor'
 import type { ResolvedColumn, RowId } from '../../core/types'
-import { INTERACTIVE_SELECTOR, isPlainLeftClick } from '../interactive'
+import { INTERACTIVE_SELECTOR, isPlainLeftClick, resolveCellTarget } from '../interactive'
 
 const props = defineProps<{
   /** Overrides the injected columns, for standalone use. */
@@ -294,10 +294,13 @@ function focusCursorCell(): void {
  * keystroke that matters, the Enter that opens an editor and moves focus.
  */
 function cursorCell(target: EventTarget | null): HTMLElement | null {
-  const element = target as HTMLElement | null
-  if (!element || element.tagName !== 'TD') return null
-  if (!element.hasAttribute('data-column') || !element.hasAttribute('tabindex')) return null
-  return element
+  const root = table.value
+  if (!root) return null
+  // `hit.cell === target` keeps "the `<td>` itself, not a control inside it"; the
+  // helper adds that the cell is this table's own, not a nested table's.
+  const hit = resolveCellTarget(target, root)
+  if (!hit || hit.cell !== target || !hit.cell.hasAttribute('tabindex')) return null
+  return hit.cell
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -444,15 +447,16 @@ function onPaste(event: ClipboardEvent): void {
 function onFocusIn(event: FocusEvent): void {
   const cursor = props.cursor
   if (!cursor) return
-  const cell = (event.target as HTMLElement | null)?.closest?.('.vt-td[data-column]')
-  const columnId = cell?.getAttribute('data-column')
-  const key = cell?.closest('.vt-tr')?.getAttribute('data-row-id')
+  const root = table.value
+  if (!root) return
+  const hit = resolveCellTarget(event.target, root)
   // Recorded before the early returns, and false for anything that is not a
   // body cell: a header's sort button and a filter menu bubble through here
   // too, and they are precisely the callers that must keep the caret.
-  caretInBody = Boolean(columnId) && key !== null && key !== undefined
-  if (!columnId || key === null || key === undefined) return
-  const rowId = cursor.rowIdFor(key)
+  caretInBody = hit !== undefined
+  if (!hit) return
+  const { columnId } = hit
+  const rowId = cursor.rowIdFor(hit.rowKey)
   if (rowId === undefined) return
   if (cursor.isCursor(rowId, columnId)) return
   // No focus request: focus is already where it belongs, and asking for it
@@ -481,8 +485,10 @@ let caretInBody = false
  */
 function onFocusOut(event: FocusEvent): void {
   const next = event.relatedTarget as HTMLElement | null
-  if (!next) return
-  caretInBody = Boolean(next.closest?.('.vt-td[data-column]'))
+  const root = table.value
+  if (!next || !root) return
+  // Scoped: a caret moving into a nested table's cell is not in this body.
+  caretInBody = resolveCellTarget(next, root) !== undefined
 }
 
 /**
@@ -514,9 +520,12 @@ function onClick(event: MouseEvent): void {
    * click, which is why the test is shared rather than written twice.
    */
   if (!isPlainLeftClick(event)) return
+  const root = table.value
+  if (!root) return
   const target = event.target as HTMLElement | null
-  const cell = target?.closest?.('.vt-td[data-column]')
-  if (!cell) return
+  const hit = resolveCellTarget(target, root)
+  if (!hit) return
+  const { cell } = hit
   /*
    * Anything focusable inside the cell owns its own click — the open editor's
    * control above all, whose every click would otherwise re-activate the cell
@@ -533,20 +542,17 @@ function onClick(event: MouseEvent): void {
    */
   const selection = typeof window === 'undefined' ? null : window.getSelection()
   if (selection && !selection.isCollapsed && cell.contains(selection.anchorNode)) return
-  const columnId = cell.getAttribute('data-column')
-  const key = cell.closest('.vt-tr')?.getAttribute('data-row-id')
-  if (!columnId || key === null || key === undefined) return
-  const rowId = cursor.rowIdFor(key)
+  const rowId = cursor.rowIdFor(hit.rowKey)
   if (rowId === undefined) return
-  emit('activate', { rowId, columnId }, event)
+  emit('activate', { rowId, columnId: hit.columnId }, event)
 }
 
 /**
  * A right-click on a cell or a header cell, reported with the element it landed
  * on so a panel can be hung off it.
  *
- * The cell is found the way `onClick` finds it — `closest`, then the row id off
- * the enclosing `<tr>` — with the header case added, which has no row and says
+ * The cell is found the way `onClick` finds it — `resolveCellTarget`, scoped to
+ * this table — with the header and footer case added, which has no row and says
  * so by leaving `rowId` out. A click on anything else inside the table resolves
  * to no cell, and then nothing is claimed: the browser's own menu is the right
  * answer over the padding, the pager and the toolbar.
@@ -556,14 +562,27 @@ function onClick(event: MouseEvent): void {
  * which cell it is over.
  */
 function onContextMenu(event: MouseEvent): void {
-  const target = event.target as HTMLElement | null
-  const cell = target?.closest?.('.vt-td[data-column], .vt-th[data-column]')
-  if (!(cell instanceof HTMLElement)) return
-  const columnId = cell.getAttribute('data-column')
-  if (!columnId) return
-  // A header cell has no row, which is exactly what `rowId: undefined` says.
-  const key = cell.closest('.vt-tr')?.getAttribute('data-row-id')
-  const rowId = key === null || key === undefined ? undefined : props.cursor?.rowIdFor(key) ?? key
+  const root = table.value
+  if (!root) return
+  const hit = resolveCellTarget(event.target, root)
+  let cell: HTMLElement
+  let columnId: string
+  let rowId: RowId | string | undefined
+  if (hit) {
+    cell = hit.cell
+    columnId = hit.columnId
+    rowId = props.cursor?.rowIdFor(hit.rowKey) ?? hit.rowKey
+  } else {
+    // Header and footer cells have no row, which is what `rowId: undefined` says.
+    const target = event.target as HTMLElement | null
+    const found = target?.closest?.('.vt-td[data-column], .vt-th[data-column]')
+    if (!(found instanceof HTMLElement) || found.closest('table') !== root) return
+    const id = found.getAttribute('data-column')
+    if (!id) return
+    cell = found
+    columnId = id
+    rowId = undefined
+  }
   event.preventDefault()
   emit('contextMenu', { rowId, columnId }, cell, event)
 }

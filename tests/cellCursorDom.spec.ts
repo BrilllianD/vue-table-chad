@@ -617,6 +617,76 @@ describe('TableGrid', () => {
     wrapper.unmount()
   })
 
+  it('leaves a click on an ARIA button or a summary inside the cell to it', async () => {
+    const cursor = cursorOver()
+    const { wrapper, activated } = mountGrid(cursor)
+    const cell = cellAt(wrapper, 1, 'city')
+
+    const button = document.createElement('div')
+    button.setAttribute('role', 'button')
+    button.setAttribute('tabindex', '0')
+    cell.element.appendChild(button)
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
+
+    const details = document.createElement('details')
+    const summary = document.createElement('summary')
+    details.appendChild(summary)
+    cell.element.appendChild(details)
+    summary.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
+
+    expect(activated).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('handles only its own cells when another grid is nested in a row', async () => {
+    const outer = cursorOver({ rowId: 1, columnId: 'name' })
+    const inner = cursorOver({ rowId: 1, columnId: 'name' })
+    const activated: unknown[] = []
+    const bodyOf = (cursor: ReturnType<typeof cursorOver>) =>
+      h(
+        'tbody',
+        rows.map((row) => h(TableRow, { key: row.id as number, row, columns, cursor })),
+      )
+    const host = defineComponent({
+      setup() {
+        return () =>
+          h(
+            TableGrid,
+            { columns, cursor: outer, onActivate: (position: unknown) => activated.push(position) },
+            () => [
+              h('tbody', [
+                ...rows.map((row) =>
+                  h(TableRow, { key: row.id as number, row, columns, cursor: outer }),
+                ),
+                h(
+                  'tr',
+                  { class: 'vt-detail-row' },
+                  h('td', { colspan: 3 }, h(TableGrid, { columns, cursor: inner }, () => [bodyOf(inner)])),
+                ),
+              ]),
+            ],
+          )
+      },
+    })
+    const wrapper = mount(host, { attachTo: document.body })
+    const innerTable = wrapper.findAll('table')[1]!
+    const innerCell = (rowId: number, columnId: string) =>
+      innerTable.get(`tr[data-row-id="${rowId}"] td[data-column="${columnId}"]`)
+
+    await innerCell(1, 'name').trigger('keydown', { key: 'ArrowDown' })
+    await nextTick()
+    expect(inner.position.value).toEqual({ rowId: 2, columnId: 'name' })
+    expect(outer.position.value).toEqual({ rowId: 1, columnId: 'name' })
+    expect(document.activeElement).toBe(innerCell(2, 'name').element)
+
+    await innerCell(1, 'city').trigger('click')
+    expect(activated).toEqual([])
+
+    await innerCell(3, 'salary').trigger('focusin')
+    expect(outer.position.value).toEqual({ rowId: 1, columnId: 'name' })
+    wrapper.unmount()
+  })
+
   it('leaves a click on a control inside the cell to the control', async () => {
     const cursor = cursorOver()
     const { wrapper, activated } = mountGrid(cursor)

@@ -342,6 +342,31 @@ describe('DataTable column drag-and-drop', () => {
     wrapper.unmount()
   })
 
+  it('stops a keyboard move at the pin boundary rather than pinning the column', async () => {
+    const onOrder = vi.fn()
+    const wrapper = mountTable({
+      initialLayout: { pinned: { name: 'left' } },
+      'onUpdate:columnOrder': onOrder,
+    })
+    const before = headerIds(wrapper)
+
+    await headerFor(wrapper, 'department').trigger('keydown', { key: 'ArrowLeft', altKey: true })
+    await headerFor(wrapper, 'name').trigger('keydown', { key: 'ArrowRight', altKey: true })
+
+    expect(headerIds(wrapper)).toEqual(before)
+    expect(headerFor(wrapper, 'department').attributes('data-pinned')).toBeUndefined()
+    expect(headerFor(wrapper, 'name').attributes('data-pinned')).toBe('left')
+    expect(onOrder).not.toHaveBeenCalled()
+    wrapper.unmount()
+
+    // The guard is the boundary, not the pinned group: inside one it still moves.
+    const both = mountTable({ initialLayout: { pinned: { name: 'left', salary: 'left' } } })
+    expect(headerIds(both).slice(0, 2)).toEqual(['name', 'salary'])
+    await headerFor(both, 'name').trigger('keydown', { key: 'ArrowRight', altKey: true })
+    expect(headerIds(both).slice(0, 2)).toEqual(['salary', 'name'])
+    both.unmount()
+  })
+
   it('puts aria-sort on a sortable header only', async () => {
     const columns = personColumns.map((c) => (c.id === 'name' ? { ...c, sortable: false } : c))
     const wrapper = mountTable({ columns })

@@ -135,7 +135,9 @@ Per column: `{ id: 'actions', reorderable: false }`.
   invisible, since pinned columns are hoisted to the edges regardless of order.
 - Hidden columns keep their place: a drop is stored as "before/after *this column*", not as an
   index into the visible list.
-- Keyboard equivalent: `Alt` + `←`/`→` on a focused header. `Esc` cancels a drag in flight.
+- Keyboard equivalent: `Alt` + `←`/`→` on a focused header. The move stays inside the column's pin
+  group and stops at its edge; pinning or unpinning is the column menu's job (a drop onto a pinned
+  column still adopts its side, above). `Esc` cancels a drag in flight.
 - `@update:column-order` fires for every order change, dragged or not — persist it and feed it
   back through `initialLayout.order`.
 

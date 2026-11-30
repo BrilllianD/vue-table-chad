@@ -15,8 +15,14 @@
  * The `closest` rather than an equality test is the point: a click reports on
  * whatever is innermost — the `<span>` inside a button, the text node's parent
  * inside the label wrapping the checkbox.
+ *
+ * A cell template's `<div role="button" tabindex="0">` and a `<details>`
+ * `<summary>` own their click as a `<button>` does. Other ARIA widget roles are
+ * not listed because none of them is a click target a cell template plausibly
+ * renders; each is one entry to add when one turns up.
  */
-export const INTERACTIVE_SELECTOR = 'button, input, select, textarea, a, label, [contenteditable]'
+export const INTERACTIVE_SELECTOR =
+  'button, input, select, textarea, a, label, summary, [contenteditable], [role="button"]'
 
 /**
  * An unmodified click of the primary button — the only click that opens an
@@ -31,6 +37,34 @@ export const INTERACTIVE_SELECTOR = 'button, input, select, textarea, a, label, 
 export function isPlainLeftClick(event: MouseEvent): boolean {
   if (event.button !== 0) return false
   return !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey
+}
+
+/**
+ * The body cell an event landed in, as this grid's own — or `undefined`.
+ *
+ * `root` is the grid's `<table>`. A second table in a detail row bubbles every
+ * event through the outer `<table>`, and a row id that collides between the two
+ * would be acted on by the wrong grid, so the cell's nearest table must be
+ * `root`. The row must lie inside `root` as well: without that, a row-less cell
+ * of a nested table's footer could borrow an ancestor row of the outer table.
+ *
+ * `rowKey` is the raw `data-row-id` attribute; the empty string stays a key.
+ * A pure DOM read, no state.
+ */
+export function resolveCellTarget(
+  target: EventTarget | null,
+  root: HTMLElement,
+): { rowKey: string; columnId: string; cell: HTMLElement } | undefined {
+  if (!(target instanceof Element)) return undefined
+  const cell = target.closest<HTMLElement>('.vt-td[data-column]')
+  if (!cell || cell.closest('table') !== root) return undefined
+  const columnId = cell.getAttribute('data-column')
+  if (!columnId) return undefined
+  const row = cell.closest('.vt-tr')
+  if (!row || !root.contains(row)) return undefined
+  const rowKey = row.getAttribute('data-row-id')
+  if (rowKey === null) return undefined
+  return { rowKey, columnId, cell }
 }
 
 /**

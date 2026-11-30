@@ -397,13 +397,30 @@ export function useTable<TRow>(
     columns.moveColumnTo(columnId, targetId, side)
   }
 
-  const dnd = useColumnDnd({
+  const columnDnd = useColumnDnd({
     columnIds: () => columns.visible.value.map((column) => column.id),
     move: applyColumnMove,
     canDrag: (columnId) =>
       reorderable() &&
       columns.all.value.find((column) => column.id === columnId)?.reorderable !== false,
   })
+
+  /*
+   * A key press stops at the pin boundary instead of adopting the neighbour's
+   * pin side as `applyColumnMove` does for a drop. A drop adopts the side
+   * because a reorder into a pinned region would otherwise be invisible; a key
+   * press has no landing to show, and pinning is an explicit menu action. The
+   * guard lives here, not in `useColumnDnd`, because the pinning model is the
+   * table's. The stop writes no state at all.
+   */
+  function moveColumnBy(columnId: string, delta: number): void {
+    const visible = columns.visible.value
+    const index = visible.findIndex((column) => column.id === columnId)
+    const target = visible[index + delta]
+    if (index !== -1 && target && target.pinned !== visible[index]!.pinned) return
+    columnDnd.moveBy(columnId, delta)
+  }
+  const dnd: UseColumnDnd = { ...columnDnd, moveBy: moveColumnBy }
 
   const rows = computed(() => options.source().rows.value)
 
