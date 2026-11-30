@@ -55,8 +55,8 @@ is [Keyboard navigation](keyboard.md).
 ## Items of your own
 
 The `#contextMenu` slot adds items after the built-in five, inside the same panel — so they share the
-dismissal, the arrow keys and the theme. It is handed the `columnId`, the `rowId` (absent on a
-header) and a `close` function:
+dismissal, the arrow keys and the theme. It is handed the `columnId`, the `rowId` (the row's own id, from `getRowId` or its `id` field, the same with or without `cellCursor`; absent on a
+header and on a row with no id) and a `close` function:
 
 ```vue
 <template #contextMenu="{ rowId, close }">
@@ -112,6 +112,8 @@ hang off, the `columnId` and optionally the `rowId`:
   @update:open="menu = null"
 />
 ```
+
+Without a `cursor`, `TableGrid` reports the row's `data-row-id` as text, and `TableContextMenu` matches it as text, so either form works.
 
 `TableGrid`'s `context-menu` prop is what binds the listener at all — off by default, and off means
 off: a right-click then gets the browser's own menu, which is the honest answer for a table with

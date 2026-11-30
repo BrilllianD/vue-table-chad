@@ -445,6 +445,69 @@ describe('TableContextMenu actions', () => {
     expect(labels().at(-1)).toBe('audit 1')
     wrapper.unmount()
   })
+
+  /** Mounts a `DataTable` whose `contextMenu` slot records the `rowId` it is handed. */
+  function mountRecording(rows: unknown[], extra: Record<string, unknown>, seen: unknown[], errorHandler?: () => void) {
+    return mount(
+      defineComponent({
+        setup() {
+          state = useTableState({ pageSize: 10 })
+          const source = useLocalDataSource<Person>(rows as Person[], personColumns, state.query, {
+            debounceMs: 0,
+          })
+          return () =>
+            h(
+              DataTable as never,
+              { columns: personColumns, source, state, contextMenu: true, ...extra },
+              {
+                contextMenu: ({ rowId }: { rowId: unknown }) => {
+                  seen.push(rowId)
+                  return []
+                },
+              },
+            )
+        },
+      }),
+      { attachTo: document.body, ...(errorHandler ? { global: { config: { errorHandler } } } : {}) },
+    )
+  }
+
+  it('hands the slot the same rowId type with and without a cell cursor', async () => {
+    const seen: unknown[] = []
+    for (const cellCursor of [true, false]) {
+      document.body.innerHTML = ''
+      const wrapper = mountRecording(people, { cellCursor }, seen)
+      await settle()
+      await rightClick(cell(0, 'name'))
+      wrapper.unmount()
+    }
+
+    expect(seen.at(-2)).toBe(1)
+    expect(seen.at(-1)).toBe(1)
+    expect(typeof seen.at(-2)).toBe('number')
+    expect(typeof seen.at(-1)).toBe('number')
+  })
+
+  it('opens on an id-less row without throwing', async () => {
+    const seen: unknown[] = []
+    const errorHandler = vi.fn()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const rows = people.map(({ id: _id, ...rest }) => rest)
+    const wrapper = mountRecording(rows, {}, seen, errorHandler)
+    await settle()
+    await rightClick(cell(0, 'name'))
+
+    expect(panel()).not.toBeNull()
+    expect(seen.at(-1)).toBeUndefined()
+    expect(items().some((item) => item.dataset.action === 'filter')).toBe(false)
+    expect(items().some((item) => item.dataset.action === 'copy')).toBe(false)
+    expect(errorHandler).not.toHaveBeenCalled()
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
+    warn.mockRestore()
+    wrapper.unmount()
+  })
 })
 
 /** The menu mounted open under a bare `TableRoot`, the way a hand-assembled table would. */

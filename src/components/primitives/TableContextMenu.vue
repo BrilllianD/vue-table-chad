@@ -112,14 +112,25 @@ const column = computed<ResolvedColumn<TRow> | undefined>(() =>
 /**
  * The row the menu was opened on, by id.
  *
- * Compared as strings because the id may have made a round trip through a
- * `data-row-id` attribute, where a numeric key comes back as `'7'` — a table
- * with no cell cursor has nothing else to map it back through.
+ * Compared as strings because the preset now hands a real id, but a hand-built
+ * table with no cell cursor still hands `TableGrid`'s DOM string, where a
+ * numeric key comes back as `'7'`; the textual comparison takes both forms. A
+ * strict `getRowId` may throw for an id-less row, which `DataTable` never sends
+ * but a mixed or hand-built table might, so one such candidate reads as "no id"
+ * instead of breaking the lookup.
  */
+function idOf(candidate: TRow): string | undefined {
+  try {
+    return String(context.getRowId(candidate))
+  } catch {
+    return undefined
+  }
+}
+
 const row = computed<TRow | undefined>(() => {
   if (props.rowId === undefined) return undefined
   const key = String(props.rowId)
-  return context.rows.value.find((candidate) => String(context.getRowId(candidate)) === key)
+  return context.rows.value.find((candidate) => idOf(candidate) === key)
 })
 
 const state = context.state

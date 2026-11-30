@@ -17,6 +17,7 @@ import type {
   ColumnDef,
   ColumnGroupDef,
   DataSource,
+  DisplayRow,
   HeaderGroupCell,
   GroupMode,
   PinSide,
@@ -1353,6 +1354,32 @@ function onActivate(
 const openMenu = shallowRef<{ target: ContextMenuTarget; anchor: HTMLElement } | null>(null)
 
 /**
+ * The grid's context-menu target with the row's own id in it.
+ *
+ * `TableGrid` reports the DOM key: a string without a cell cursor, and the
+ * row's index for a row with no id. This is the one place it becomes the row's
+ * own id (`getRowId`, else `id`), so the `contextMenu` slot sees the same type
+ * with `cellCursor` on or off, and `undefined` for a row that has none. A
+ * linear scan over `displayRows` once per gesture, never a pipeline pass.
+ */
+function menuTarget(
+  target: ContextMenuTarget,
+  displayRows: DisplayRow<TRow>[],
+  rowKey: (row: TRow, index: number) => RowId,
+): ContextMenuTarget {
+  if (target.rowId === undefined) return target
+  const key = String(target.rowId)
+  for (const item of displayRows) {
+    if (item.kind !== 'row' || String(rowKey(item.row, item.index)) !== key) continue
+    return {
+      columnId: target.columnId,
+      rowId: props.getRowId ? props.getRowId(item.row) : (item.row as { id?: RowId }).id,
+    }
+  }
+  return { columnId: target.columnId, rowId: undefined }
+}
+
+/**
  * Copy puts the cell's **displayed** text on the clipboard, not its value.
  *
  * `getCellText` is what the cell renders, `column.format` included, so a date
@@ -1629,7 +1656,7 @@ function onPaste(
             @paste="
               (position, text, event) => onPaste(position, text, event, rows, cols, cursor)
             "
-            @context-menu="(target, anchor) => (openMenu = { target, anchor })"
+            @context-menu="(target, anchor) => (openMenu = { target: menuTarget(target, displayRows, rowKey), anchor })"
             @band-fold="(fold) => bandFold(fold, cursor)"
             @detail-toggle="(rowId, toggle) => detailToggle(rowId, toggle, rows)"
             @page-move="(pages) => pageMove(pages, pagination)"
