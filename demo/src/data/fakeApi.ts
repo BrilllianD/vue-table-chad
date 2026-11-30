@@ -161,7 +161,8 @@ export async function fetchEmployees(
     logEnd(entry, signal.aborted ? 'late' : 'ok')
     return { rows: ordered.slice(start, start + query.pageSize), total: matched.length }
   } catch (caught) {
-    logEnd(entry, signal.aborted ? 'aborted' : 'error')
+    // `ignoreAbort` means the server never stopped, so a failure after the abort is its own error.
+    logEnd(entry, signal.aborted && !options.ignoreAbort ? 'aborted' : 'error')
     throw caught
   }
 }

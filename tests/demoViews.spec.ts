@@ -220,26 +220,32 @@ describe('OverviewView', () => {
 
 describe('fake server ignoreAbort', () => {
   /** Page 1 is slow, page 2 fast, asked for back to back; resolves once nothing is pending. */
-  async function race(ignoreAbort: boolean) {
+  async function race(ignoreAbort: boolean, failureRate = 0) {
     clearRequestLog()
     const scope = effectScope()
-    const query = ref(createQueryState({ pageSize: 10 }))
-    const source = scope.run(() =>
-      useServerDataSource<(typeof employees)[number]>(
-        (p) =>
-          fetchEmployees(p.query, employeeColumns, p.signal, {
-            ignoreAbort,
-            latencyMs: p.query.page === 1 ? 200 : 10,
-          }),
-        query,
-        { debounceMs: 0 },
-      ),
-    )!
-    query.value = { ...query.value, page: 2 }
-    await vi.waitFor(() => expect(requestLog.length).toBeGreaterThanOrEqual(2))
-    await vi.waitFor(() => expect(requestLog.some((entry) => entry.outcome === 'pending')).toBe(false))
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    return { scope, source }
+    try {
+      const query = ref(createQueryState({ pageSize: 10 }))
+      const source = scope.run(() =>
+        useServerDataSource<(typeof employees)[number]>(
+          (p) =>
+            fetchEmployees(p.query, employeeColumns, p.signal, {
+              ignoreAbort,
+              failureRate,
+              latencyMs: p.query.page === 1 ? 200 : 10,
+            }),
+          query,
+          { debounceMs: 0 },
+        ),
+      )!
+      query.value = { ...query.value, page: 2 }
+      await vi.waitFor(() => expect(requestLog.length).toBeGreaterThanOrEqual(2))
+      await vi.waitFor(() => expect(requestLog.some((entry) => entry.outcome === 'pending')).toBe(false))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      return { scope, source }
+    } catch (error) {
+      scope.stop()
+      throw error
+    }
   }
 
   it('lets a superseded answer arrive, logs it late, and still ends on page 2', async () => {
@@ -255,6 +261,15 @@ describe('fake server ignoreAbort', () => {
       )
       expect(source.rows.value.map((r) => r.id)).toEqual(direct.rows.map((r) => r.id))
       expect(source.total.value).toBe(direct.total)
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it('logs a superseded request that fails as an error when the server ignores the abort', async () => {
+    const { scope } = await race(true, 1)
+    try {
+      expect(requestLog.find((entry) => entry.label.startsWith('page 1'))!.outcome).toBe('error')
     } finally {
       scope.stop()
     }
@@ -313,6 +328,7 @@ describe('accessible state', () => {
       expect(listeners.some(([, type]) => type === 'click')).toBe(true)
     })
 
+    // Limit: a first render and click listeners only; an element a later interaction adds is not seen.
     it('has no click-only element', () => {
       mountView()
       const bad = [...new Set(listeners.filter(([, type]) => type === 'click').map(([el]) => el))]
@@ -341,10 +357,26 @@ describe('accessible state', () => {
     })
   })
 
-  it('selects a Composed card from the keyboard', async () => {
+  it.each([
+    ['Enter', 'Enter'],
+    ['Space', ' '],
+  ])('selects a Composed card with %s', async (_label, key) => {
     record()
     wrapper = mount(ComposedView, { attachTo: document.body })
     const option = document.querySelector('[role="option"]')!
+    expect(option.getAttribute('aria-selected')).toBe('false')
+
+    option.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(option.getAttribute('aria-selected')).toBe('true')
+  })
+
+  it.each([
+    ['MiniRoot', 'Employees, MiniRoot'],
+    ['WiredRoot', 'Employees, WiredRoot'],
+  ])('selects a %s row from the keyboard', async (_name, label) => {
+    wrapper = mount(ComposedView, { attachTo: document.body })
+    const option = document.querySelector(`[role="listbox"][aria-label="${label}"] [role="option"]`)!
     expect(option.getAttribute('aria-selected')).toBe('false')
 
     option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
