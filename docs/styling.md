@@ -488,7 +488,7 @@ attribute set to nothing is a flag: it is there or it is not.
 | `aria-disabled` | `.vt-select-option` | the option cannot be chosen |
 | `aria-expanded` | `.vt-detail-toggle` | the row's detail panel is open (`'true'`); the row itself carries `data-expanded` |
 | `aria-invalid` | `.vt-condition-value` | the bound is empty or unusable, which is why Apply keeps the panel open (`'true'`) |
-| `data-active` | `.vt-btn-icon`, `.vt-filter-tab`, `.vt-filter-trigger` | the control's state is on: a grouping, a pin, the selected tab, a filter in force |
+| `data-active` | `.vt-btn-icon`, `.vt-filter-tab`, `.vt-filter-trigger`, `.vt-select-option` | the control's state is on: a grouping, a pin, the selected tab, a filter in force; on an option, the keyboard-highlighted one |
 | `data-align` | `.vt-th`, `.vt-td` | the column's alignment (`'center'`, `'right'`) |
 | `data-band-edge` | `.vt-th`, `.vt-td` | the cell sits on the edge of a column band; the value is the band's depth |
 | `data-chosen` | `.vt-select-option` | the option is the current value |
@@ -511,7 +511,7 @@ attribute set to nothing is a flag: it is there or it is not.
 | `data-layout` | `.vt-table` | `'fixed'` or `'auto'` |
 | `data-measuring` | `.vt-table` | the column-width probe's own state, not a hook to style |
 | `data-parity` | `.vt-tr` | `'odd'` or `'even'`, for row striping |
-| `data-pinned` | `.vt-th`, `.vt-td` | the column is pinned (`'left'` or `'right'`) |
+| `data-pinned` | `.vt-th`, `.vt-th-group`, `.vt-td` | the column is pinned (`'left'` or `'right'`) |
 | `data-placeholder` | `.vt-select-trigger` | nothing is chosen yet |
 | `data-reorderable` | `.vt-th` | the header can be dragged to move the column |
 | `data-row-state` | `.vt-tr` | the row's standing with the server: `'dirty'`, `'saving'` or `'error'` |

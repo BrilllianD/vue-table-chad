@@ -64,7 +64,7 @@
   display: flex;
   align-items: center;
   gap: var(--vtc-space-3);
-  /* The same row padding as `.vt-select-option`, so every checklist row in a panel is one height. */
+  /* The same row height as `.vt-select-option` (only the vertical padding matches), so every checklist row in a panel is one height. */
   padding: var(--vtc-space-2);
 }
 
