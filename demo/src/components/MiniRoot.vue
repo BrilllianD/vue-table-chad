@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * `TableRoot`, rebuilt from scratch in about forty lines.
+ * `TableRoot`, rebuilt from scratch in one file of plain wiring.
  *
  * This is the deepest seam the library has: `TableContext` is a plain interface
  * and `provideTableContext` is a plain `provide`, so a component that assembles

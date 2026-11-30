@@ -55,6 +55,7 @@ import {
 } from '@brillliand/vue-table-chad'
 import { makeRows, type Employee } from '../data/dataset'
 import { employeeColumns } from '../columns'
+import { useGroupingToggle } from '../chrome'
 import DemoSection from '../components/DemoSection.vue'
 import ControlGroup from '../components/ControlGroup.vue'
 import ToggleControl from '../components/ToggleControl.vue'
@@ -65,13 +66,13 @@ const count = ref(100_000)
 const rows = shallowRef<Employee[]>(makeRows(count.value))
 
 const virtual = ref(true)
-const grouped = ref(false)
 const cursor = ref(false)
 const selectable = ref(false)
 const measureRows = ref(false)
 const rowHeight = ref(38)
 
 const state: TableState = useTableState({ pageSize: 25 })
+const { grouped, toggleGrouping } = useGroupingToggle(state)
 const source = useLocalDataSource<Employee>(rows, employeeColumns, state.query)
 
 /** Regenerating is not free, and is deliberately not part of anything timed. */
@@ -79,11 +80,6 @@ function setCount(next: number): void {
   count.value = next
   rows.value = makeRows(next)
   state.setPage(1)
-}
-
-function toggleGrouping(): void {
-  grouped.value = !grouped.value
-  state.setGroupBy(grouped.value ? ['department', 'role'] : [])
 }
 
 /**

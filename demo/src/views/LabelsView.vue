@@ -82,7 +82,7 @@ const overrides = computed(() => locales.find((entry) => entry.id === locale.val
  * Merged here as well as inside the table, for the panel that prints the
  * strings. The merge is cheap and pure, so a second one costs nothing worth
  * measuring — and `DEFAULT_LABELS` alone would print English while the table
- * printed French.
+ * printed the chosen locale.
  */
 const merged = computed(() => mergeLabels(overrides.value))
 

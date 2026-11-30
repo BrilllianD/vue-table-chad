@@ -11,12 +11,13 @@ import { ref } from 'vue'
 import DemoSection from '../components/DemoSection.vue'
 import ControlGroup from '../components/ControlGroup.vue'
 import ToggleControl from '../components/ToggleControl.vue'
-import RangeControl from '../components/RangeControl.vue'
+import FakeServerControls from '../components/FakeServerControls.vue'
 import ServerTable from './ServerTable.vue'
 import { clearRequestLog, requestLog } from '../data/fakeApi'
 
 const latencyMs = ref(450)
 const failureRate = ref(0)
+const ignoreAbort = ref(false)
 const debounceMs = ref(300)
 const keepPreviousData = ref(true)
 const immediate = ref(true)
@@ -40,6 +41,7 @@ function outcomeClass(outcome: string): string {
     :try-it="[
       'Type in the search box and watch the request log: one request per pause, not per keystroke.',
       'Page while a slow request is in flight — the earlier response is discarded, not shown late.',
+      'Turn ignore abort on, push the latency up and page twice quickly: the first answer arrives late, and never reaches the table.',
       'Turn flaky on and page until a request fails; the table keeps its rows and offers a retry.',
     ]"
     blurb="10,000 rows behind a fake API. Debounced filtering, race-safe responses, cached and
@@ -63,15 +65,18 @@ function outcomeClass(outcome: string): string {
     ]"
   >
     <template #controls>
-      <ControlGroup legend="The fake server" hint="Both take effect on the next request.">
-        <RangeControl v-model="latencyMs" label="latency" :min="0" :max="2000" :step="50" unit="ms" />
+      <FakeServerControls
+        v-model:latency-ms="latencyMs"
+        v-model:failure-rate="failureRate"
+        hint="All three take effect on the next request."
+        flaky-hint="half of all requests fail — the error slot and the retry show"
+      >
         <ToggleControl
-          :model-value="failureRate > 0"
-          label="flaky"
-          hint="half of all requests fail — the error slot and the retry show"
-          @update:model-value="failureRate = $event ? 0.5 : 0"
+          v-model="ignoreAbort"
+          label="ignore abort"
+          hint="a superseded request still answers, late — the table must not show it"
         />
-      </ControlGroup>
+      </FakeServerControls>
 
       <ControlGroup
         legend="useServerDataSource options"
@@ -101,6 +106,7 @@ function outcomeClass(outcome: string): string {
       :key="remountKey"
       :latency-ms="latencyMs"
       :failure-rate="failureRate"
+      :ignore-abort="ignoreAbort"
       :debounce-ms="debounceMs"
       :keep-previous-data="keepPreviousData"
       :immediate="immediate"
@@ -122,9 +128,9 @@ function outcomeClass(outcome: string): string {
         </li>
       </ol>
       <p class="hint">
-        <strong>aborted</strong> entries are the race guard doing its job: a newer request
-        superseded that one, and its response can no longer overwrite the newer result even if it
-        arrives later.
+        <strong>aborted</strong> is a request a newer one superseded, which the server stopped. With
+        ignore abort on it answers anyway and is logged <strong>late</strong>, and the table still
+        shows the newer page: that is the client's sequence guard at work, not the server's.
       </p>
       <p class="hint">
         The cell cursor is switched on here, because a page turn that answers later is the one thing
@@ -157,5 +163,6 @@ function outcomeClass(outcome: string): string {
 .log-ok { color: var(--ok); }
 .log-error { color: var(--bad); }
 .log-aborted { color: var(--warn); }
+.log-late { color: var(--warn); }
 .log-pending { opacity: 0.6; }
 </style>

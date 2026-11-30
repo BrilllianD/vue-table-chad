@@ -73,15 +73,15 @@ demo/
 
 ## The source panel
 
-Under each view is a collapsed panel holding the source of the example that covers it — the real
-file from `docs/.vitepress/examples/`, which the docs site mounts and `pnpm typecheck` covers, not
+Under each view is a panel, open by default and folded by its summary, holding the source of the
+example that covers it — the real file from `docs/.vitepress/examples/`, which the docs site mounts and `pnpm typecheck` covers, not
 a copy of it. `scripts/vite-plugin-highlight.ts` runs Shiki over it at build time behind a
 `?highlight` import, so no highlighter reaches the browser and `demo/inline.mjs` still finds one
 script and one stylesheet.
 
 `demo/src/examples.ts` is the tab-to-file table, and `tests/demoExamples.spec.ts` fails, naming the
 offender, when a tab has no entry, an entry names a file that is not there, or a file in that
-directory is shown nowhere. The **Performance** and **API reference** tabs opt out with a sentence
+directory is shown nowhere. The **Wide table**, **Themes**, **Performance** and **API reference** tabs opt out with a sentence
 saying why rather than by being left out.
 
 ## Things the demo is deliberately honest about

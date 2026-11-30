@@ -14,7 +14,7 @@
  */
 import DemoSection from '../components/DemoSection.vue'
 import CodeExample from '../components/CodeExample.vue'
-import { exampleFiles, exampleNotes } from '../examples'
+import { examplesByTab, exampleFiles, exampleNotes } from '../examples'
 import { segments } from '../inline'
 
 interface Recipe {
@@ -22,71 +22,72 @@ interface Recipe {
   title: string
   /** Why you would reach for this, in one or two sentences. */
   why: string
-  /** The example under `docs/.vitepress/examples/`, keyed as `examples.ts` keys it. */
-  file: string
 }
 
-const recipes: Recipe[] = [
-  {
+/**
+ * The prose, keyed by the example it introduces. The list and its order are `examples.ts`'s, so a
+ * recipe added there without text here fails loudly below; this file owns only the words.
+ */
+const recipeText: Record<string, Recipe> = {
+  'recipe-1.vue': {
     id: 'quick-start',
     title: 'A table, from nothing',
     why: `Three pieces: state (what to show), a source (where rows come from), and the preset that
           renders them. \`type\` is what makes filters and sorting behave — it picks the comparator
           and decides which operators the filter panel offers.`,
-    file: 'recipe-1.vue',
   },
-  {
+  'recipe-2.vue': {
     id: 'server',
     title: 'Rows from a server',
     why: `Swap the source and nothing above it changes — both satisfy the same \`DataSource\`
           contract. You get debouncing on filter/search/sort but never on paging, abort and
           race-safety so a slow earlier response cannot overwrite a fast later one, and
           \`keepPreviousData\` so the table does not blank out between pages.`,
-    file: 'recipe-2.vue',
   },
-  {
+  'recipe-3.vue': {
     id: 'url',
     title: 'A shareable table',
     why: `\`QueryState\` is deliberately JSON-safe, so the whole view — sort, filters, page, search —
           fits in a URL. Hand \`useTableState\` a ref and it mirrors both ways: the table writes to
           it, and a link someone pastes or edits writes back to the table.`,
-    file: 'recipe-3.vue',
   },
-  {
+  'recipe-4.vue': {
     id: 'grouping',
     title: 'Banded rows, with totals',
     why: `Declare an \`aggregate\` on a column and every band gets that figure, plus the footer if
           you ask for one. \`groupMode\` decides who does the work: \`'client'\` bands the rows already
           loaded and never refetches, \`'server'\` puts the grouping in the query so bands stay whole
           across pages and counts describe the entire group.`,
-    file: 'recipe-4.vue',
   },
-  {
+  'recipe-5.vue': {
     id: 'theming',
     title: 'Retheming without touching a component',
     why: `The preset's stylesheet hangs entirely off CSS variables. One thing to get right: a
           palette is a *set*. Overriding a light header colour while \`--vtc-text\` stays on its
           dark-mode value gives you white-on-white.`,
-    file: 'recipe-5.vue',
   },
-  {
+  'recipe-6.vue': {
     id: 'composed',
     title: 'When the preset does not fit',
     why: `\`TableRoot\` renders nothing of its own — the slot receives everything and decides the
           markup entirely. The preset is just one caller of it. Drop to the primitives and the same
           state, sorting, filtering and selection drive whatever you build, table or not.`,
-    file: 'recipe-6.vue',
   },
-  {
+  'recipe-7.vue': {
     id: 'app-locale',
     title: 'One language for the whole app',
     why: `\`app.use(createTable({ labels: ru }))\` in \`main.ts\` and every table renders Russian with no
           \`labels\` prop anywhere — the preset, the primitives under it, and a bare pager with no
           table above it. A prop still wins where one is given, and wins per key, because it is
           merged over the app's record rather than over English.`,
-    file: 'recipe-7.vue',
   },
-]
+}
+
+const recipes = examplesByTab.recipes!.files.map((file) => {
+  const text = recipeText[file]
+  if (!text) throw new Error(`RecipesView has no text for ${file}`)
+  return { ...text, file }
+})
 </script>
 
 <template>

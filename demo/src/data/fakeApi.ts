@@ -30,6 +30,11 @@ export interface ApiOptions {
   latencyMs?: number
   /** Fail this fraction of requests, to exercise the error path. */
   failureRate?: number
+  /**
+   * Answer a superseded request anyway, the way a real fetcher that never reads `signal` does.
+   * The case the client's sequence guard exists for: the server cannot know its answer is stale.
+   */
+  ignoreAbort?: boolean
 }
 
 export interface RequestLogEntry {
@@ -37,7 +42,8 @@ export interface RequestLogEntry {
   at: number
   kind: 'rows' | 'facets' | 'save' | 'options'
   label: string
-  outcome: 'pending' | 'ok' | 'error' | 'aborted'
+  // `late`: answered after a newer request superseded it (see `ApiOptions.ignoreAbort`).
+  outcome: 'pending' | 'ok' | 'error' | 'aborted' | 'late'
   ms: number
 }
 
@@ -96,8 +102,12 @@ export function clearRequestLog(): void {
   requestLog.length = 0
 }
 
-function delay(ms: number, signal: AbortSignal): Promise<void> {
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
+    if (!signal) {
+      setTimeout(resolve, ms)
+      return
+    }
     if (signal.aborted) {
       reject(new DOMException('Aborted', 'AbortError'))
       return
@@ -131,7 +141,7 @@ export async function fetchEmployees(
 ): Promise<FetchResult<Employee>> {
   const entry = logStart('rows', describe(query))
   try {
-    await delay(options.latencyMs ?? 450, signal)
+    await delay(options.latencyMs ?? 450, options.ignoreAbort ? undefined : signal)
 
     if (options.failureRate && Math.random() < options.failureRate) {
       throw new Error('Simulated server error (503)')
@@ -147,7 +157,8 @@ export async function fetchEmployees(
     const ordered = sortRows(matched, groupedSort(query.sort, query.groupBy), columns)
     const start = (query.page - 1) * query.pageSize
 
-    logEnd(entry, 'ok')
+    // The client discards a late answer; the server cannot know that, so it still returns rows.
+    logEnd(entry, signal.aborted ? 'late' : 'ok')
     return { rows: ordered.slice(start, start + query.pageSize), total: matched.length }
   } catch (caught) {
     logEnd(entry, signal.aborted ? 'aborted' : 'error')

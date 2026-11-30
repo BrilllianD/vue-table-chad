@@ -397,9 +397,9 @@ const selectedColor = computed(() => withAlpha(palette.bgSelected, palette.selec
  * itself replaces that derivation, which is the escape hatch for a hover that
  * has to be a specific brand colour rather than a wash of the text.
  *
- * Toggling these off does not write the variable at all — the rules below are
- * gated on a data attribute, so the preset's own definition applies again
- * rather than being overwritten with a copy of itself.
+ * Toggling these off does not write the variable at all — the entries are
+ * spread into `themeVars` only while the switch is on, so off writes no override
+ * and the preset's own definition applies again rather than being overwritten with a copy of itself.
  */
 const hoverOverride = ref(false)
 const hoverColor = ref('#2563eb')

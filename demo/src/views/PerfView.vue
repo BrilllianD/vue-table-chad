@@ -35,6 +35,7 @@ import { computed, nextTick, ref, shallowRef } from 'vue'
 import { DataTable, useLocalDataSource, useTableState, valuesFilter } from '@brillliand/vue-table-chad'
 import { makeRows, type Employee } from '../data/dataset'
 import { employeeColumns } from '../columns'
+import { useGroupingToggle } from '../chrome'
 import DemoSection from '../components/DemoSection.vue'
 import ControlGroup from '../components/ControlGroup.vue'
 import ChoiceControl from '../components/ChoiceControl.vue'
@@ -43,7 +44,6 @@ import ChoiceControl from '../components/ChoiceControl.vue'
 const rows = shallowRef<Employee[]>(makeRows(10_000))
 
 const pageSize = ref(25)
-const grouped = ref(false)
 const virtual = ref(false)
 
 /**
@@ -57,6 +57,7 @@ function setRowCount(count: number): void {
 }
 
 const state = useTableState({ pageSize: pageSize.value })
+const { grouped, toggleGrouping } = useGroupingToggle(state)
 const source = useLocalDataSource<Employee>(rows, employeeColumns, state.query, {
   // Off, so a keystroke here measures the filter rather than the timer.
   debounceMs: 0,
@@ -264,11 +265,6 @@ function measureScroll(rowsPerRun = 2000): void {
 
 function toggleVirtual(): void {
   virtual.value = !virtual.value
-}
-
-function toggleGrouping(): void {
-  grouped.value = !grouped.value
-  state.setGroupBy(grouped.value ? ['department', 'role'] : [])
 }
 
 function reset(): void {

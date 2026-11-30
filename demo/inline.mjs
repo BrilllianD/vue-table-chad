@@ -21,7 +21,7 @@ const assets = join(dist, 'assets')
 const files = readdirSync(assets)
 
 /*
- * Exactly one of each, asserted rather than assumed.
+ * Exactly one of each, and nothing else, asserted rather than assumed.
  *
  * Taking the first match would quietly inline one arbitrary chunk and drop the
  * rest the moment the demo gains a dynamic `import()` or Vite splits a vendor
@@ -34,6 +34,13 @@ const js = files.filter((name) => name.endsWith('.js'))
 const css = files.filter((name) => name.endsWith('.css'))
 if (js.length === 0 || css.length === 0) {
   throw new Error('demo/dist/assets is missing a build — run pnpm build:demo first')
+}
+const others = files.filter((name) => !name.endsWith('.js') && !name.endsWith('.css'))
+if (others.length > 0) {
+  throw new Error(
+    `demo/dist/assets also holds ${others.join(', ')}; the standalone page would load ` +
+      'them from a URL the Artifact CSP blocks. Inline them, or keep them under assetsInlineLimit.',
+  )
 }
 if (js.length > 1 || css.length > 1) {
   throw new Error(
@@ -54,7 +61,15 @@ if (js.length > 1 || css.length > 1) {
  * hold, and the failure it prevents is a blank page with nothing in this script
  * having complained.
  */
-const script = readFileSync(join(assets, js[0]), 'utf8').replace(/<\/script/gi, '<\\/script')
+/*
+ * `<!--` followed by `<script` inside one script block puts the HTML parser in its
+ * double-escaped state, where `</script>` no longer ends the block. The Copy-button
+ * samples carry both. `\x3C` is the same character inside a string, template or regex
+ * literal, `u` regexes included, where `\!` would be a syntax error.
+ */
+const script = readFileSync(join(assets, js[0]), 'utf8')
+  .replace(/<\/script/gi, '<\\/script')
+  .replace(/<!--/g, '\\x3C!--')
 const styles = readFileSync(join(assets, css[0]), 'utf8')
 
 /*

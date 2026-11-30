@@ -357,7 +357,7 @@ function forgetLayout(): void {
       screen and with each column's own <code>format</code> applied — the file matches what you are
       reading rather than the page you happen to be on. It is off by default on a real table:
       <code>show-export</code> is the one <code>show*</code> prop that writes to the reader's disk.
-      Tick <strong>intercept @export</strong> and the handler calls <code>preventDefault()</code>,
+      Tick <strong>@export</strong> and the handler calls <code>preventDefault()</code>,
       so nothing downloads and the payload below is all that happens — that is the hook for POSTing
       the text or naming the file from the query instead.
     </p>
@@ -368,7 +368,7 @@ function forgetLayout(): void {
     <StateInspector label="TableExportPayload from @export" :value="lastExport" />
 
     <p class="hint note">
-      Tick <strong>custom #toolbar slot</strong> above to replace the default toolbar — including
+      Tick <strong>#toolbar slot</strong> above to replace the default toolbar — including
       with a status line component that this demo defines and the library does not ship.
     </p>
   </DemoSection>

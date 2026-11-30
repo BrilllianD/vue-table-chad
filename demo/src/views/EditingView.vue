@@ -79,7 +79,8 @@ import DemoSection from '../components/DemoSection.vue'
 import ControlGroup from '../components/ControlGroup.vue'
 import ToggleControl from '../components/ToggleControl.vue'
 import ChoiceControl from '../components/ChoiceControl.vue'
-import RangeControl from '../components/RangeControl.vue'
+import FakeServerControls from '../components/FakeServerControls.vue'
+import { useSavedLog } from '../chrome'
 import StateInspector from '../components/StateInspector.vue'
 
 /**
@@ -180,10 +181,7 @@ function save({ id, patch, signal }: RowChange<Employee>): Promise<Employee> {
   )
 }
 
-const saved = ref<string[]>([])
-function onRowSaved(row: Employee): void {
-  saved.value = [`${row.name} · ${new Date().toLocaleTimeString()}`, ...saved.value].slice(0, 6)
-}
+const { saved, onRowSaved } = useSavedLog()
 
 /** The drafts, flattened for display — a Map does not survive `JSON.stringify`. */
 const openDrafts = computed(() =>
@@ -274,15 +272,11 @@ const editableColumns = computed(() =>
         </template>
       </ControlGroup>
 
-      <ControlGroup legend="The fake server">
-        <RangeControl v-model="latencyMs" label="latency" :min="0" :max="2000" :step="50" unit="ms" />
-        <ToggleControl
-          :model-value="failureRate > 0"
-          label="flaky"
-          hint="half of all saves are rejected — the cell shows the error and keeps the draft"
-          @update:model-value="failureRate = $event ? 0.5 : 0"
-        />
-      </ControlGroup>
+      <FakeServerControls
+        v-model:latency-ms="latencyMs"
+        v-model:failure-rate="failureRate"
+        flaky-hint="half of all saves are rejected — the cell shows the error and keeps the draft"
+      />
     </template>
 
     <DataTable

@@ -289,21 +289,22 @@ const delimited = computed(() =>
     <!-- usePagination gives you the page numbers with ellipsis gaps already
          worked out; rendering them is the caller's business. -->
     <nav class="pager">
-      <button type="button" :disabled="!pagination.canPrev.value" @click="pagination.first()">⏮</button>
-      <button type="button" :disabled="!pagination.canPrev.value" @click="pagination.prev()">←</button>
+      <button type="button" aria-label="First page" :disabled="!pagination.canPrev.value" @click="pagination.first()">⏮</button>
+      <button type="button" aria-label="Previous page" :disabled="!pagination.canPrev.value" @click="pagination.prev()">←</button>
       <template v-for="(item, index) in pagination.items.value" :key="`${item}-${index}`">
         <span v-if="isGap(item)" class="gap">…</span>
         <button
           v-else
           type="button"
           :data-current="item === pagination.page.value || undefined"
+          :aria-current="item === pagination.page.value ? 'page' : undefined"
           @click="pagination.go(Number(item))"
         >
           {{ item }}
         </button>
       </template>
-      <button type="button" :disabled="!pagination.canNext.value" @click="pagination.next()">→</button>
-      <button type="button" :disabled="!pagination.canNext.value" @click="pagination.last()">⏭</button>
+      <button type="button" aria-label="Next page" :disabled="!pagination.canNext.value" @click="pagination.next()">→</button>
+      <button type="button" aria-label="Last page" :disabled="!pagination.canNext.value" @click="pagination.last()">⏭</button>
       <span class="hint">
         rows {{ pagination.firstRow.value }}–{{ pagination.lastRow.value }} of
         {{ filtered.length }} · page {{ pagination.page.value }}/{{ pagination.pageCount.value }}

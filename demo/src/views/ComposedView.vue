@@ -114,13 +114,21 @@ const miniColumns = employeeColumns.filter((column) =>
           <TableStatus />
         </div>
 
-        <div class="cards">
-          <article
+        <!-- Selection by keyboard is the same toggle as the click, which is the point of
+             showing it rebuilt from primitives: a mouse-only card teaches mouse-only
+             selection. A div, not an article: `option` is not allowed on one. -->
+        <div class="cards" role="listbox" aria-multiselectable="true" aria-label="Employees on this page">
+          <div
             v-for="row in pageRows"
             :key="row.id"
             class="card"
+            role="option"
+            tabindex="0"
+            :aria-selected="selection?.isSelected(row) ?? false"
             :data-selected="selection?.isSelected(row) || undefined"
             @click="selection?.toggle(row)"
+            @keydown.enter.prevent="selection?.toggle(row)"
+            @keydown.space.prevent="selection?.toggle(row)"
           >
             <header>
               <h3>{{ row.name }}</h3>
@@ -139,10 +147,9 @@ const miniColumns = employeeColumns.filter((column) =>
                 <dd>{{ getCellText(row, column) || '—' }}</dd>
               </div>
             </dl>
-          </article>
-
-          <p v-if="pageRows.length === 0" class="hint">Nothing matches those filters.</p>
+          </div>
         </div>
+        <p v-if="pageRows.length === 0" class="hint">Nothing matches those filters.</p>
 
         <div class="bar">
           <button
@@ -180,12 +187,17 @@ const miniColumns = employeeColumns.filter((column) =>
           <span class="spacer" />
           <TableStatus />
         </div>
-        <ul class="mini-list">
+        <ul class="mini-list" role="listbox" aria-multiselectable="true" aria-label="Employees, MiniRoot">
           <li
             v-for="row in miniPage"
             :key="row.id"
+            role="option"
+            tabindex="0"
+            :aria-selected="selection.isSelected(row)"
             :data-selected="selection.isSelected(row) || undefined"
             @click="selection.toggle(row)"
+            @keydown.enter.prevent="selection.toggle(row)"
+            @keydown.space.prevent="selection.toggle(row)"
           >
             <span>{{ row.name }}</span>
             <span class="muted">{{ row.role }}</span>
@@ -215,12 +227,17 @@ const miniColumns = employeeColumns.filter((column) =>
           <span class="spacer" />
           <TableStatus />
         </div>
-        <ul class="mini-list">
+        <ul class="mini-list" role="listbox" aria-multiselectable="true" aria-label="Employees, WiredRoot">
           <li
             v-for="row in wiredPage"
             :key="row.id"
+            role="option"
+            tabindex="0"
+            :aria-selected="selection.isSelected(row)"
             :data-selected="selection.isSelected(row) || undefined"
             @click="selection.toggle(row)"
+            @keydown.enter.prevent="selection.toggle(row)"
+            @keydown.space.prevent="selection.toggle(row)"
           >
             <span>{{ row.name }}</span>
             <span class="muted">{{ row.role }}</span>

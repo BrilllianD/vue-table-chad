@@ -101,6 +101,7 @@ import {
 import { employeeColumns } from '../columns'
 import { employees, type Employee } from '../data/dataset'
 import { saveEmployee } from '../data/fakeApi'
+import { useSavedLog } from '../chrome'
 import DemoSection from '../components/DemoSection.vue'
 import ControlGroup from '../components/ControlGroup.vue'
 import ToggleControl from '../components/ToggleControl.vue'
@@ -149,12 +150,9 @@ const editing = useRowEditing<Employee>(source, employeeColumns, {
   },
 })
 
-const saved = ref<string[]>([])
-function onRowSaved(row: Employee): void {
-  // One entry per save. Two appearing for one Enter is the double-commit bug
-  // the blur guard exists to stop, and it would show up right here.
-  saved.value = [`${row.name} · ${new Date().toLocaleTimeString()}`, ...saved.value].slice(0, 6)
-}
+// One entry per save. Two appearing for one Enter is the double-commit bug
+// the blur guard exists to stop, and it would show up right here.
+const { saved, onRowSaved } = useSavedLog()
 </script>
 
 <template>

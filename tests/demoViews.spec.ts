@@ -1,11 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, ref } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
+import { createQueryState, useServerDataSource } from '@brillliand/vue-table-chad'
+import ComposedView from '../demo/src/views/ComposedView.vue'
+import HeadlessView from '../demo/src/views/HeadlessView.vue'
 import EditingView from '../demo/src/views/EditingView.vue'
 import OverviewView from '../demo/src/views/OverviewView.vue'
 import StateView from '../demo/src/views/StateView.vue'
 import VirtualView from '../demo/src/views/VirtualView.vue'
 import { employees } from '../demo/src/data/dataset'
-import { requestLog, resetFakeServer, saveEmployee } from '../demo/src/data/fakeApi'
+import { employeeColumns } from '../demo/src/columns'
+import {
+  clearRequestLog,
+  fetchEmployees,
+  requestLog,
+  resetFakeServer,
+  saveEmployee,
+} from '../demo/src/data/fakeApi'
 
 /**
  * The demo views, mounted. Until now `tests/` only read demo files as text, so a view that showed
@@ -204,5 +215,140 @@ describe('OverviewView', () => {
     const shown = JSON.parse(inspector.find('pre').text()) as { rows: number; head: string }
     expect(shown.rows).toBe(800)
     expect(shown.head).not.toContain('\r')
+  })
+})
+
+describe('fake server ignoreAbort', () => {
+  /** Page 1 is slow, page 2 fast, asked for back to back; resolves once nothing is pending. */
+  async function race(ignoreAbort: boolean) {
+    clearRequestLog()
+    const scope = effectScope()
+    const query = ref(createQueryState({ pageSize: 10 }))
+    const source = scope.run(() =>
+      useServerDataSource<(typeof employees)[number]>(
+        (p) =>
+          fetchEmployees(p.query, employeeColumns, p.signal, {
+            ignoreAbort,
+            latencyMs: p.query.page === 1 ? 200 : 10,
+          }),
+        query,
+        { debounceMs: 0 },
+      ),
+    )!
+    query.value = { ...query.value, page: 2 }
+    await vi.waitFor(() => expect(requestLog.length).toBeGreaterThanOrEqual(2))
+    await vi.waitFor(() => expect(requestLog.some((entry) => entry.outcome === 'pending')).toBe(false))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    return { scope, source }
+  }
+
+  it('lets a superseded answer arrive, logs it late, and still ends on page 2', async () => {
+    const { scope, source } = await race(true)
+    try {
+      expect(requestLog.find((entry) => entry.label.startsWith('page 1'))!.outcome).toBe('late')
+
+      const direct = await fetchEmployees(
+        { ...createQueryState({ pageSize: 10 }), page: 2 },
+        employeeColumns,
+        new AbortController().signal,
+        { latencyMs: 0 },
+      )
+      expect(source.rows.value.map((r) => r.id)).toEqual(direct.rows.map((r) => r.id))
+      expect(source.total.value).toBe(direct.total)
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it('aborts the superseded request without the switch', async () => {
+    const { scope } = await race(false)
+    try {
+      expect(requestLog.find((entry) => entry.label.startsWith('page 1'))!.outcome).toBe('aborted')
+    } finally {
+      scope.stop()
+    }
+  })
+})
+
+describe('accessible state', () => {
+  const interactive = 'button, a[href], input, select, textarea, summary, label'
+  let listeners: Array<[Element, string]> = []
+  let spy: ReturnType<typeof vi.spyOn>
+
+  function record() {
+    // The prototype that owns `addEventListener` for elements, found rather than named: under
+    // happy-dom the global `EventTarget` is not the one its elements inherit from.
+    let owner: object = document.createElement('div')
+    while (!Object.prototype.hasOwnProperty.call(owner, 'addEventListener')) {
+      owner = Object.getPrototypeOf(owner)
+    }
+    const original = (owner as EventTarget).addEventListener
+    spy = vi.spyOn(owner as EventTarget, 'addEventListener').mockImplementation(function (
+      this: EventTarget,
+      ...args: Parameters<typeof original>
+    ) {
+      if (this instanceof Element) listeners.push([this, args[0]])
+      return original.apply(this, args)
+    })
+  }
+
+  afterEach(() => {
+    spy?.mockRestore()
+    listeners = []
+  })
+
+  const has = (el: Element, type: string) => listeners.some(([t, n]) => t === el && n === type)
+
+  describe.each([
+    ['ComposedView', ComposedView],
+    ['HeadlessView', HeadlessView],
+  ] as const)('%s', (_name, view) => {
+    function mountView() {
+      record()
+      wrapper = mount(view, { attachTo: document.body })
+    }
+
+    it('records click listeners at all', () => {
+      mountView()
+      expect(listeners.some(([, type]) => type === 'click')).toBe(true)
+    })
+
+    it('has no click-only element', () => {
+      mountView()
+      const bad = [...new Set(listeners.filter(([, type]) => type === 'click').map(([el]) => el))]
+        // The mounted root carries a `click` listener of test-utils' own, not the view's.
+        .filter((el) => el.isConnected && el !== wrapper?.element)
+        .filter(
+          (el) =>
+            !el.matches(interactive) &&
+            !(el.getAttribute('tabindex') === '0' && el.hasAttribute('role') && has(el, 'keydown')),
+        )
+        .map((el) => el.outerHTML.slice(0, 80))
+      expect(bad).toEqual([])
+    })
+
+    it('names every button', () => {
+      mountView()
+      const bad = [...document.querySelectorAll('button')]
+        .filter(
+          (button) =>
+            !button.getAttribute('aria-label')?.trim() &&
+            !button.hasAttribute('aria-labelledby') &&
+            !/[\p{L}\p{N}]/u.test(button.textContent ?? ''),
+        )
+        .map((button) => button.outerHTML.slice(0, 80))
+      expect(bad).toEqual([])
+    })
+  })
+
+  it('selects a Composed card from the keyboard', async () => {
+    record()
+    wrapper = mount(ComposedView, { attachTo: document.body })
+    const option = document.querySelector('[role="option"]')!
+    expect(option.getAttribute('aria-selected')).toBe('false')
+
+    option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(option.getAttribute('aria-selected')).toBe('true')
   })
 })

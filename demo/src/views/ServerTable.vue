@@ -31,6 +31,7 @@ import StateInspector from '../components/StateInspector.vue'
 const props = defineProps<{
   latencyMs: number
   failureRate: number
+  ignoreAbort: boolean
   debounceMs: number
   keepPreviousData: boolean
   immediate: boolean
@@ -40,11 +41,12 @@ const state = useTableState({ pageSize: 10 })
 const lastError = ref<string | null>(null)
 const lastQuery = ref<QueryState | null>(null)
 
-// Latency and failure rate are read at call time, so those two *are* live.
+// Latency, failure rate and ignoreAbort are read at call time, so those three *are* live.
 function fetchPage({ query, signal }: FetchParams) {
   return fetchEmployees(query, employeeColumns, signal, {
     latencyMs: props.latencyMs,
     failureRate: props.failureRate,
+    ignoreAbort: props.ignoreAbort,
   })
 }
 

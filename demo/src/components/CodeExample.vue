@@ -16,8 +16,8 @@
  * The code is the point of the panel, so it is on screen, and the summary
  * still folds it for anyone who wants the table alone.
  */
-import { ref } from 'vue'
 import { segments } from '../inline'
+import { useCopyFlash } from '../chrome'
 
 const props = defineProps<{
   /** Shown in the summary row — the example's filename, as the docs page names it. */
@@ -32,20 +32,7 @@ const props = defineProps<{
   about: string
 }>()
 
-const copied = ref(false)
-
-async function copy(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(props.example.code)
-    copied.value = true
-    setTimeout(() => (copied.value = false), 1500)
-  } catch {
-    // Clipboard access can be refused outright — an unfocused document is
-    // enough. The code is on screen either way, so there is nothing to recover
-    // and nothing worth interrupting for.
-    copied.value = false
-  }
-}
+const { copied, copy } = useCopyFlash()
 </script>
 
 <template>
@@ -54,7 +41,7 @@ async function copy(): Promise<void> {
       <span class="code-file">{{ file }}</span>
       <!-- Inside <summary>, so it needs .stop: a click here would otherwise
            toggle the panel shut on the way past. -->
-      <button type="button" class="code-copy" @click.stop.prevent="copy()">
+      <button type="button" class="code-copy" @click.stop.prevent="copy(props.example.code)">
         {{ copied ? 'Copied' : 'Copy' }}
       </button>
     </summary>

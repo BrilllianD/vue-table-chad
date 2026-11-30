@@ -20,6 +20,7 @@ import {
 } from '@brillliand/vue-table-chad'
 import { employees, type Employee } from '../data/dataset'
 import { employeeColumns } from '../columns'
+import { useCopyFlash } from '../chrome'
 import DemoSection from '../components/DemoSection.vue'
 import ControlGroup from '../components/ControlGroup.vue'
 import ToggleControl from '../components/ToggleControl.vue'
@@ -158,22 +159,9 @@ function setFromOutside(): void {
   }
 }
 
-const copied = ref(false)
-async function copyLink(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(
-      `${location.origin}${location.pathname}${HASH_PREFIX}${serialized.value}`,
-    )
-    copied.value = true
-    setTimeout(() => (copied.value = false), 1500)
-  } catch {
-    // Guarded the way the Recipes view guards its own copy button. The
-    // clipboard refuses for reasons that have nothing to do with this page — an
-    // unfocused document is enough — and an unhandled rejection in a click
-    // handler is a Vue warning in the console rather than anything the reader
-    // can act on. The link is in the address bar either way.
-    copied.value = false
-  }
+const { copied, copy } = useCopyFlash()
+function copyLink(): Promise<void> {
+  return copy(`${location.origin}${location.pathname}${HASH_PREFIX}${serialized.value}`)
 }
 
 /** Read straight after a write, to show the mirroring really is synchronous. */

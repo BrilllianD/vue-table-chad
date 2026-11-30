@@ -3,13 +3,14 @@
 # Bitbucket gates, GitHub publishes. This is the CI that has to be green:
 # the remote it runs on is git@bitbucket.org:BrilllianD/vue-table-chad.git.
 # .github/workflows/pages.yml is the only workflow on the GitHub mirror, it
-# deploys the docs site and the demo to Pages by hand, and it checks nothing —
-# one list of gates, in one place.
+# deploys the docs site and the demo to Pages on every push to `main` (with a
+# manual re-run beside it), and it checks nothing — one list of gates, in one
+# place.
 #
 # One step, run on every pushed branch. The gating half is the same ritual the
 # working agreement asks for by hand before each commit — typecheck, test,
 # build — plus the bundle budget, which is the guard row virtualization landed
-# without, and lint. Only `pnpm bench` is non-gating.
+# without, the two site builds, and lint. Only `pnpm bench` is non-gating.
 
 image: node:24
 
@@ -23,7 +24,7 @@ definitions:
 pipelines:
   default:
     - step:
-        name: typecheck, test, build, budget, lint
+        name: typecheck, test, build, budget, site, lint
         caches:
           - pnpm-store
         script:
@@ -42,6 +43,12 @@ pipelines:
           - pnpm test
           - pnpm build
           - pnpm size
+          # The published site and the standalone page are built here, so a
+          # broken one is red on the branch, before pages.yml publishes it —
+          # and `build:docs` otherwise runs nowhere. It goes second because it
+          # rebuilds demo/dist with base `/`.
+          - pnpm build:site
+          - pnpm build:docs
           # Gating since T4. It was `|| true` while 21 known-red errors stood,
           # which only taught everyone to scroll past it; the errors were each
           # decided — see CLAUDE.md's settled decisions — so a red lint is now

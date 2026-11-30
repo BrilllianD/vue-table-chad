@@ -53,11 +53,18 @@ interface Tab {
  * `.html` because that is the file VitePress emits; it defaults to `cleanUrls:
  * false`, and a bare `../filtering` only resolves on a host that guesses the
  * extension. Naming the file asks nothing of the host.
+ *
+ * Base `/` is `pnpm demo` or the `build:docs` page, where nothing serves the
+ * docs beside the demo, so the link goes to the published site instead
+ * (`package.json` `homepage`), which tracks `main`. Under `build:site` the base
+ * is `<repo>/demo/` and the relative form above applies.
  */
+const docsRoot =
+  import.meta.env.BASE_URL === '/' ? 'https://brillliand.github.io/vue-table-chad/' : '../'
 const docsByTab = new Map<string, string>()
 for (const page of docPages) {
   for (const tabId of page.demoTabs) {
-    docsByTab.set(tabId, `../${page.file.replace(/\.md$/, '.html')}`)
+    docsByTab.set(tabId, `${docsRoot}${page.file.replace(/\.md$/, '.html')}`)
   }
 }
 
@@ -138,7 +145,7 @@ watch(active, () => resetFakeServer())
 /**
  * The source panel under the open view.
  *
- * `recipes` renders its own six, interleaved with the prose that explains them,
+ * `recipes` renders its own, from `examplesByTab.recipes` and interleaved with the prose that explains them,
  * so it is skipped here rather than shown twice. A tab with no example at all
  * shows the sentence saying why instead of nothing — see `examples.ts`.
  */
@@ -170,6 +177,7 @@ const layers: Array<{ id: Tab['layer']; label: string; note: string }> = [
           :key="tab.id"
           type="button"
           :data-active="active === tab.id || undefined"
+          :aria-current="active === tab.id ? 'page' : undefined"
           @click="select(tab.id)"
         >
           {{ tab.label }}
