@@ -212,6 +212,8 @@ The preset owns no logic; every prop here is forwarded to a composable or a prim
 | `storageKey` | `string` | — | Remembers the column layout in `localStorage`. |
 | `storageFields` | `ColumnLayoutField[]` | all five | Which of visibility/order/width/pin/folded bands to remember. |
 | `pageSize` | `number` | `10` | Ignored when `state` is supplied — that state is the authority. |
+| `pageSizes` | `number[]` | `[10, 25, 50, 100]` | Options of the pager's size select; the current page size is always listed. |
+| `siblingCount` | `number` | `1` | Numbered pages each side of the current one. |
 | `virtual` | `boolean` | `false` | Every row as one continuous scroll, only the visible ones in the DOM. Mutually exclusive with paging: the page size becomes the whole result set and no pager is rendered. |
 | `rowHeight` | `number` | `38` | Row height in CSS px. Read only in `virtual` mode, where it also becomes `--vtc-row-height` — change the prop, never the token. |
 | `overscan` | `number` | `4` | Rows kept rendered beyond each edge of the viewport. |

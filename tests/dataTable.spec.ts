@@ -692,6 +692,97 @@ describe('primitives used standalone', () => {
   })
 })
 
+describe('pager configuration', () => {
+  const rows200 = Array.from({ length: 200 }, (_, i) => ({
+    ...people[i % people.length]!,
+    id: i + 1,
+  }))
+
+  function mountRootPager(siblingCount?: number) {
+    const state = useTableState({ pageSize: 10 })
+    state.setPage(10)
+    const Host = defineComponent({
+      setup() {
+        const source = useLocalDataSource<Person>(rows200, columns, state.query, { debounceMs: 0 })
+        return () =>
+          h(
+            TableRoot as never,
+            { columns, source, state, ...(siblingCount === undefined ? {} : { siblingCount }) },
+            { default: () => h(TablePagination) },
+          )
+      },
+    })
+    return { wrapper: mount(Host), state }
+  }
+
+  const numbered = (wrapper: VueWrapper) =>
+    wrapper
+      .findAll('.vt-page-btn')
+      .filter((button) => !button.attributes('aria-label'))
+      .map((button) => button.text())
+
+  it("a prop-less TablePagination under a TableRoot shows the root's sibling-count", async () => {
+    const { wrapper, state } = mountRootPager(2)
+    expect(numbered(wrapper)).toEqual(['1', '8', '9', '10', '11', '12', '20'])
+    const twelve = wrapper.findAll('.vt-page-btn').find((b) => b.text() === '12')!
+    await twelve.trigger('click')
+    expect(state.page.value).toBe(12)
+    wrapper.unmount()
+  })
+
+  it('keeps one sibling each side when the root sets none', () => {
+    const { wrapper } = mountRootPager()
+    expect(numbered(wrapper)).toEqual(['1', '9', '10', '11', '20'])
+    wrapper.unmount()
+  })
+
+  it('DataTable page-size 20 shows 20 selected in the size select', () => {
+    const Host = defineComponent({
+      setup() {
+        const state = useTableState({ pageSize: 20 })
+        const source = useLocalDataSource<Person>(people, columns, state.query, { debounceMs: 0 })
+        return () => h(DataTable as never, { columns, source, state, pageSize: 20 })
+      },
+    })
+    const wrapper = mount(Host)
+    const select = wrapper.find('.vt-pagination-size select')
+    expect((select.element as HTMLSelectElement).value).toBe('20')
+    const selected = (select.element as HTMLSelectElement).selectedOptions[0]!
+    expect(selected.textContent).toContain('20')
+    expect(select.findAll('option').map((o) => o.element.value)).toEqual([
+      '10',
+      '20',
+      '25',
+      '50',
+      '100',
+    ])
+    wrapper.unmount()
+  })
+
+  it('DataTable sibling-count and page-sizes reach its pager', () => {
+    const Host = defineComponent({
+      setup() {
+        const state = useTableState({ pageSize: 20 })
+        state.setPage(5)
+        const source = useLocalDataSource<Person>(rows200, columns, state.query, { debounceMs: 0 })
+        return () =>
+          h(DataTable as never, { columns, source, state, siblingCount: 2, pageSizes: [20, 40] })
+      },
+    })
+    const wrapper = mount(Host)
+    // 10 pages, page 5, two siblings: 1 .. 3 4 5 6 7 .. 10 -> five around page 5.
+    const around = wrapper
+      .findAll('.vt-pagination .vt-page-btn')
+      .filter((b) => !b.attributes('aria-label'))
+      .map((b) => b.text())
+    expect(around).toEqual(expect.arrayContaining(['3', '4', '5', '6', '7']))
+    expect(
+      wrapper.findAll('.vt-pagination-size option').map((o) => (o.element as HTMLOptionElement).value),
+    ).toEqual(['20', '40'])
+    wrapper.unmount()
+  })
+})
+
 describe('column layout', () => {
   it('applies resolved widths and sticky offsets to pinned columns', () => {
     const pinned = columns.map((column) =>

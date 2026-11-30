@@ -430,6 +430,11 @@ exports[`public API surface > describes every component 1`] = `
         "required": false,
         "type": "Number",
       },
+      "pageSizes": {
+        "default": undefined,
+        "required": false,
+        "type": "Array",
+      },
       "reorderable": {
         "default": true,
         "required": false,
@@ -505,6 +510,11 @@ exports[`public API surface > describes every component 1`] = `
         "default": true,
         "required": false,
         "type": "Boolean",
+      },
+      "siblingCount": {
+        "default": undefined,
+        "required": false,
+        "type": "Number",
       },
       "source": {
         "required": true,
@@ -1058,7 +1068,6 @@ exports[`public API surface > describes every component 1`] = `
         "type": "Boolean",
       },
       "siblingCount": {
-        "default": 1,
         "required": false,
         "type": "Number",
       },

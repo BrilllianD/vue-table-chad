@@ -314,7 +314,7 @@ export const apiReference: ApiEntry[] = [
 
   { name: 'ActiveFilters', layer: 'primitives', kind: 'component', summary: 'Chips summarising what is currently filtered. Without this, a filter set on a column that later got hidden or scrolled away is invisible and unexplainable.' },
 
-  { name: 'TablePagination', layer: 'primitives', kind: 'component', summary: 'Pagination bar. Falls back to the injected table context, but every input can be passed explicitly — so it also works as a standalone pager for any list.' },
+  { name: 'TablePagination', layer: 'primitives', kind: 'component', summary: "Pagination bar. Falls back to the injected table context, but every input can be passed explicitly — so it also works as a standalone pager for any list. Inside a `TableRoot` and given none of `page`, `pageSize`, `total` or `siblingCount`, it shows the root's own pagination, so the root's `siblingCount` reaches it; any of them passed and it computes its own." },
 
   { name: 'SelectionCheckbox', layer: 'primitives', kind: 'component', summary: 'A checkbox that tracks the indeterminate state, and stays in step when the parent refuses a change.' },
 

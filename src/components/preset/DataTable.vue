@@ -141,6 +141,10 @@ const props = withDefaults(
     storageFields?: ColumnLayoutField[]
     /** Rows per page. Defaults to 10, from `useTableState` — see `DEFAULT_PAGE_SIZE`. */
     pageSize?: number
+    /** Options of the pager's size select. The current page size is always listed. Defaults to 10, 25, 50, 100. */
+    pageSizes?: number[]
+    /** Numbered pages each side of the current one in the pager. Defaults to 1. */
+    siblingCount?: number
     /**
      * Renders every row as one continuous scroll, rendering only the ones the
      * scroll box can show.
@@ -379,6 +383,8 @@ const props = withDefaults(
     // own `--vtc-*` value stand".
     columnRules: undefined,
     bandRules: undefined,
+    pageSizes: undefined,
+    siblingCount: undefined,
     selectable: false,
     rowClickSelect: false,
     cellCursor: false,
@@ -1340,6 +1346,7 @@ function onPaste(
     :storage-key="storageKey"
     :storage-fields="storageFields"
     :page-size="pageSize"
+    :sibling-count="siblingCount"
     :virtual="virtual"
     :rendered-row-ids="renderedRowIds"
     :reorderable="reorderable"
@@ -1651,7 +1658,7 @@ function onPaste(
           page there, and `showPagination` defaults to `true`, so refusing the
           combination out loud would fire at people who never asked for it.
         -->
-        <TablePagination v-if="showPagination && !virtual" />
+        <TablePagination v-if="showPagination && !virtual" :page-sizes="pageSizes" />
       </slot>
     </div>
   </TableRoot>

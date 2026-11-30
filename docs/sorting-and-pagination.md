@@ -101,6 +101,8 @@ standalone pager for any list, table or not:
 <TablePagination :page="page" :page-size="20" :total="count" @update:page="page = $event" />
 ```
 
+Inside a `TableRoot` and given none of `page`, `page-size`, `total` or `sibling-count`, the pager shows the root's pagination, `sibling-count` included. Pass any of them and it computes its own.
+
 **Paging redoes nothing.** Changing `page` or `pageSize` never re-runs the filter or sort pass — see
 CLAUDE.md, "Paging redoes nothing" — because those stages depend on the query's `filters` and `sort`
 fields, not on the whole `QueryState` object. `tests/invalidation.spec.ts` holds the pipeline to it.
