@@ -2151,6 +2151,57 @@ describe('v-model pairs and live props', () => {
     wrapper.unmount()
   })
 
+  it('keeps a virtual table over the whole dataset when a query carries a pageSize', async () => {
+    const { wrapper, table } = mountLive({ virtual: true, query: queryOf({ pageSize: 2 }) })
+    await nextTick()
+    await nextTick()
+    const state = (table.value as unknown as { state: { pageSize: { value: number } } }).state
+    expect(state.pageSize.value).toBe(people.length)
+    wrapper.unmount()
+  })
+
+  it('round-trips v-model:column-order without looping', async () => {
+    const updates: string[][] = []
+    const holder: { live?: Record<string, unknown> } = {}
+    const { wrapper, live } = mountLive({
+      columnOrder: ['salary', 'name', 'department', 'hiredAt', 'active'],
+      'onUpdate:columnOrder': (next: string[]) => {
+        updates.push(next)
+        if (holder.live) holder.live.columnOrder = next
+      },
+    })
+    holder.live = live
+    await nextTick()
+    updates.length = 0
+    live.columnOrder = ['active', 'hiredAt', 'department', 'name', 'salary']
+    await nextTick()
+    await nextTick()
+    expect(headerIds(wrapper)).toEqual(['active', 'hiredAt', 'department', 'name', 'salary'])
+    expect(updates.length).toBeLessThanOrEqual(1)
+    wrapper.unmount()
+  })
+
+  it('round-trips v-model:selection without looping', async () => {
+    const updates: unknown[] = []
+    const holder: { live?: Record<string, unknown> } = {}
+    const { wrapper, live } = mountLive({
+      selectable: true,
+      selection: [2],
+      'onUpdate:selection': (next: unknown) => {
+        updates.push(next)
+        if (holder.live) holder.live.selection = next
+      },
+    })
+    holder.live = live
+    await nextTick()
+    updates.length = 0
+    live.selection = [3]
+    await nextTick()
+    await nextTick()
+    expect(updates.length).toBeLessThanOrEqual(1)
+    wrapper.unmount()
+  })
+
   it('declares a prop for every update: event, on both components', () => {
     for (const component of [DataTable, TableRoot]) {
       const options = component as unknown as { emits: string[] | Record<string, unknown>; props: Record<string, unknown> }
@@ -2217,6 +2268,10 @@ describe('v-model pairs and live props', () => {
     await nextTick()
     expect(bodyText(wrapper)[0]).toContain('Item 10')
     expect(th.find('.vt-filter-trigger').exists()).toBe(true)
+    expect(document.querySelector('.vt-filter-panel')).toBeNull()
+    await th.get('.vt-filter-trigger').trigger('click')
+    await nextTick()
+    expect(document.querySelector('.vt-filter-panel')).not.toBeNull()
     // Another column keeps the stock label.
     expect(wrapper.get('th[data-column="name"] .vt-sort').text()).toContain('Name')
     wrapper.unmount()

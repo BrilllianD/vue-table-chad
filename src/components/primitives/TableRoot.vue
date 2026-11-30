@@ -393,7 +393,8 @@ function applyQuery(next: QueryState): void {
   const current = state.query.value
   if (toRaw(next.sort) !== toRaw(current.sort)) state.sort.value = next.sort
   if (toRaw(next.filters) !== toRaw(current.filters)) state.filters.value = next.filters
-  if (next.pageSize !== current.pageSize) state.setPageSize(next.pageSize)
+  // Not while virtual: its page size is the dataset, and a restored query's would window it.
+  if (!props.virtual && next.pageSize !== current.pageSize) state.setPageSize(next.pageSize)
   if (next.globalSearch !== current.globalSearch) state.globalSearch.value = next.globalSearch
   if (state.groupMode.value === 'server' && toRaw(next.groupBy) !== toRaw(current.groupBy)) {
     state.groupBy.value = next.groupBy

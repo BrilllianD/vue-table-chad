@@ -1330,6 +1330,26 @@ describe('what an interaction is allowed to recompute', () => {
       expect(counters.sort).toBe(1)
       wrapper.unmount()
     })
+    it('a v-model:query round trip writes once and runs no extra filter or sort', async () => {
+      const writes: unknown[] = []
+      const holder: { live?: Record<string, unknown> } = {}
+      const { wrapper, live } = await mountBound({
+        query: base,
+        'onUpdate:query': (next: unknown) => {
+          writes.push(next)
+          if (holder.live) holder.live.query = next
+        },
+      })
+      holder.live = live
+      writes.length = 0
+      live.query = { ...base, sort: [{ columnId: 'name', direction: 'desc' }] }
+      await nextTick()
+      await nextTick()
+      expect(writes).toHaveLength(1)
+      expect(counters.filter).toBe(0)
+      expect(counters.sort).toBe(1)
+      wrapper.unmount()
+    })
   })
 })
 
