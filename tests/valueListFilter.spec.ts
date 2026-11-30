@@ -186,13 +186,17 @@ describe('ValueListFilter window', () => {
   })
 
   it('scrolling moves the window', async () => {
-    const w = mountList({ facets: many })
+    const format = vi.fn((v: FilterValue) => String(v))
+    const w = mountList({ facets: many, format })
     const box = w.find('.vt-valuelist-items')
+    const formatted = format.mock.calls.length
     expect(rowsOf(w)[0]!.find('.vt-valuelist-label').text()).toBe('v0')
     ;(box.element as HTMLElement).scrollTop = 28 * 5000
     await box.trigger('scroll')
     expect(rowsOf(w).length).toBeLessThanOrEqual(WINDOW_BOUND)
     expect(rowsOf(w)[0]!.find('.vt-valuelist-label').text()).not.toBe('v0')
+    // Each facet's text is derived once per facet list: moving the window formats nothing again.
+    expect(format.mock.calls.length).toBe(formatted)
   })
 
   it('a search matching 11 of 10 000 facets renders those 11', async () => {
