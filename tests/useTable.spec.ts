@@ -763,6 +763,45 @@ describe('useTable hands back the caller\'s state', () => {
     dispose()
   })
 
+  describe('anchors once for a write to a hoisted query, whatever the field order', () => {
+    function hoisted() {
+      const external = ref(createQueryState({ pageSize: 3 }))
+      const state = useTableState({ state: external })
+      const { table, dispose } = setup({ state, cellCursor: () => true })
+      return { external, state, table, dispose }
+    }
+
+    it('a size change that keeps page 2', async () => {
+      const { external, table, dispose } = hoisted()
+      await nextTick()
+      table.cellCursor.moveTo({ rowId: people[1]!.id, columnId: 'salary' })
+      external.value = { ...external.value, page: 2 }
+      await nextTick()
+      const requests = table.cellCursor.focusRequests.value
+
+      external.value = { ...external.value, pageSize: 4 }
+
+      expect(table.cellCursor.position.value?.columnId).toBe('salary')
+      expect(table.cellCursor.focusRequests.value).toBe(requests + 1)
+      dispose()
+    })
+
+    it('page 1 and a new size from page 2', async () => {
+      const { external, table, dispose } = hoisted()
+      await nextTick()
+      table.cellCursor.moveTo({ rowId: people[1]!.id, columnId: 'salary' })
+      external.value = { ...external.value, page: 2 }
+      await nextTick()
+      const requests = table.cellCursor.focusRequests.value
+
+      external.value = { ...external.value, page: 1, pageSize: 4 }
+
+      expect(table.cellCursor.position.value).toEqual({ rowId: people[1]!.id, columnId: 'salary' })
+      expect(table.cellCursor.focusRequests.value).toBe(requests + 1)
+      dispose()
+    })
+  })
+
   describe('stays silent for the implicit changes', () => {
     it('a filter that resets the page', async () => {
       const { state, table, dispose } = placed()

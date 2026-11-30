@@ -122,10 +122,10 @@ What comes back is the `TableContext` every primitive reads, plus `headerRows`, 
 provideTableContext(table)
 ```
 
+It also publishes the table's labels, so the primitives beneath render the table's wording.
+
 `table.state` is the `state` you passed, not a copy, and a page change through either carries the
 cell cursor.
-
-It also publishes the table's labels, so the primitives beneath render the table's wording.
 
 Everything the preset does about grouping, selection gating, cursor seeding and layout persistence
 happens here, so a hand-built table gets those rules rather than reimplementing them. What stays

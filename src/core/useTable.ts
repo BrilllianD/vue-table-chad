@@ -714,9 +714,14 @@ export function useTable<TRow>(
    */
   let lastPlace: { offset: number; columnId: string; rowIds: readonly RowId[] } | undefined
   watch(
-    () => cellCursor.position.value,
+    () => (cursorEnabled() ? cellCursor.position.value : null),
     (position) => {
-      if (!cursorEnabled() || position === null) return
+      if (position === null) {
+        // Nowhere to come back to once the cursor is off or unplaced: a stale
+        // place would anchor a later page turn at a row nobody was reading.
+        lastPlace = undefined
+        return
+      }
       const offset = cellCursor.rowOffset.value
       if (offset < 0) return
       lastPlace = { offset, columnId: position.columnId, rowIds: cellCursor.rowIds.value }
@@ -847,27 +852,43 @@ export function useTable<TRow>(
    * Each return keeps an implicit change silent:
    * - `correcting`: the clamp below and virtual mode's page size are
    *   `useTable`'s own writes;
-   * - a size change away from page 1: the first half of `setPageSize`, whose
-   *   `page = 1` write follows and anchors once (from page 1 that write is a
-   *   no-op, so this run is the only one);
    * - a changed sort, filter, search or grouping: the page-1 reset of a new
    *   query shape, which the shape watcher below owns, silently, so typing in
    *   the search box keeps the caret;
    * - no placed cursor: paging must not give an untouched table a ring, nor
    *   pull the caret into it.
    */
+  let burst: { place: typeof lastPlace; focused: boolean } | undefined
   watch(
     [() => state.page.value, () => state.pageSize.value],
-    ([page, size], [, previousSize]) => {
+    () => {
       if (correcting) return
-      if (size !== previousSize && page !== 1) return
       const shape = shapeOf()
       if (shape.some((field, i) => field !== settledShape[i])) return
       if (!cursorEnabled() || cellCursor.position.value === null) return
-      cellCursor.anchorAt(lastPlace?.offset ?? 0, lastPlace?.columnId ?? cellCursor.columnId.value, {
-        focus: true,
-        replacing: lastPlace?.rowIds,
+      /*
+       * One anchor per synchronous burst of writes, whatever order the fields
+       * arrive in. `setPageSize` writes the size and then the page; an external
+       * ref's `Object.assign` writes whichever the caller listed first. So the
+       * second run of a burst is not skipped but redone from the first run's
+       * place — `lastPlace` has already moved to wherever the first landed — and
+       * without a second focus request when the first one already made one.
+       * Reset on a microtask: everything after it is a new burst.
+       */
+      const first = burst === undefined
+      if (first) {
+        burst = { place: lastPlace, focused: false }
+        queueMicrotask(() => {
+          burst = undefined
+        })
+      }
+      const place = burst!.place
+      const before = cellCursor.focusRequests.value
+      cellCursor.anchorAt(place?.offset ?? 0, place?.columnId ?? cellCursor.columnId.value, {
+        focus: !burst!.focused,
+        replacing: place?.rowIds,
       })
+      if (cellCursor.focusRequests.value !== before) burst!.focused = true
     },
     { flush: 'sync' },
   )
