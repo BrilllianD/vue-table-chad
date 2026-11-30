@@ -111,8 +111,9 @@ const table = useTable({
 })
 ```
 
-Options are **getters wherever the value can change** — a composable has no props to watch, so you
-supply the read. The rest are read once at setup, and `UseTableOptions` says which are which.
+An option that can change takes a value, a ref or a getter — a composable has no props to watch, so
+you supply the read. Function-valued options (`getRowId`, `isRowSelectable`) stay functions. The
+rest are read once at setup, and `UseTableOptions` says which are which.
 
 What comes back is the `TableContext` every primitive reads, plus `headerRows`, `cursor`,
 `rowSelection` and `getRowKey`. Publish it if primitives beneath need to find it:

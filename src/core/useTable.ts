@@ -2,7 +2,16 @@
  * The whole table, assembled — everything `<TableRoot>` used to do in a
  * component, with no component in it.
  */
-import { computed, hasInjectionContext, onMounted, watch, watchEffect, type ComputedRef } from 'vue'
+import {
+  computed,
+  hasInjectionContext,
+  onMounted,
+  toValue,
+  watch,
+  watchEffect,
+  type ComputedRef,
+  type MaybeRefOrGetter,
+} from 'vue'
 import type {
   ColumnDef,
   ColumnGroupDef,
@@ -33,9 +42,9 @@ import { isEmptyFilter } from './filters/model'
 /** Everything `useTable` accepts. See `useTable` for what is read when. */
 export interface UseTableOptions<TRow> {
   /** The column definitions. */
-  columns: () => ColumnDef<TRow>[]
+  columns: MaybeRefOrGetter<ColumnDef<TRow>[]>
   /** Local or server — `useTable` treats them identically. */
-  source: () => DataSource<TRow>
+  source: MaybeRefOrGetter<DataSource<TRow>>
   /**
    * The state the data source was built on; pass the same one here.
    *
@@ -47,7 +56,7 @@ export interface UseTableOptions<TRow> {
    */
   state?: TableState
   /** `false` (the default), `true`, or `'single'`. */
-  selectable?: () => boolean | SelectionMode
+  selectable?: MaybeRefOrGetter<boolean | SelectionMode>
   getRowId?: (row: TRow) => RowId
   isRowSelectable?: (row: TRow) => boolean
   /**
@@ -57,7 +66,7 @@ export interface UseTableOptions<TRow> {
    * column claims it, and these supply the label, the nesting and how it
    * folds. With no column declaring one, the header stays a single row.
    */
-  columnGroups?: () => ColumnGroupDef[] | undefined
+  columnGroups?: MaybeRefOrGetter<ColumnGroupDef[] | undefined>
   /** Read once at setup. */
   initialLayout?: Partial<ColumnLayoutState>
   /**
@@ -89,7 +98,7 @@ export interface UseTableOptions<TRow> {
    *
    * The size the table had is restored when this goes back off.
    */
-  virtual?: () => boolean
+  virtual?: MaybeRefOrGetter<boolean>
   /**
    * Which rows are actually in the document, when a virtual body is rendering
    * fewer than the table holds.
@@ -102,10 +111,10 @@ export interface UseTableOptions<TRow> {
    * It travels up from the render layer rather than down, because the window
    * is the renderer's business: `core/` has no viewport to measure.
    */
-  renderedRowIds?: () => RowId[] | undefined
-  siblingCount?: () => number | undefined
+  renderedRowIds?: MaybeRefOrGetter<RowId[] | undefined>
+  siblingCount?: MaybeRefOrGetter<number | undefined>
   /** Turns column drag-to-reorder off for the whole table. Defaults to on. */
-  reorderable?: () => boolean
+  reorderable?: MaybeRefOrGetter<boolean>
   /**
    * Groups rows by these columns on first render, outermost level first.
    *
@@ -128,7 +137,7 @@ export interface UseTableOptions<TRow> {
    * Written through on every change, so it works with a `state` supplied from
    * outside too. Leave it unset to keep whatever that state was built with.
    */
-  groupMode?: () => GroupMode | undefined
+  groupMode?: MaybeRefOrGetter<GroupMode | undefined>
   /** Renders every group folded shut until the user opens it. */
   groupsCollapsed?: boolean
   /**
@@ -142,15 +151,16 @@ export interface UseTableOptions<TRow> {
    * `createTable` record when called in a component's setup, else over
    * the English defaults.
    *
-   * A getter, like `columns` and `source`, so switching locale re-renders the
-   * table rather than needing it remounted. Only the keys given are replaced.
+   * A value, a ref or a getter, like `columns` and `source`, so switching
+   * locale re-renders the table rather than needing it remounted. Only the
+   * keys given are replaced.
    */
-  labels?: () => TableLabelOverrides | undefined
+  labels?: MaybeRefOrGetter<TableLabelOverrides | undefined>
   /**
    * BCP 47 tag for number and text handling. Outranks `labels().locale`; with
    * neither, the runtime's own locale applies.
    */
-  locale?: () => string | undefined
+  locale?: MaybeRefOrGetter<string | undefined>
   /**
    * An editing session, from `useRowEditing`. Passed in rather than built
    * here, unlike selection: editing carries a `save`, a `validate`, an `apply`
@@ -163,7 +173,7 @@ export interface UseTableOptions<TRow> {
    * `apply`, and the table's `labels` and locale for its messages. Pass the
    * session its own `getRowId`, `apply` or `labels` to override any of them.
    */
-  editing?: () => UseRowEditing<TRow> | undefined
+  editing?: MaybeRefOrGetter<UseRowEditing<TRow> | undefined>
   /**
    * A keyboard cell cursor: arrow keys move a focused cell.
    *
@@ -172,7 +182,7 @@ export interface UseTableOptions<TRow> {
    * *has* to be built here, because only this composable knows the rendered
    * row order — see `cursorRows` below.
    */
-  cellCursor?: () => boolean
+  cellCursor?: MaybeRefOrGetter<boolean>
   /** Where the cursor starts. Read once at setup. */
   initialCursor?: CellPosition
   /**
@@ -250,10 +260,11 @@ export interface UseTable<TRow> extends TableContext<TRow> {
  * everything in common — every rule lives here rather than in a component, so
  * a hand-built table gets them all rather than reimplementing them.
  *
- * Options are getters wherever the value can change, matching the convention
- * `useColumns(() => props.columns, …)` already sets: a composable has no props
- * to watch, so the caller supplies the read. The rest are read once at setup,
- * and `UseTableOptions` says which are which.
+ * An option that can change takes a value, a ref or a getter, as
+ * `useRowEditing`'s do: a composable has no props to watch, so the caller
+ * supplies the read. `getRowId` and `isRowSelectable` stay plain functions,
+ * because `toValue` would call them. The rest are read once at setup, and
+ * `UseTableOptions` says which are which.
  *
  * ```ts
  * const table = useTable({ columns: () => columns, source: () => source, state })
@@ -278,8 +289,8 @@ export function useTable<TRow>(
    */
   const inherited = hasInjectionContext() ? useTableLabels() : undefined
   const labels = computed(() => {
-    const merged = mergeLabels(options.labels?.(), inherited?.value)
-    const locale = options.locale?.()
+    const merged = mergeLabels(toValue(options.labels), inherited?.value)
+    const locale = toValue(options.locale)
     return locale === undefined ? merged : { ...merged, locale }
   })
   // A string computed: rewording a label must not wake the sort.
@@ -287,10 +298,18 @@ export function useTable<TRow>(
   // Likewise a string computed: rewording another key must not rebuild the bands.
   const blankGroupOf = computed(() => labels.value.blankGroup)
 
-  /** The three defaulted options, read through one place each. */
-  const selectableOf = (): boolean | SelectionMode => options.selectable?.() ?? false
-  const cursorEnabled = (): boolean => options.cellCursor?.() ?? false
-  const reorderable = (): boolean => options.reorderable?.() ?? true
+  /** Each reactive option, read through one place: a value, a ref or a getter. */
+  const columnsOf = (): ColumnDef<TRow>[] => toValue(options.columns)
+  const sourceOf = (): DataSource<TRow> => toValue(options.source)
+  const columnGroupsOf = (): ColumnGroupDef[] | undefined => toValue(options.columnGroups)
+  const virtualOf = (): boolean => toValue(options.virtual) ?? false
+  const renderedRowIdsOf = (): RowId[] | undefined => toValue(options.renderedRowIds)
+  const siblingCountOf = (): number | undefined => toValue(options.siblingCount)
+  const groupModeOf = (): GroupMode | undefined => toValue(options.groupMode)
+  const editingOf = (): UseRowEditing<TRow> | undefined => toValue(options.editing)
+  const selectableOf = (): boolean | SelectionMode => toValue(options.selectable) ?? false
+  const cursorEnabled = (): boolean => toValue(options.cellCursor) ?? false
+  const reorderable = (): boolean => toValue(options.reorderable) ?? true
 
   // Every built-in source is bound to a `query` before `useTable` runs, so a
   // state minted here is one no source reads.
@@ -333,7 +352,7 @@ export function useTable<TRow>(
 
   let sizeBeforeVirtual: number | undefined
   watch(
-    [() => options.virtual?.() ?? false, () => options.source().total.value],
+    [virtualOf, () => sourceOf().total.value],
     ([on, total]) => {
       if (!on) {
         if (sizeBeforeVirtual !== undefined) {
@@ -372,9 +391,9 @@ export function useTable<TRow>(
   )
 
   const columns = useColumns<TRow>(
-    () => options.columns(),
+    () => columnsOf(),
     {
-      groups: () => options.columnGroups?.(),
+      groups: () => columnGroupsOf(),
       sortFor: state.sortFor,
       sortIndexFor: state.sortIndexFor,
       // Same test `ActiveFilters` uses, so the header's funnel and the chip row
@@ -402,7 +421,7 @@ export function useTable<TRow>(
    */
   if (devChecksEnabled()) {
     watchEffect(() => {
-      const declared = new Set(options.columns().map((column) => column.id))
+      const declared = new Set(columnsOf().map((column) => column.id))
       for (const rule of state.sort.value) {
         if (declared.has(rule.columnId)) continue
         devWarn(
@@ -454,7 +473,7 @@ export function useTable<TRow>(
   }
   const dnd: UseColumnDnd = { ...columnDnd, moveBy: moveColumnBy }
 
-  const rows = computed(() => options.source().rows.value)
+  const rows = computed(() => sourceOf().rows.value)
 
   /**
    * Grouping sits above the source and below the markup: it groups the page the
@@ -467,7 +486,7 @@ export function useTable<TRow>(
    */
   const grouping = useRowGrouping<TRow>(
     rows,
-    () => options.columns(),
+    () => columnsOf(),
     {
       groupBy: () => state.groupBy.value,
       sort: () => state.sort.value,
@@ -478,12 +497,12 @@ export function useTable<TRow>(
        */
       totals: () =>
         state.groupMode.value === 'server'
-          ? options.source().groupCounts?.(state.groupBy.value)
+          ? sourceOf().groupCounts?.(state.groupBy.value)
           : undefined,
       /** Same gate, same reason: a band's figures must describe the rows under it. */
       aggregates: () =>
         state.groupMode.value === 'server'
-          ? options.source().groupAggregates?.(state.groupBy.value)
+          ? sourceOf().groupAggregates?.(state.groupBy.value)
           : undefined,
       collapsedByDefault: options.groupsCollapsed,
       blankLabel: options.blankGroupLabel ?? (() => blankGroupOf.value),
@@ -494,7 +513,7 @@ export function useTable<TRow>(
   // Written through rather than read at setup, so the option still governs a
   // state the caller built. Left alone when unset, so that state keeps its own.
   watch(
-    () => options.groupMode?.(),
+    () => groupModeOf(),
     (mode) => {
       if (mode) state.groupMode.value = mode
     },
@@ -532,12 +551,12 @@ export function useTable<TRow>(
   // source and wording it lacks. `source` goes as a getter so a swapped source
   // is followed, and the watch is sync so no edit can run before it is bound.
   watch(
-    () => options.editing?.(),
+    () => editingOf(),
     (session, _previous, onCleanup) => {
       if (!session) return
       const binding = {
         getRowId: options.getRowId,
-        source: options.source,
+        source: sourceOf,
         labels: () => labels.value,
       }
       bindEditingSession(session, binding)
@@ -570,7 +589,7 @@ export function useTable<TRow>(
   // Built unconditionally and gated on the way out: creating it lazily would
   // freeze the answer at setup, so flipping `selectable` on later would render a
   // checkbox column with nothing behind it.
-  const rowSelection = useRowSelection<TRow>(rows, () => options.source().total.value, {
+  const rowSelection = useRowSelection<TRow>(rows, () => sourceOf().total.value, {
     mode: () => (selectableOf() === 'single' ? 'single' : 'multiple'),
     getRowId,
     isSelectable: (row) => options.isRowSelectable?.(row) ?? true,
@@ -582,7 +601,7 @@ export function useTable<TRow>(
      * Optional-chained off the source for that reason — the same shape
      * `groupCounts` and `groupAggregates` already have.
      */
-    allRows: () => options.source().filteredRows?.value,
+    allRows: () => sourceOf().filteredRows?.value,
     rangeRows: cursorRows,
   })
 
@@ -594,7 +613,7 @@ export function useTable<TRow>(
   const cellCursor = useCellCursor<TRow>(cursorRows, columns.visible, {
     getRowId,
     initial: options.initialCursor,
-    renderedRowIds: () => options.renderedRowIds?.(),
+    renderedRowIds: () => renderedRowIdsOf(),
   })
 
   /*
@@ -859,11 +878,11 @@ export function useTable<TRow>(
     // asked for and the source still ignores it. `Math.max(1, …)` covers the 0 a
     // server source reports before its first answer.
     () =>
-      options.source().ownsPaging
-        ? Math.max(1, options.source().total.value)
+      sourceOf().ownsPaging
+        ? Math.max(1, sourceOf().total.value)
         : state.pageSize.value,
-    () => options.source().total.value,
-    { siblingCount: () => options.siblingCount?.(), onChange: state.setPage },
+    () => sourceOf().total.value,
+    { siblingCount: () => siblingCountOf(), onChange: state.setPage },
   )
 
   /*
@@ -877,7 +896,7 @@ export function useTable<TRow>(
    * A page write redoes no filter or sort.
    */
   watch(
-    [() => state.page.value, pagination.pageCount, () => options.source().total.value],
+    [() => state.page.value, pagination.pageCount, () => sourceOf().total.value],
     ([page, count, total]) => {
       if (total > 0 && page > count) correct(() => state.setPage(count))
     },
@@ -893,7 +912,7 @@ export function useTable<TRow>(
    * core, so a hand-assembled table reaches the same answer without a context.
    */
   const headerRows = computed(() =>
-    buildHeaderRows(columns.visible.value, options.columnGroups?.()),
+    buildHeaderRows(columns.visible.value, columnGroupsOf()),
   )
 
   function getCellValue(row: TRow, column: ColumnDef<TRow>): unknown {
@@ -917,7 +936,7 @@ export function useTable<TRow>(
     // A getter, so swapping the source (local ⇄ server) reaches everyone holding
     // the context rather than only the pieces that read it reactively.
     get source() {
-      return options.source()
+      return sourceOf()
     },
     selection,
     rowSelection,
@@ -927,12 +946,12 @@ export function useTable<TRow>(
     // A getter, for the reason `source` is one: swapping the session must reach
     // everyone holding the context, not only what reads it reactively.
     get editing() {
-      return options.editing?.()
+      return editingOf()
     },
     rows,
     displayRows: grouping.displayRows,
     visibleColumns: columns.visible,
-    columnDefs: computed(() => options.columns()),
+    columnDefs: computed(() => columnsOf()),
     headerRows,
     cursor,
     cellCursor,

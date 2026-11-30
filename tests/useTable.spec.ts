@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick, ref, shallowRef } from 'vue'
+import { effectScope, nextTick, ref, shallowRef, toValue } from 'vue'
 import { useTable, type UseTableOptions } from '../src/core/useTable'
 import { ru } from '../src/locales'
 import type { TableLabels } from '../src/core/labels'
@@ -24,7 +24,7 @@ function setup(options: Partial<UseTableOptions<Person>> = {}) {
   const table = scope.run(() => {
     const state = options.state ?? useTableState({ pageSize: 3 })
     const columns = options.columns ?? (() => personColumns)
-    const source = useLocalDataSource<Person>(shallowRef(people), columns(), state.query, {
+    const source = useLocalDataSource<Person>(shallowRef(people), toValue(columns), state.query, {
       debounceMs: 0,
     })
     return useTable<Person>({ columns, source: () => source, ...options, state })
@@ -45,6 +45,42 @@ describe('useTable locale', () => {
     const c = setup()
     expect(c.table.labels.value.locale).toBeUndefined()
     c.dispose()
+  })
+})
+
+describe('useTable options take a value, a ref or a getter', () => {
+  it('follows a ref for labels and locale', async () => {
+    const labels = shallowRef<Partial<TableLabels> | undefined>({ noRows: 'X' })
+    const locale = ref('ru-RU')
+    const { table } = setup({ labels, locale })
+    expect(table.labels.value.noRows).toBe('X')
+    expect(table.labels.value.locale).toBe('ru-RU')
+    labels.value = { noRows: 'Y' }
+    locale.value = 'en-US'
+    expect(table.labels.value.noRows).toBe('Y')
+    expect(table.labels.value.locale).toBe('en-US')
+  })
+
+  it('takes plain values', () => {
+    const { table } = setup({ columns: personColumns, selectable: true, cellCursor: true })
+    expect(table.selection.value).toBeDefined()
+    expect(table.cursor.value).toBeDefined()
+    expect(table.visibleColumns.value).toHaveLength(personColumns.length)
+  })
+
+  it('follows a source ref', async () => {
+    const state = useTableState({ pageSize: 3 })
+    const make = (rows: Person[]) =>
+      useLocalDataSource<Person>(shallowRef(rows), personColumns, state.query, { debounceMs: 0 })
+    const sourceA = make(people.slice(0, 3))
+    const sourceB = make(people.slice(3, 5))
+    const source = shallowRef(sourceA)
+    const { table } = setup({ state, source })
+    expect(table.rows.value.map((r) => r.id)).toEqual(people.slice(0, 3).map((r) => r.id))
+    source.value = sourceB
+    await nextTick()
+    expect(table.source).toBe(sourceB)
+    expect(table.rows.value.map((r) => r.id)).toEqual(people.slice(3, 5).map((r) => r.id))
   })
 })
 
