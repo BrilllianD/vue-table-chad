@@ -220,6 +220,7 @@ exports[`public API surface > describes every component 1`] = `
   },
   "ColumnResizeHandle": {
     "emits": [
+      "reset",
       "resize",
     ],
     "exposed": [],
@@ -227,6 +228,10 @@ exports[`public API surface > describes every component 1`] = `
       "columnId": {
         "required": true,
         "type": "String",
+      },
+      "maxWidth": {
+        "required": false,
+        "type": "Number",
       },
       "minWidth": {
         "required": false,

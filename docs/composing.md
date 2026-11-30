@@ -63,8 +63,9 @@ Two primitives carry no slot of their own worth naming and are easy to miss. `Ta
 `<td>` sharing the header's sticky and pin logic, so a hand-built row that uses it stays aligned
 with a pinned header; `TableRow` renders one per column, and a row built without `TableRow` can
 render them itself. `ColumnResizeHandle` is the pointer-and-keyboard resizer, a `separator` role
-that emits `resize(columnId, width)` and reads the width to start from off the header cell when
-the column declared none.
+that emits `resize(columnId, width)`, with the width the layout actually stored, and `reset(columnId)`
+on a double-click, and reads the width to start from off the header cell when the column declared
+none. Alt+Arrow on it does nothing: the handle keeps every arrow key for itself.
 
 ## Without a component at all — `useTable()`
 

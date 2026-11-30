@@ -145,8 +145,33 @@ const selected = computed(
  * which is the same pair `TableRoot` implements — a primitive used standalone
  * must not render `[object Object]` where a table would have formatted it.
  */
-const cells = computed(() =>
-  columns.value.map((column) => {
+const contentColumns = computed<ResolvedColumn<TRow>[]>((previous) => {
+  const next = columns.value
+  const same =
+    previous !== undefined &&
+    previous.length === next.length &&
+    previous.every((column, i) => {
+      const other = next[i]
+      return (
+        other !== undefined &&
+        column.id === other.id &&
+        column.accessor === other.accessor &&
+        column.format === other.format
+      )
+    })
+  return same ? previous : next
+})
+
+/*
+ * A resize hands every row a fresh `columns` array (`useColumns` spreads a new
+ * object per column on each layout write), and a computed that returns its
+ * previous value does not propagate. Only `id`, `accessor` and `format` reach
+ * the value and text, so this re-runs one comparison per row rather than
+ * rows x columns formatters per pointermove. Not cached per cell: a hit would
+ * skip a `format` call and drop any reactive dependency the formatter reads.
+ */
+const resolved = computed(() =>
+  contentColumns.value.map((column) => {
     const value = context
       ? context.getCellValue(props.row, column)
       : readValue(props.row, column as ColumnDef<TRow>)
@@ -157,12 +182,21 @@ const cells = computed(() =>
         : value === null || value === undefined
           ? ''
           : String(value)
+    return { value, text }
+  }),
+)
+
+const cells = computed(() =>
+  columns.value.map((column, i) => ({
+    column,
+    value: resolved.value[i]!.value,
+    text: resolved.value[i]!.text,
     // Folded in here rather than resolved from the template like `cursorFor`:
     // band edges move only when the columns do, which is exactly when this
     // computed already re-runs, so it costs nothing extra. The cursor moves on
     // its own cadence, which is why that one is a function.
-    return { column, value, text, bandEdge: bandEdges.value?.get(column.id) }
-  }),
+    bandEdge: bandEdges.value?.get(column.id),
+  })),
 )
 
 /**

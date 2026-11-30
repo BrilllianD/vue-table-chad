@@ -6,7 +6,7 @@
  * Uses pointer capture so the drag keeps tracking even when the cursor leaves
  * the handle — without it, a fast drag drops the column mid-resize.
  */
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useTableContext, useTableLabels } from '../../core/context'
 
 const props = defineProps<{
@@ -18,13 +18,36 @@ const props = defineProps<{
    */
   width?: number
   minWidth?: number
+  /**
+   * The ceiling the handle clamps to when no table context knows the column.
+   * Inside a table the column's own `maxWidth` wins out only when this is left off.
+   */
+  maxWidth?: number
 }>()
 
-const emit = defineEmits<{ resize: [columnId: string, width: number] }>()
+const emit = defineEmits<{
+  /** A drag or key press set the column to this width: the one the layout stored when there is a table. */
+  resize: [columnId: string, width: number]
+  /** A double-click asked for the column's own width back; fires with or without a context, flex columns included. */
+  reset: [columnId: string]
+}>()
 
 const context = useTableContext()
 const labels = useTableLabels()
 const dragging = ref(false)
+
+const column = computed(() =>
+  context?.columns.all.value.find((candidate) => candidate.id === props.columnId),
+)
+// 60 mirrors MIN_WIDTH in core/useColumns.ts, the floor `setWidth` applies.
+const min = computed(() => props.minWidth ?? column.value?.minWidth ?? 60)
+const max = computed(() => props.maxWidth ?? column.value?.maxWidth)
+// ARIA requires a value on a focusable separator. A flex column has no
+// resolved width, so it has none to announce.
+const valueNow = computed(() => {
+  const width = props.width ?? column.value?.resolvedWidth
+  return typeof width === 'number' ? Math.round(width) : undefined
+})
 
 let startX = 0
 let startWidth = 0
@@ -44,9 +67,15 @@ function widthAt(target: EventTarget | null): number {
 }
 
 function apply(width: number): void {
-  const next = Math.max(width, props.minWidth ?? 60)
+  // Emit what was stored, not what was asked for: `setWidth` rounds and clamps
+  // to both bounds, and a caller mirroring widths must agree with the layout.
+  let next = Math.min(Math.max(Math.round(width), min.value), max.value ?? Infinity)
+  if (context) {
+    context.columns.setWidth(props.columnId, width)
+    const stored = context.columns.layout.value.widths[props.columnId]
+    if (typeof stored === 'number') next = stored
+  }
   emit('resize', props.columnId, next)
-  context?.columns.setWidth(props.columnId, next)
 }
 
 function onPointerDown(event: PointerEvent): void {
@@ -61,6 +90,11 @@ function onPointerDown(event: PointerEvent): void {
 
 function onPointerMove(event: PointerEvent): void {
   if (!dragging.value) return
+  // No button held means the release happened where this element never heard it.
+  if ((event.buttons & 1) === 0) {
+    dragging.value = false
+    return
+  }
   apply(startWidth + (event.clientX - startX))
 }
 
@@ -71,6 +105,15 @@ function onPointerUp(event: PointerEvent): void {
 }
 
 /**
+ * Capture lost without a pointerup (window blur mid-drag, the element
+ * re-parented, another element taking capture): the drag is over. Capture is
+ * already gone, so there is nothing to release.
+ */
+function onLostCapture(): void {
+  dragging.value = false
+}
+
+/**
  * Double-click puts the column back to the width it declared — or to the
  * default when it declared none.
  *
@@ -78,22 +121,32 @@ function onPointerUp(event: PointerEvent): void {
  * would be a number the column never asked for, and it would leave the column
  * with no way back to its own. The emit is the second half of it — a caller
  * mirroring widths into a store of its own hears about a drag and has to hear
- * about this the same way, or the two quietly disagree.
+ * about this the same way, or the two quietly disagree. Standalone and flex
+ * callers have no width to hear, so `reset` is what they get, always.
  */
 function onDoubleClick(): void {
-  if (!context) return
-  context.columns.resetWidth(props.columnId)
-  const restored = context.columns.all.value.find((column) => column.id === props.columnId)
+  context?.columns.resetWidth(props.columnId)
+  emit('reset', props.columnId)
+  const restored = column.value
   if (restored?.resolvedWidth !== undefined) emit('resize', props.columnId, restored.resolvedWidth)
 }
 
 /** Keyboard resizing, so this is not mouse-only. */
 function onKeydown(event: KeyboardEvent): void {
   const step = event.shiftKey ? 40 : 10
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  // The handle owns every arrow that reaches it: one key, one action. Letting
+  // Alt+Arrow bubble would also reorder the `<th>` it sits in.
+  event.stopPropagation()
+  if (event.altKey || event.ctrlKey || event.metaKey) {
+    // Alt+Left is browser history back; on the handle it does nothing.
+    if (event.altKey) event.preventDefault()
+    return
+  }
   if (event.key === 'ArrowLeft') {
     event.preventDefault()
     apply(widthAt(event.currentTarget) - step)
-  } else if (event.key === 'ArrowRight') {
+  } else {
     event.preventDefault()
     apply(widthAt(event.currentTarget) + step)
   }
@@ -107,11 +160,15 @@ function onKeydown(event: KeyboardEvent): void {
     tabindex="0"
     aria-orientation="vertical"
     :aria-label="labels.resizeColumn(columnId)"
+    :aria-valuenow="valueNow"
+    :aria-valuemin="min"
+    :aria-valuemax="max"
     :data-dragging="dragging || undefined"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
     @pointercancel="onPointerUp"
+    @lostpointercapture="onLostCapture"
     @keydown="onKeydown"
     @dblclick.stop="onDoubleClick"
   />
