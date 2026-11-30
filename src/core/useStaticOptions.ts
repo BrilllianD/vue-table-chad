@@ -11,7 +11,7 @@
  * Pure and DOM-free, so it belongs here rather than beside the component —
  * a caller with no components at all can hold one.
  */
-import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
+import { computed, markRaw, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import type { AsyncOption, AsyncOptionSource, FilterValue } from './types'
 
 /** How to name each value, and whether the search box filters the list. */
@@ -62,7 +62,9 @@ export function useStaticOptions(
 
   const labels = computed(() => new Map(all.value.map((option) => [option.value, option.label])))
 
-  return {
+  // Raw for the reason `useAsyncOptions` is: a column array held in `ref()` would unwrap
+  // the source's refs, which is why `ColumnDef.asyncOptions` is `Raw<…>`.
+  return markRaw({
     options: visible,
     search,
     loading: computed(() => false),
@@ -78,5 +80,5 @@ export function useStaticOptions(
     // than merely unloaded — `undefined` lets the control show it as itself.
     labelFor: (value) => labels.value.get(value),
     remember: () => {},
-  }
+  })
 }

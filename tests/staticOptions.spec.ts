@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { effectScope, ref } from 'vue'
+import { effectScope, isReactive, reactive, ref } from 'vue'
 import { useStaticOptions } from '../src/core/useStaticOptions'
 import type { AsyncOptionSource, FilterValue } from '../src/core/types'
 
@@ -77,5 +77,14 @@ describe('useStaticOptions', () => {
     expect(source.options.value[0]!.disabled).toBeUndefined()
     expect(source.options.value[1]!.disabled).toBe(true)
     dispose()
+  })
+
+  it('stays raw inside a reactive column record, like useAsyncOptions', () => {
+    // A reactive wrapper would unwrap the source's refs, so `options` would stop being a ref.
+    const source = useStaticOptions(['a'])
+    const holder = reactive({ s: source })
+    expect(isReactive(holder.s)).toBe(false)
+    expect(holder.s).toBe(source)
+    expect(source.options.value.map((option) => option.value)).toEqual(['a'])
   })
 })

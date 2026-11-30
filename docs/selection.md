@@ -41,7 +41,7 @@ does not look like the user having cleared their picks.
 `getRowId` defaults to `row.id`. A row with no `id` and no `getRowId` throws rather than guessing:
 
 ```
-[vue-table-chad] Row has no `id`. Pass `getRowId` to useRowSelection.
+[vue-table-chad] Row has no `id`. Pass `getRowId` to say how a row is identified.
 ```
 
 That is deliberately louder than the rest of the library, which happily falls back to an array index

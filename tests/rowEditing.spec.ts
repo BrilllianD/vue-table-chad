@@ -113,6 +113,29 @@ describe('a draft', () => {
   })
 })
 
+describe('a row with no id', () => {
+  it('names getRowId, not useRowSelection, when nothing says how to identify it', () => {
+    const scope = effectScope()
+    const editing = scope.run(() => {
+      const state = useTableState({ pageSize: 3 })
+      const source = useLocalDataSource<Person>(shallowRef([...people]), columns, state.query, {
+        debounceMs: 0,
+      })
+      return useRowEditing<Person>(source, columns, { mode: ref<EditMode>('cell'), save: async () => {} })
+    })!
+    const nameless = { name: 'No id' } as unknown as Person
+    let message = ''
+    try {
+      editing.begin(nameless, 'salary')
+    } catch (error) {
+      message = (error as Error).message
+    }
+    scope.stop()
+    expect(message).toMatch(/getRowId/)
+    expect(message).not.toMatch(/useRowSelection/)
+  })
+})
+
 describe('which cell holds the editor', () => {
   it('is only the active one in cell mode', () => {
     const h = setup({}, 'cell')
