@@ -191,7 +191,26 @@ describe('coercions', () => {
   })
 
   it('accepts a leap day', () => {
-    expect(toTime('2024-02-29')).toBeDefined()
+    expect(toTime('2024-02-29')).toBe(new Date(2024, 1, 29).getTime())
+    expect(toTime('2000-02-29')).toBe(new Date(2000, 1, 29).getTime())
+  })
+
+  it('rejects days the calendar lacks', () => {
+    for (const value of [
+      '2024-00-10',
+      '2024-13-10',
+      '2024-01-00',
+      '2023-04-31',
+      '1900-02-29',
+      '0000-02-29',
+    ]) {
+      expect(toTime(value), value).toBeUndefined()
+    }
+  })
+
+  it('follows the leap rule of the year Date maps a two-digit year to', () => {
+    // new Date(24, ...) is 1924, a leap year
+    expect(toTime('0024-02-29')).toBe(new Date(24, 1, 29).getTime())
   })
 
   it('leaves an impossible date without a facet key', () => {
