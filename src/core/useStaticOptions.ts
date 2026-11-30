@@ -12,6 +12,7 @@
  * a caller with no components at all can hold one.
  */
 import { computed, markRaw, ref, toValue, type MaybeRefOrGetter } from 'vue'
+import { compileTextMatch } from './filters/predicates'
 import type { AsyncOption, AsyncOptionSource, FilterValue } from './types'
 
 /** How to name each value, and whether the search box filters the list. */
@@ -55,9 +56,9 @@ export function useStaticOptions(
     middle of the option they want.
   */
   const visible = computed<AsyncOption[]>(() => {
-    const needle = search.value.trim().toLowerCase()
-    if (needle === '') return all.value
-    return all.value.filter((option) => option.label.toLowerCase().includes(needle))
+    const test = compileTextMatch(search.value)
+    if (!test) return all.value
+    return all.value.filter((option) => test(option.label))
   })
 
   const labels = computed(() => new Map(all.value.map((option) => [option.value, option.label])))

@@ -190,4 +190,32 @@ export function compileSearch(search: string): ((value: unknown) => boolean) | u
   return (value: unknown) => !isBlank(value) && textOf(value).includes(needle)
 }
 
+/**
+ * Lower-cases and strips combining marks, so `Zoë` and `zoe` compare equal.
+ *
+ * NFD first: a precomposed `ë` becomes `e` plus U+0308, and the mark is then
+ * dropped. `localeCompare` with `sensitivity: 'base'` is not used because it
+ * has no substring form. Decomposition-only folding leaves `ß`, `æ`, `ø` and
+ * `ł` unmatched by `ss`, `ae`, `o` and `l`, and `toLowerCase` ignores the table
+ * locale (Turkish dotless i); both belong to the locale decision (#16).
+ */
+export function foldText(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+/**
+ * A substring test over folded text, or `undefined` for a blank term.
+ *
+ * Trims and folds the term once, so the returned test folds only the
+ * candidate. For the option and value-list search boxes, which are short lists.
+ * `compileSearch` (global search over every cell) deliberately does not fold:
+ * a `normalize` per cell per keystroke over the whole dataset is pipeline cost
+ * and a behaviour change of its own, so the two disagree about `Zoë`.
+ */
+export function compileTextMatch(search: string): ((text: string) => boolean) | undefined {
+  const needle = foldText(search.trim())
+  if (needle === '') return undefined
+  return (text: string) => foldText(text).includes(needle)
+}
+
 export type { FilterValue }

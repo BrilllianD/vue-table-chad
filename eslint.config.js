@@ -68,13 +68,12 @@ export default tseslint.config(
 
   {
     /*
-     * Both files build HTML inside a template literal, where `<\/script>` and
-     * `<\/template>` must stay escaped: unescaped, the sequence closes the
-     * enclosing block — the generated `standalone.html` in one case, the SFC's
-     * own `<script setup>` in the other. The escape is load-bearing, so the
-     * rule is wrong here rather than the code.
+     * `demo/inline.mjs` builds HTML inside a template literal, where
+     * `<\/script>` must stay escaped: unescaped, the sequence closes the
+     * enclosing block of the generated `standalone.html`. The escape is
+     * load-bearing, so the rule is wrong here rather than the code.
      */
-    files: ['demo/inline.mjs', 'demo/src/views/RecipesView.vue'],
+    files: ['demo/inline.mjs'],
     rules: { 'no-useless-escape': 'off' },
   },
 

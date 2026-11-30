@@ -1,3 +1,5 @@
+import type { ComponentInternalInstance } from 'vue'
+
 /**
  * Elements that own the click that lands on them.
  *
@@ -136,4 +138,17 @@ export function createPressTracker(slop = 4): {
 /** Whether a click inside a header cell came from a control that owns it. */
 export function isHeaderControl(target: EventTarget | null): boolean {
   return !!(target as Element | null)?.closest?.(HEADER_CONTROL_SELECTOR)
+}
+
+/**
+ * Whether the component's caller bound an `update:selectedRows` listener, in either spelling.
+ *
+ * Read from the vnode rather than from `attrs`, which a declared emit never
+ * reaches; both spellings, because a render function may write either. The one
+ * place to change when the event is renamed. Not cached by the callers: the
+ * vnode is replaced on re-render rather than mutated reactively.
+ */
+export function listensForSelectedRows(instance: ComponentInternalInstance | null): boolean {
+  const props = instance?.vnode.props
+  return Boolean(props?.['onUpdate:selectedRows'] ?? props?.['onUpdate:selected-rows'])
 }

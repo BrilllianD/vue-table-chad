@@ -30,6 +30,7 @@ import {
   useTableLabels,
   type TableTheme,
 } from '../../core/context'
+import { listensForSelectedRows } from '../interactive'
 import { mergeLabels, type TableLabels } from '../../core/labels'
 import { useTable } from '../../core/useTable'
 import type { TableState } from '../../core/useTableState'
@@ -307,14 +308,11 @@ watch(
  * Resolving them is a walk over the whole filtered set, and `selectedRows` is
  * lazy precisely so that a table nobody asked stays free — emitting into the
  * void on every click would spend that walk at 100k rows to hand the result to
- * no one. Read from the vnode rather than from `attrs`, which a declared emit
- * never reaches; both spellings, because a render function may write either.
+ * no one. `listensForSelectedRows` says how the listener is read.
  */
 const instance = getCurrentInstance()
 function wantsSelectedRows(): boolean {
-  const vnodeProps = instance?.vnode.props
-  if (!vnodeProps) return false
-  return Boolean(vnodeProps['onUpdate:selectedRows'] ?? vnodeProps['onUpdate:selected-rows'])
+  return listensForSelectedRows(instance)
 }
 
 // `rowSelection`, not `selection`: the ungated one, so that switching

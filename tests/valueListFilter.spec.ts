@@ -67,6 +67,18 @@ describe('ValueListFilter Apply', () => {
     expect(emitted(w)).toEqual({ kind: 'values', include: ['Alpha'], includeBlanks: false })
   })
 
+  it('finds an accented value by its plain spelling', async () => {
+    const w = mountList({
+      facets: [
+        { value: 'Zoë', count: 1 },
+        { value: 'Zara', count: 1 },
+      ],
+    })
+    await w.find('input[type="search"]').setValue('zoe')
+    const rows = w.findAll('.vt-valuelist-row:not(.vt-valuelist-all)')
+    expect(rows.map((row) => row.text())).toEqual([expect.stringContaining('Zoë')])
+  })
+
   it('under a search drops hidden included values and keeps only the checked matches', async () => {
     const w = mountList({
       facets: [

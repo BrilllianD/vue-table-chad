@@ -87,4 +87,13 @@ describe('useStaticOptions', () => {
     expect(holder.s).toBe(source)
     expect(source.options.value.map((option) => option.value)).toEqual(['a'])
   })
+
+  it('finds an accented label by its plain spelling', () => {
+    const { source, dispose } = build(['Zoë', 'Zara'])
+    source.search.value = 'zoe'
+    expect(source.options.value.map((option) => option.label)).toEqual(['Zoë'])
+    source.search.value = 'ZOË'
+    expect(source.options.value.map((option) => option.label)).toEqual(['Zoë'])
+    dispose()
+  })
 })

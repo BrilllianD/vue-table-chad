@@ -15,6 +15,7 @@ import { computed, onMounted, onUpdated, ref, watch } from 'vue'
 import { useTableLabels } from '../../core/context'
 import { useVirtualRows } from '../../core/useVirtualRows'
 import type { FacetValue, FilterValue, ValuesFilter } from '../../core/types'
+import { compileTextMatch } from '../../core/filters/predicates'
 import { facetKey } from '../../core/utils/values'
 import SelectionCheckbox from './SelectionCheckbox.vue'
 
@@ -80,9 +81,9 @@ watch(
 )
 
 const filtered = computed<FacetRow[]>(() => {
-  const needle = search.value.trim().toLowerCase()
-  if (needle === '') return rows.value
-  return rows.value.filter((row) => row.text.toLowerCase().includes(needle))
+  const test = compileTextMatch(search.value)
+  if (!test) return rows.value
+  return rows.value.filter((row) => test(row.text))
 })
 
 const box = ref<HTMLElement | null>(null)
@@ -124,8 +125,8 @@ function label(value: FilterValue): string {
  */
 const blankVisible = computed(() => {
   if (!blankFacet.value) return false
-  const needle = search.value.trim().toLowerCase()
-  return needle === '' || labels.value.blanksFacet.toLowerCase().includes(needle)
+  const test = compileTextMatch(search.value)
+  return !test || test(labels.value.blanksFacet)
 })
 
 /**

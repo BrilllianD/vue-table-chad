@@ -49,6 +49,7 @@ import type { UseRowSelection } from '../../core/useRowSelection'
 import { useRowExpansion, type UseRowExpansion } from '../../core/useRowExpansion'
 import { devChecksEnabled, devWarn } from '../../core/devWarn'
 import type { UseColumnsResult } from '../../core/useColumns'
+import { listensForSelectedRows } from '../interactive'
 import TableRoot from '../primitives/TableRoot.vue'
 import TableGrid from '../primitives/TableGrid.vue'
 import TableContextMenu from '../primitives/TableContextMenu.vue'
@@ -1029,9 +1030,7 @@ const tableBody = shallowRef<{ commitRow: (row: TRow) => Promise<boolean> } | nu
  */
 const instance = getCurrentInstance()
 function selectedRowsListener(): Record<string, (rows: TRow[]) => void> {
-  const vnodeProps = instance?.vnode.props
-  const listening = vnodeProps?.['onUpdate:selectedRows'] ?? vnodeProps?.['onUpdate:selected-rows']
-  if (!listening) return {}
+  if (!listensForSelectedRows(instance)) return {}
   return { 'update:selectedRows': (rows: TRow[]) => emit('update:selectedRows', rows) }
 }
 
@@ -1191,7 +1190,9 @@ function onActivate(
      * `seedValueFor` is consulted rather than the character being written
      * straight in: a list has no cell to type into, only options to pick from.
      */
-    const seed = 'key' in event ? editSeedFor(event as unknown as KeyboardEvent) : undefined
+    // `'key' in event` narrows to an `Event` with a `key`, not to a `KeyboardEvent`, so a
+    // downcast is still needed; a single one keeps the overlap check an `unknown` hop disables.
+    const seed = 'key' in event ? editSeedFor(event as KeyboardEvent) : undefined
     const value = seed === undefined ? undefined : seedValueFor(column, seed)
     seededCell.value = value === undefined ? null : position
     pointerCell.value = 'key' in event ? null : position
@@ -1200,7 +1201,7 @@ function onActivate(
   }
   // A `KeyboardEvent` satisfies `CursorKeyGesture` structurally; anything else
   // has no `key` and is not a move.
-  const move = 'key' in event ? commitMoveFor(event as unknown as KeyboardEvent) : undefined
+  const move = 'key' in event ? commitMoveFor(event as KeyboardEvent) : undefined
   if (move) cursor?.move(move)
 }
 
