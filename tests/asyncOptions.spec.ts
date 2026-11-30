@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { useAsyncOptions } from '../src/core/useAsyncOptions'
 import type {
+  AsyncOption,
   AsyncOptionFetcher,
   FilterValue,
   OptionPage,
@@ -324,6 +325,48 @@ describe('useAsyncOptions', () => {
       source.labelFor(7)
       await new Promise((resolve) => setTimeout(resolve, 20))
       expect(calls).toHaveLength(1)
+      dispose()
+    })
+
+    it('keeps a lookup in flight when a later batch starts, and labels both', async () => {
+      const pending: Array<{ signal: AbortSignal; resolve: (options: AsyncOption[]) => void }> = []
+      const { fetcher } = pagedServer()
+      const { source, dispose } = setup(fetcher, {
+        resolveOptions: (_values: FilterValue[], { signal }: { signal: AbortSignal }) =>
+          new Promise<AsyncOption[]>((resolve) => pending.push({ signal, resolve })),
+      })
+
+      source.labelFor(1)
+      await vi.waitFor(() => expect(pending).toHaveLength(1))
+      source.labelFor(2)
+      await vi.waitFor(() => expect(pending).toHaveLength(2))
+
+      pending[1]!.resolve([{ value: 2, label: 'Two' }])
+      pending[0]!.resolve([{ value: 1, label: 'One' }])
+      await vi.waitFor(() => expect(source.labelFor(1)).toBe('One'))
+      expect(source.labelFor(2)).toBe('Two')
+      expect(pending[0]!.signal.aborted).toBe(false)
+      dispose()
+    })
+
+    it('asks again about a value whose lookup failed', async () => {
+      let calls = 0
+      const onError = vi.fn()
+      const { fetcher } = pagedServer()
+      const { source, dispose } = setup(fetcher, {
+        onError,
+        resolveOptions: async (values: FilterValue[]) => {
+          calls += 1
+          if (calls === 1) throw new Error('network')
+          return values.map((value) => ({ value, label: `Resolved ${String(value)}` }))
+        },
+      })
+
+      source.labelFor(7)
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1))
+      source.labelFor(7)
+      await vi.waitFor(() => expect(calls).toBe(2))
+      await vi.waitFor(() => expect(source.labelFor(7)).toBe('Resolved 7'))
       dispose()
     })
 

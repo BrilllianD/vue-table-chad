@@ -31,7 +31,8 @@ export interface AsyncOptionsOptions {
    * **Called with every unknown value at once, and each value at most once.**
    * A page of 25 unlabelled ids is one request, not 25; a value the endpoint
    * answers nothing for is not asked about again, so a missing record cannot
-   * turn into a request per render. Return whichever of the values you could
+   * turn into a request per render. A request that fails is asked again the
+   * next time a cell reads one of its values. Return whichever of the values you could
    * resolve, in any order.
    */
   resolveOptions?: (
@@ -108,7 +109,7 @@ export function useAsyncOptions(
   const unresolved = new Set<FilterValue>()
   const asked = new Set<FilterValue>()
   let resolveTimer: ReturnType<typeof setTimeout> | undefined
-  let resolveController: AbortController | undefined
+  const resolveControllers = new Set<AbortController>()
   let timer: ReturnType<typeof setTimeout> | undefined
   let controller: AbortController | undefined
   // The same monotonic guard the remote sources use, for their sharper reason:
@@ -147,14 +148,17 @@ export function useAsyncOptions(
 
     const batch = [...unresolved]
     unresolved.clear()
-    // Marked before the answer, and never unmarked: a value the endpoint knows
-    // nothing about must not come back as a miss on the next render and be
-    // asked about forever.
+    // Marked before the answer so a re-render during the request does not ask
+    // again. Unmarked only when the request *failed* (see the catch): a failure
+    // says nothing about the id, while an answer that omits it does, and that
+    // one must not come back as a miss on every render and be asked forever.
     for (const value of batch) asked.add(value)
 
-    resolveController?.abort()
+    // A later batch never supersedes an earlier one: a value enters at most one
+    // batch, so aborting the earlier request threw away the only answer those
+    // ids would ever get.
     const localController = new AbortController()
-    resolveController = localController
+    resolveControllers.add(localController)
 
     void resolver(batch, { signal: localController.signal })
       .then((resolved) => {
@@ -162,9 +166,12 @@ export function useAsyncOptions(
         for (const option of resolved) remember(option)
       })
       .catch((caught) => {
+        // Aborted only on dispose, and nothing will read these again.
         if (localController.signal.aborted) return
+        for (const value of batch) asked.delete(value)
         options.onError?.(caught)
       })
+      .finally(() => resolveControllers.delete(localController))
   }
 
   /**
@@ -291,7 +298,8 @@ export function useAsyncOptions(
   onScopeDispose(() => {
     cancelPending()
     if (resolveTimer !== undefined) clearTimeout(resolveTimer)
-    resolveController?.abort()
+    for (const controller of resolveControllers) controller.abort()
+    resolveControllers.clear()
   })
 
   // Marked raw for the reason `ColumnDef.asyncOptions` gives: this is a handle

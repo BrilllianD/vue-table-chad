@@ -194,7 +194,7 @@ const managers = useAsyncOptions(fetchManagerPage, {
 **One request for the page, and one ask per value.** The cells are what discover an unknown id — a
 source cannot guess which of them are on screen — so every miss in a render is collected and sent
 as a single batch. A value the endpoint answers nothing for is never asked about again, which is
-what stops a deleted record turning into a request per render.
+what stops a deleted record turning into a request per render. A request that fails is asked again the next time a cell reads one of its values.
 
 Without a `resolveOptions` nothing is fetched on a cell's behalf and an id nobody has paged to
 reads as itself. That is the right default for a column whose rows already carry the label — return

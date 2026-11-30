@@ -6,6 +6,7 @@ Releases up to 0.6.0 are described in their `Release version` commits
 ## Unreleased
 
 - Fix: a server-backed table whose page lies past the end of a shrunken result now moves to the last page instead of showing an empty body under the old count; a failed fetch with `keepPreviousData: false` clears the total with the rows; a virtual server table no longer refetches the same rows after a filter; a pager ellipsis never stands for a single page. (#24)
+- Fix: `useAsyncOptions` labels every id a cell holds: a second label lookup no longer aborts the first and leaves its cells showing raw ids, and a lookup that failed is retried the next time a cell reads the id. (#29)
 
 ## 0.7.1
 
