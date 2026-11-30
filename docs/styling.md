@@ -490,7 +490,7 @@ attribute set to nothing is a flag: it is there or it is not.
 | `data-align` | `.vt-th`, `.vt-td` | the column's alignment (`'center'`, `'right'`) |
 | `data-band-edge` | `.vt-th`, `.vt-td` | the cell sits on the edge of a column band; the value is the band's depth |
 | `data-chosen` | `.vt-select-option` | the option is the current value |
-| `data-collapsed` | `.vt-th`, `.vt-th-group`, `.vt-group-row` | a column band or a row group is folded; on `.vt-th`, the groups of a grouped column are folded |
+| `data-collapsed` | `.vt-th`, `.vt-th-group`, `.vt-group-row` | a column band or a row group is folded; on `.vt-th`, the groups of a grouped column are folded, so qualify it as `.vt-th[data-grouped][data-collapsed]`, because a band cell is a `.vt-th` too |
 | `data-collapsible` | `.vt-th-group` | the band can be folded by a click |
 | `data-column-bg` | `.vt-th`, `.vt-td` | the column sets its own background |
 | `data-column-hover` | `.vt-th`, `.vt-td` | the pointer is over the column |
