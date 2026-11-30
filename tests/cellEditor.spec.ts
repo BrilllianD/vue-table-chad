@@ -34,7 +34,7 @@ function editor(
   global: { plugins?: Plugin[] } = {},
 ) {
   return mount(CellEditor, {
-    props: { column, value: null, ...props },
+    props: { column, modelValue: null, ...props },
     global,
     attachTo: document.body,
   })
@@ -119,9 +119,9 @@ describe('the control it picks', () => {
   })
 
   it('renders a blank rather than the word "null"', () => {
-    expect((editor(text, { value: null }).find('input').element as HTMLInputElement).value).toBe('')
+    expect((editor(text, { modelValue: null }).find('input').element as HTMLInputElement).value).toBe('')
     expect(
-      (editor(text, { value: undefined }).find('input').element as HTMLInputElement).value,
+      (editor(text, { modelValue: undefined }).find('input').element as HTMLInputElement).value,
     ).toBe('')
   })
 
@@ -152,11 +152,11 @@ describe('what it emits', () => {
   it('reports a typed value, and a checkbox reports a boolean', async () => {
     const wrapper = editor(number)
     await wrapper.find('input').setValue('92000')
-    expect(wrapper.emitted('update:value')![0]).toEqual(['92000'])
+    expect(wrapper.emitted('update:modelValue')![0]).toEqual(['92000'])
 
-    const box = editor(boolean, { value: false })
+    const box = editor(boolean, { modelValue: false })
     await box.find('input').setValue(true)
-    expect(box.emitted('update:value')![0]).toEqual([true])
+    expect(box.emitted('update:modelValue')![0]).toEqual([true])
   })
 
   it('groups a number as it is typed, and still reports a machine string', async () => {
@@ -166,12 +166,12 @@ describe('what it emits', () => {
 
     // What the draft gets is what a native number box gave: bare digits, so
     // `parseCellInput` and any `column.parse` are unaffected by the mask.
-    expect(wrapper.emitted('update:value')![0]).toEqual(['1234000'])
+    expect(wrapper.emitted('update:modelValue')![0]).toEqual(['1234000'])
     // What the person sees is grouped, in the separators this runtime's `Intl`
     // uses — asserting on a comma would be asserting on the runner's ICU data.
     expect((input.element as HTMLInputElement).value).toBe(display('1234000'))
 
-    await wrapper.setProps({ value: '1234000' })
+    await wrapper.setProps({ modelValue: '1234000' })
     expect((input.element as HTMLInputElement).value).toBe(display('1234000'))
   })
 
@@ -179,16 +179,16 @@ describe('what it emits', () => {
     const wrapper = editor(number, {}, { plugins: [createTableLabels({ locale: 'ru-RU' })] })
     const input = wrapper.find('input')
     await input.setValue('5,5')
-    expect(wrapper.emitted('update:value')![0]).toEqual(['5.5'])
+    expect(wrapper.emitted('update:modelValue')![0]).toEqual(['5.5'])
     expect((input.element as HTMLInputElement).value).toBe('5,5')
 
     await input.setValue('1234,5')
-    expect(wrapper.emitted('update:value')!.at(-1)).toEqual(['1234.5'])
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['1234.5'])
     expect((input.element as HTMLInputElement).value).toBe('1\u00a0234,5')
   })
 
   it('keeps the caret where the typing was, not where the index was', async () => {
-    const wrapper = editor(number, { value: '123' })
+    const wrapper = editor(number, { modelValue: '123' })
     const input = wrapper.find('input')
     const element = input.element as HTMLInputElement
     // Let the focus watcher run first: it selects the value, and a selection
@@ -210,7 +210,7 @@ describe('what it emits', () => {
     const wrapper = editor(number)
     // Currency, grouping and all — dropped down to the number it meant.
     await wrapper.find('input').setValue('$1,234.50')
-    expect(wrapper.emitted('update:value')!.at(-1)).toEqual([machine('$1,234.50')])
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([machine('$1,234.50')])
   })
 
   it('leaves the text of every other control alone', async () => {
@@ -218,12 +218,12 @@ describe('what it emits', () => {
     await wrapper.find('input').setValue('1234000')
     // No mask on a text column: `1234000` is a string that happens to be
     // digits, and grouping it would rewrite the value.
-    expect(wrapper.emitted('update:value')![0]).toEqual(['1234000'])
+    expect(wrapper.emitted('update:modelValue')![0]).toEqual(['1234000'])
     expect((wrapper.find('input').element as HTMLInputElement).value).toBe('1234000')
   })
 
   it('commits on Enter and cancels on Escape', async () => {
-    const wrapper = editor(text, { value: 'Ada' })
+    const wrapper = editor(text, { modelValue: 'Ada' })
     await wrapper.find('input').trigger('keydown', { key: 'Enter' })
     expect(wrapper.emitted('commit')).toHaveLength(1)
 
@@ -235,7 +235,7 @@ describe('what it emits', () => {
     // What leaving a cell means depends on the table: finishing a single-cell
     // edit, or tabbing between the fields of one open row. The cell says only
     // that focus left.
-    const wrapper = editor(text, { value: 'Ada' })
+    const wrapper = editor(text, { modelValue: 'Ada' })
     await wrapper.find('input').trigger('blur')
     expect(wrapper.emitted('blur')).toHaveLength(1)
     expect(wrapper.emitted('commit')).toBeUndefined()
@@ -243,7 +243,7 @@ describe('what it emits', () => {
 
   it('hands a slotted control blur(), which reports the same blur and decides nothing', async () => {
     const wrapper = mount(CellEditor, {
-      props: { column: text, value: 'Ada' },
+      props: { column: text, modelValue: 'Ada' },
       slots: {
         default: (props: { blur: () => void }) =>
           h('button', { type: 'button', onClick: () => props.blur() }, 'x'),
@@ -270,7 +270,7 @@ describe('what it emits', () => {
   })
 
   it('commits and says where to go when an arrow leaves the cell', async () => {
-    const wrapper = editor(text, { value: 'Ada', arrowMove: true })
+    const wrapper = editor(text, { modelValue: 'Ada', arrowMove: true })
     // The same payload Enter sends, and deliberately nothing more: the table
     // treats the two commits alike, so an origin flag would be a distinction
     // no caller is allowed to act on.
@@ -284,7 +284,7 @@ describe('what it emits', () => {
   it('leaves the arrows to the caret unless asked', async () => {
     // Off by default: with no cell cursor over the table there is nowhere for
     // an arrow to move to, and taking the key would only cost the caret.
-    const wrapper = editor(text, { value: 'Ada' })
+    const wrapper = editor(text, { modelValue: 'Ada' })
     await wrapper.find('input').trigger('keydown', { key: 'ArrowDown' })
     expect(wrapper.emitted('commit')).toBeUndefined()
   })
@@ -395,7 +395,7 @@ describe('what it emits', () => {
         components: { CellEditor },
         setup: () => ({ column: text, onEsc: () => (bubbled += 1) }),
         template:
-          '<div @keydown.esc="onEsc"><CellEditor :column="column" :value="null" /></div>',
+          '<div @keydown.esc="onEsc"><CellEditor :column="column" :model-value="null" /></div>',
       },
       { attachTo: document.body },
     )
@@ -408,7 +408,7 @@ describe('an invalid cell', () => {
   it('marks the control and announces the message in a region of its own', () => {
     // The message cannot render under the input — `.vt-td` clips to the row
     // height — so it travels as a title for a pointer and an alert for a reader.
-    const wrapper = editor(number, { value: 'abc', error: 'Not a number' })
+    const wrapper = editor(number, { modelValue: 'abc', error: 'Not a number' })
     const input = wrapper.find('input')
     expect(input.attributes('aria-invalid')).toBe('true')
     expect(input.attributes('title')).toBe('Not a number')
@@ -420,7 +420,7 @@ describe('an invalid cell', () => {
   })
 
   it('says nothing at all when the value is fine', () => {
-    const wrapper = editor(number, { value: 1 })
+    const wrapper = editor(number, { modelValue: 1 })
     expect(wrapper.find('input').attributes('aria-invalid')).toBeUndefined()
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     expect(wrapper.find('.vt-cell-editor').attributes('data-invalid')).toBeUndefined()
@@ -429,21 +429,21 @@ describe('an invalid cell', () => {
 
 describe('focus and substitution', () => {
   it('focuses itself, because the cell was just clicked', async () => {
-    const wrapper = editor(text, { value: 'Ada' })
+    const wrapper = editor(text, { modelValue: 'Ada' })
     await nextTick()
     expect(document.activeElement).toBe(wrapper.find('input').element)
     wrapper.unmount()
   })
 
   it('stays put when autofocus is off', async () => {
-    const wrapper = editor(text, { value: 'Ada', autofocus: false })
+    const wrapper = editor(text, { modelValue: 'Ada', autofocus: false })
     await nextTick()
     expect(document.activeElement).not.toBe(wrapper.find('input').element)
     wrapper.unmount()
   })
 
   it('opens with the value selected, so the first keystroke replaces it', async () => {
-    const wrapper = editor(text, { value: 'Ada' })
+    const wrapper = editor(text, { modelValue: 'Ada' })
     await nextTick()
     const element = wrapper.find('input').element as HTMLInputElement
     expect(element.selectionStart).toBe(0)
@@ -452,7 +452,7 @@ describe('focus and substitution', () => {
   })
 
   it('selects the masked number too, separators and all', async () => {
-    const wrapper = editor(number, { value: '1234000' })
+    const wrapper = editor(number, { modelValue: '1234000' })
     await nextTick()
     const element = wrapper.find('input').element as HTMLInputElement
     // The grouped string, not the machine one: what is on screen is what a
@@ -466,7 +466,7 @@ describe('focus and substitution', () => {
   it('puts the caret past a seeded value instead of selecting it', async () => {
     // What a cell opened by typing holds: the character just typed. Selected,
     // the next keystroke would eat it.
-    const wrapper = editor(text, { value: 'A', selectOnFocus: false })
+    const wrapper = editor(text, { modelValue: 'A', selectOnFocus: false })
     await nextTick()
     const element = wrapper.find('input').element as HTMLInputElement
     expect(element.selectionStart).toBe(1)
@@ -477,12 +477,12 @@ describe('focus and substitution', () => {
   it('only focuses the controls with no text selection to speak of', async () => {
     // `setSelectionRange` throws an `InvalidStateError` on a date input, and a
     // select and a checkbox have nothing to select at all.
-    const dated = editor(date, { value: '2024-01-01' })
+    const dated = editor(date, { modelValue: '2024-01-01' })
     await nextTick()
     expect(document.activeElement).toBe(dated.find('input').element)
     dated.unmount()
 
-    const chosen = editor(enumeration, { value: 'Design' })
+    const chosen = editor(enumeration, { modelValue: 'Design' })
     await nextTick()
     await nextTick()
     // The dropdown manages its own focus, trigger then panel. What is asserted
@@ -491,7 +491,7 @@ describe('focus and substitution', () => {
     expect(document.activeElement?.closest('.vt-select, .vt-select-panel')).not.toBeNull()
     chosen.unmount()
 
-    const checked = editor(boolean, { value: true })
+    const checked = editor(boolean, { modelValue: true })
     await nextTick()
     expect(document.activeElement).toBe(checked.find('input').element)
     checked.unmount()
@@ -499,7 +499,7 @@ describe('focus and substitution', () => {
 
   it('hands the slot everything it needs to behave the same way', async () => {
     const wrapper = mount(CellEditor, {
-      props: { column: text, value: 'Ada', error: 'Nope' },
+      props: { column: text, modelValue: 'Ada', error: 'Nope' },
       slots: {
         default: `<template #default="s">
           <button class="mine" :data-error="s.error" :data-kind="s.kind" @click="s.commit()">
@@ -523,21 +523,21 @@ describe('focus and substitution', () => {
 
 describe('opening on the value the cell holds', () => {
   it('opens a date column on a Date the table reads fine', () => {
-    const wrapper = editor(date, { value: new Date(2024, 0, 2) })
+    const wrapper = editor(date, { modelValue: new Date(2024, 0, 2) })
     expect((wrapper.find('input').element as HTMLInputElement).value).toBe('2024-01-02')
   })
 
   it('opens a boolean column checked on 1 and on "yes"', () => {
     for (const value of [1, 'yes']) {
-      const wrapper = editor(boolean, { value })
+      const wrapper = editor(boolean, { modelValue: value })
       expect((wrapper.find('input').element as HTMLInputElement).checked).toBe(true)
     }
-    expect((editor(boolean, { value: 0 }).find('input').element as HTMLInputElement).checked).toBe(false)
+    expect((editor(boolean, { modelValue: 0 }).find('input').element as HTMLInputElement).checked).toBe(false)
   })
 
   it('shows a number that prints with an exponent as the number it is', () => {
     for (const value of [0.0000001, 1e21]) {
-      const wrapper = editor(number, { value })
+      const wrapper = editor(number, { modelValue: value })
       const shown = (wrapper.find('input').element as HTMLInputElement).value
       expect(Number(toMachineNumber(shown))).toBe(value)
     }
@@ -546,20 +546,20 @@ describe('opening on the value the cell holds', () => {
 
 describe('keys while composing, and Delete over a separator', () => {
   it('does not commit on the Enter that confirms an IME composition', async () => {
-    const wrapper = editor(text, { value: 'x' })
+    const wrapper = editor(text, { modelValue: 'x' })
     await wrapper.find('input').trigger('keydown', { key: 'Enter', isComposing: true })
     await wrapper.find('input').trigger('keydown', { key: 'Enter', keyCode: 229 })
     expect(wrapper.emitted('commit')).toBeUndefined()
   })
 
   it('does not cancel on an Escape while composing', async () => {
-    const wrapper = editor(text, { value: 'x' })
+    const wrapper = editor(text, { modelValue: 'x' })
     await wrapper.find('input').trigger('keydown', { key: 'Escape', isComposing: true })
     expect(wrapper.emitted('cancel')).toBeUndefined()
   })
 
   it('forward Delete in front of a separator removes the next digit', async () => {
-    const wrapper = editor(number, { value: '1234' })
+    const wrapper = editor(number, { modelValue: '1234' })
     const input = wrapper.find('input')
     const element = input.element as HTMLInputElement
     await nextTick()
@@ -571,11 +571,11 @@ describe('keys while composing, and Delete over a separator', () => {
     await nextTick()
 
     expect(element.value).toBe(display('134'))
-    expect(wrapper.emitted('update:value')!.at(-1)).toEqual(['134'])
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['134'])
   })
 
   it('forward Delete over a separator works for a number that prints with an exponent', async () => {
-    const wrapper = editor(number, { value: 1e21 })
+    const wrapper = editor(number, { modelValue: 1e21 })
     const element = wrapper.find('input').element as HTMLInputElement
     await nextTick()
 
@@ -586,7 +586,7 @@ describe('keys while composing, and Delete over a separator', () => {
     element.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentForward' }))
     await nextTick()
 
-    expect(wrapper.emitted('update:value')!.at(-1)).toEqual(['1' + '0'.repeat(20)])
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['1' + '0'.repeat(20)])
   })
 })
 

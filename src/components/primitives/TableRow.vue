@@ -67,7 +67,7 @@ const props = withDefaults(
      * How this row stands with the server, as a style and test hook. Reaches
      * the DOM as `data-row-state`; absent means an ordinary, untouched row.
      */
-    state?: 'dirty' | 'saving' | 'error'
+    rowState?: 'dirty' | 'saving' | 'error'
     /**
      * A cell cursor from `useCellCursor`. Given one, this row marks its cells
      * and carries `data-row-id` so the grid can find them again; given none,
@@ -100,7 +100,7 @@ const props = withDefaults(
     expanded: false,
     columns: undefined,
     bandEdges: undefined,
-    state: undefined,
+    rowState: undefined,
     cursor: undefined,
     hoverColumnId: undefined,
     rowId: undefined,
@@ -269,7 +269,7 @@ function cursorFor(columnId: string): CellCursorMark | undefined {
     :data-cursor="isCursorRow || undefined"
     :data-selected="selected || undefined"
     :data-expanded="expanded || undefined"
-    :data-row-state="state"
+    :data-row-state="rowState"
     :data-parity="index % 2 === 0 ? 'odd' : 'even'"
     :aria-rowindex="rowIndex"
     @click="emit('click', $event)"
@@ -290,7 +290,7 @@ function cursorFor(columnId: string): CellCursorMark | undefined {
       :key="cell.column.id"
       :column="cell.column"
       :band-edge="cell.bandEdge"
-      :cursor="cursorFor(cell.column.id)"
+      :cursor-mark="cursorFor(cell.column.id)"
       :column-hovered="cell.column.id === hoverColumnId"
     >
       <!--
@@ -322,7 +322,7 @@ function cursorFor(columnId: string): CellCursorMark | undefined {
       knock the grid out of alignment.
     -->
     <td v-if="$slots.trailing" class="vt-td vt-td-actions">
-      <slot name="trailing" :row="row" :state="state" />
+      <slot name="trailing" :row="row" :row-state="rowState" />
     </td>
   </tr>
 </template>

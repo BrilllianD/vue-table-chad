@@ -425,7 +425,7 @@ it meant.
 | `@rowSaveError="(row, error) => …"` | A save was refused. |
 | `#editor:<id>` | Replaces the control for one column. Handed `value`, `error`, `disabled`, `kind`, `update`, `commit`, `cancel`, `blur`, plus `row` and `column`. |
 | `#cell:<id>` | The read-only rendering, still yours — it renders *inside* the edit trigger rather than replacing it. |
-| `#rowActions` | Replaces Save/Cancel in row mode. Handed `row`, `state` and `editing`. |
+| `#rowActions` | Replaces Save/Cancel in row mode. Handed `row`, `rowState` and `editing`. |
 
 A row with nothing open is not a save. `DataTable` guards on that before emitting `rowSaved`,
 which is what stops a stray blur — Enter commits, the draft closes, the editor unmounts, and the
@@ -433,16 +433,16 @@ blur arrives with the draft already gone — from reporting a second save for a 
 
 ## Using `CellEditor` on its own
 
-Standalone like every primitive: given a `column`, a `value` and a listener it needs no
+Standalone like every primitive: given a `column` and a `v-model` it needs no
 `<TableRoot>` above it.
 
 ```vue
 <CellEditor
   :column="column"
   :row="row"
-  :value="editing.inputFor(row, column)"
+  :model-value="editing.inputFor(row, column)"
   :error="editing.errorFor(editing.getRowId(row), column.id)"
-  @update:value="editing.setValue(row, column, $event)"
+  @update:model-value="editing.setValue(row, column, $event)"
   @commit="editing.commit(row)"
   @cancel="editing.cancel(row)"
 />
@@ -451,7 +451,7 @@ Standalone like every primitive: given a `column`, a `value` and a listener it n
 | Prop | Default | |
 | --- | --- | --- |
 | `column` | *required* | Decides the control, the label, the options. |
-| `value` | *required* | What to show. Usually the draft's raw input, falling back to the cell. |
+| `modelValue` | *required* | What to show. Usually the draft's raw input, falling back to the cell. |
 | `row` | — | For a slot that needs it. Not read by the default controls. |
 | `error` | `null` | Announced through an element of its own and mirrored into `title`, because `.vt-td` clips and a message under the input would be sheared off. |
 | `disabled` | `false` | |
@@ -463,7 +463,7 @@ Standalone like every primitive: given a `column`, a `value` and a listener it n
 
 | Event | |
 | --- | --- |
-| `update:value` | The raw input, unparsed. |
+| `update:modelValue` | The raw input, unparsed. |
 | `commit(next?)` | Finish, and — when the gesture named one — the `CursorMove` the cursor should make. The direction rides on `commit` rather than on an event of its own because the two must be sequenced: a failed commit must not move anyone. |
 | `cancel` | |
 | `move(delta)` | Tab: `1` forward, `-1` back. Only when `trapTab`. |
@@ -485,12 +485,12 @@ has left the panel as well as the trigger, which `StaticSelect` already does:
   <template #editor:country="{ value, column, error, disabled, update, cancel, blur }">
     <StaticSelect
       :options="column.options"
-      :value="value"
+      :model-value="value"
       :error="error"
       :disabled="disabled"
       :label="column.header ?? column.id"
       autofocus
-      @update:value="update"
+      @update:model-value="update"
       @blur="blur"
       @keydown.esc="(event: KeyboardEvent) => { if (event.defaultPrevented || event.isComposing) return; event.preventDefault(); event.stopPropagation(); cancel() }"
     />

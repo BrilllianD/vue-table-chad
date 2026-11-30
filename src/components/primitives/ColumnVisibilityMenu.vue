@@ -133,10 +133,10 @@ watch(open, (isOpen) => {
 
       <div v-for="(column, index) in columns" :key="column.id" class="vt-columns-row">
         <SelectionCheckbox
-          :checked="column.visible"
+          :model-value="column.visible"
           :disabled="!canHide(column.id)"
           :label="labels.showColumn(column.header ?? column.id)"
-          @change="context.columns.toggleVisibility(column.id)"
+          @update:model-value="context.columns.toggleVisibility(column.id)"
         />
         <span class="vt-columns-label">{{ column.header ?? column.id }}</span>
 

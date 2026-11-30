@@ -12,7 +12,7 @@ exports[`public API surface > describes every component 1`] = `
     "emits": [
       "blur",
       "pick",
-      "update:value",
+      "update:modelValue",
     ],
     "exposed": [
       "focus",
@@ -41,6 +41,11 @@ exports[`public API surface > describes every component 1`] = `
         "default": undefined,
         "required": false,
         "type": "String",
+      },
+      "modelValue": {
+        "default": undefined,
+        "required": false,
+        "type": null,
       },
       "openOnFocus": {
         "default": true,
@@ -71,11 +76,6 @@ exports[`public API surface > describes every component 1`] = `
         "required": false,
         "type": "Boolean",
       },
-      "value": {
-        "default": undefined,
-        "required": false,
-        "type": null,
-      },
     },
     "slots": {},
   },
@@ -85,7 +85,7 @@ exports[`public API surface > describes every component 1`] = `
       "cancel",
       "commit",
       "move",
-      "update:value",
+      "update:modelValue",
     ],
     "exposed": [],
     "props": {
@@ -121,6 +121,10 @@ exports[`public API surface > describes every component 1`] = `
         "required": false,
         "type": "String",
       },
+      "modelValue": {
+        "required": true,
+        "type": null,
+      },
       "openOnFocus": {
         "default": false,
         "required": false,
@@ -140,10 +144,6 @@ exports[`public API surface > describes every component 1`] = `
         "default": true,
         "required": false,
         "type": "Boolean",
-      },
-      "value": {
-        "required": true,
-        "type": null,
       },
     },
     "slots": {
@@ -586,14 +586,10 @@ exports[`public API surface > describes every component 1`] = `
   },
   "SelectionCheckbox": {
     "emits": [
-      "change",
+      "update:modelValue",
     ],
     "exposed": [],
     "props": {
-      "checked": {
-        "required": true,
-        "type": "Boolean",
-      },
       "disabled": {
         "required": false,
         "type": "Boolean",
@@ -606,12 +602,16 @@ exports[`public API surface > describes every component 1`] = `
         "required": false,
         "type": "String",
       },
+      "modelValue": {
+        "required": true,
+        "type": "Boolean",
+      },
     },
     "slots": {},
   },
   "SortTrigger": {
     "emits": [
-      "toggle",
+      "sort",
     ],
     "exposed": [],
     "props": {
@@ -648,7 +648,7 @@ exports[`public API surface > describes every component 1`] = `
     "emits": [
       "blur",
       "pick",
-      "update:value",
+      "update:modelValue",
     ],
     "exposed": [
       "focus",
@@ -677,6 +677,11 @@ exports[`public API surface > describes every component 1`] = `
         "default": undefined,
         "required": false,
         "type": "String",
+      },
+      "modelValue": {
+        "default": undefined,
+        "required": false,
+        "type": null,
       },
       "openOnFocus": {
         "default": true,
@@ -717,11 +722,6 @@ exports[`public API surface > describes every component 1`] = `
         "required": false,
         "type": "Boolean",
       },
-      "value": {
-        "default": undefined,
-        "required": false,
-        "type": null,
-      },
     },
     "slots": {},
   },
@@ -741,7 +741,7 @@ exports[`public API surface > describes every component 1`] = `
         "required": false,
         "type": "Boolean",
       },
-      "cursor": {
+      "cursorMark": {
         "required": false,
         "type": "String",
       },
@@ -813,7 +813,7 @@ exports[`public API surface > describes every component 1`] = `
         "required": false,
         "type": "Number",
       },
-      "leading": {
+      "leadingCells": {
         "default": 0,
         "required": false,
         "type": "Number",
@@ -921,7 +921,7 @@ exports[`public API surface > describes every component 1`] = `
         "required": true,
         "type": "Object",
       },
-      "leading": {
+      "leadingCells": {
         "default": 0,
         "required": false,
         "type": "Number",
@@ -968,7 +968,7 @@ exports[`public API surface > describes every component 1`] = `
         "required": false,
         "type": "Boolean",
       },
-      "cursor": {
+      "cursorMark": {
         "required": false,
         "type": "String",
       },
@@ -1289,15 +1289,15 @@ exports[`public API surface > describes every component 1`] = `
         "required": false,
         "type": "Number",
       },
+      "rowState": {
+        "default": undefined,
+        "required": false,
+        "type": "String",
+      },
       "selected": {
         "default": undefined,
         "required": false,
         "type": "Boolean",
-      },
-      "state": {
-        "default": undefined,
-        "required": false,
-        "type": "String",
       },
     },
     "slots": {
@@ -1314,7 +1314,7 @@ exports[`public API surface > describes every component 1`] = `
       ],
       "trailing": [
         "row",
-        "state",
+        "row-state",
       ],
     },
   },
@@ -1383,7 +1383,7 @@ exports[`public API surface > describes every component 1`] = `
         "required": true,
         "type": "Array",
       },
-      "measure": {
+      "measureRows": {
         "default": false,
         "required": false,
         "type": "Boolean",

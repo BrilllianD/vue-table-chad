@@ -410,6 +410,19 @@ describe('row mode', () => {
     h.wrapper.unmount()
   })
 
+  it('hands the rowActions slot the row\'s rowState', async () => {
+    const rowActions = (props: { rowState?: string }) => {
+      return h('span', { class: 'probe' }, props.rowState ?? 'none')
+    }
+    const h2 = mountEditable({}, 'row', { rowActions } as never)
+    await openEditor(h2.wrapper, 'salary')
+    await cell(h2.wrapper, 'salary').find('input').setValue('77000')
+    await nextTick()
+
+    expect(h2.wrapper.find('tbody tr:first-child .probe').text()).toBe('dirty')
+    h2.wrapper.unmount()
+  })
+
   it('keeps every row the same width as its colgroup', async () => {
     const h = mountEditable({}, 'row')
     await openEditor(h.wrapper, 'salary')
@@ -743,9 +756,9 @@ describe('a slotted editor', () => {
     'editor:department': (props) =>
       h(StaticSelect, {
         options: props.column.options ?? [],
-        value: props.value as FilterValue,
+        modelValue: props.value as FilterValue,
         autofocus: true,
-        'onUpdate:value': props.update,
+        'onUpdate:modelValue': props.update,
         onBlur: props.blur,
         onKeydown: (event: KeyboardEvent) => {
           if (event.key !== 'Escape') return

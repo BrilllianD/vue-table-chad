@@ -14,7 +14,7 @@ import SelectionCheckbox from '../src/components/primitives/SelectionCheckbox.vu
  *
  * Both failure modes this guards against were seen in Chrome, not here.
  */
-function mountBox(props: { checked: boolean; indeterminate?: boolean; disabled?: boolean }) {
+function mountBox(props: { modelValue: boolean; indeterminate?: boolean; disabled?: boolean }) {
   const wrapper = mount(SelectionCheckbox, { props, attachTo: document.body })
   const input = wrapper.find('input')
   return { wrapper, input, element: input.element as HTMLInputElement }
@@ -22,24 +22,24 @@ function mountBox(props: { checked: boolean; indeterminate?: boolean; disabled?:
 
 describe('SelectionCheckbox', () => {
   it('puts the box back when the parent ignores the change', async () => {
-    const { wrapper, input, element } = mountBox({ checked: false })
+    const { wrapper, input, element } = mountBox({ modelValue: false })
 
     element.checked = true // the browser's own toggle
     await input.trigger('click')
     await nextTick()
 
-    // The parent never changed `checked`, so the box must not claim otherwise.
+    // The parent never changed `modelValue`, so the box must not claim otherwise.
     expect(element.checked).toBe(false)
-    expect(wrapper.emitted('change')).toHaveLength(1)
+    expect(wrapper.emitted('update:modelValue')).toHaveLength(1)
     wrapper.unmount()
   })
 
   it('follows the model when the parent accepts the change', async () => {
-    const { wrapper, input, element } = mountBox({ checked: false })
+    const { wrapper, input, element } = mountBox({ modelValue: false })
 
     element.checked = true
     await input.trigger('click')
-    await wrapper.setProps({ checked: true })
+    await wrapper.setProps({ modelValue: true })
     await nextTick()
 
     expect(element.checked).toBe(true)
@@ -53,14 +53,14 @@ describe('SelectionCheckbox', () => {
    */
   it('stays in step across a run of accepted and refused clicks', async () => {
     let model = false
-    const { wrapper, input, element } = mountBox({ checked: model })
+    const { wrapper, input, element } = mountBox({ modelValue: model })
 
     for (const accept of [true, true, false, true, false, false]) {
       element.checked = !element.checked // the browser's own toggle
       await input.trigger('click')
       if (accept) {
         model = !model
-        await wrapper.setProps({ checked: model })
+        await wrapper.setProps({ modelValue: model })
       }
       await nextTick()
       expect(element.checked).toBe(model)
@@ -69,7 +69,7 @@ describe('SelectionCheckbox', () => {
   })
 
   it('tracks the indeterminate property, which no attribute can express', async () => {
-    const { wrapper, element } = mountBox({ checked: false, indeterminate: true })
+    const { wrapper, element } = mountBox({ modelValue: false, indeterminate: true })
     await nextTick()
     expect(element.indeterminate).toBe(true)
 
@@ -79,9 +79,9 @@ describe('SelectionCheckbox', () => {
   })
 
   it('emits nothing while disabled', async () => {
-    const { wrapper, input } = mountBox({ checked: false, disabled: true })
+    const { wrapper, input } = mountBox({ modelValue: false, disabled: true })
     await input.trigger('click')
-    expect(wrapper.emitted('change')).toBeUndefined()
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     wrapper.unmount()
   })
 })

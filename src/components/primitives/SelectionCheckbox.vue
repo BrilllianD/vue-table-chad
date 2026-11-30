@@ -29,13 +29,13 @@
 import { nextTick, ref, watchEffect } from 'vue'
 
 const props = defineProps<{
-  checked: boolean
+  modelValue: boolean
   indeterminate?: boolean
   disabled?: boolean
   label?: string
 }>()
 
-const emit = defineEmits<{ change: [checked: boolean, event: MouseEvent] }>()
+const emit = defineEmits<{ 'update:modelValue': [checked: boolean, event: MouseEvent] }>()
 
 const input = ref<HTMLInputElement | null>(null)
 
@@ -43,7 +43,7 @@ const input = ref<HTMLInputElement | null>(null)
 function sync(): void {
   const el = input.value
   if (!el) return
-  el.checked = props.checked
+  el.checked = props.modelValue
   el.indeterminate = props.indeterminate ?? false
 }
 
@@ -52,7 +52,7 @@ watchEffect(sync, { flush: 'post' })
 
 function onClick(event: MouseEvent): void {
   if (props.disabled) return
-  emit('change', !props.checked, event)
+  emit('update:modelValue', !props.modelValue, event)
   // Runs whether or not the model moved — the "declined" case is exactly the
   // one where no prop changes and nothing else would put the DOM back.
   void nextTick(sync)
@@ -64,7 +64,7 @@ function onClick(event: MouseEvent): void {
     ref="input"
     type="checkbox"
     class="vt-checkbox"
-    :checked="checked"
+    :checked="modelValue"
     :disabled="disabled"
     :aria-label="label"
     @click.stop="onClick"

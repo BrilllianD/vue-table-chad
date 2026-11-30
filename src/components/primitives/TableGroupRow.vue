@@ -35,7 +35,7 @@ const props = withDefaults(
      */
     bandEdges?: ReadonlyMap<string, BandEdge>
     /** Extra cells before the first column — the selection checkbox column. */
-    leading?: number
+    leadingCells?: number
     /**
      * Extra empty cells after the last column — the row-actions column. A group
      * header has no actions of its own, but the grid still has to line up, and
@@ -62,7 +62,7 @@ const props = withDefaults(
   // Vue casts an absent boolean prop to `false`, which would read as "this
   // group is open" and shadow the injected state for good. The explicit
   // `undefined` keeps "not passed" distinguishable from "passed as false".
-  { collapsed: undefined, leading: 0, trailingCells: 0 },
+  { collapsed: undefined, leadingCells: 0, trailingCells: 0 },
 )
 
 const emit = defineEmits<{ toggle: [key: string, collapsed: boolean] }>()
@@ -95,7 +95,7 @@ const firstAggregated = computed(() =>
  *
  * Both the span and the trailing cells derive from this one index, because the
  * row is only well formed when `colspan + trailing.length` equals
- * `leading + columns.length`. Deriving them separately let the span be clamped
+ * `leadingCells + columns.length`. Deriving them separately let the span be clamped
  * without the cells being trimmed to match, which emitted one cell more than
  * the row had columns.
  */
@@ -105,14 +105,14 @@ const spanStart = computed(() => {
   // and no leading cell sits ahead of it, the label takes that column and its
   // aggregate goes unshown — a colspan of 0 would collapse the label out of
   // existence, and keeping both the span and the cell would overflow the row.
-  return Math.max(firstAggregated.value, 1 - props.leading)
+  return Math.max(firstAggregated.value, 1 - props.leadingCells)
 })
 
 /** The columns that get a cell of their own. Empty when nothing aggregates. */
 const trailing = computed(() => columns.value.slice(spanStart.value))
 
 const colspan = computed(() =>
-  props.colspan !== undefined ? props.colspan : spanStart.value + props.leading,
+  props.colspan !== undefined ? props.colspan : spanStart.value + props.leadingCells,
 )
 
 /** The grouped column's own header, so "Engineering" reads as a department. */

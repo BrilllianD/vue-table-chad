@@ -683,7 +683,7 @@ function cancelCell(row: TRow, cursor: UseCellCursor<TRow> | undefined): void {
     :scroll-parent="scrollParent"
     :enabled="virtual"
     :item-key="displayRowKey"
-    :measure="measureRows"
+    :measure-rows="measureRows"
     :end-threshold="endThreshold"
     @end-reached="$emit('endReached')"
     :colspan="columns.length + extraColumns"
@@ -734,7 +734,7 @@ function cancelCell(row: TRow, cursor: UseCellCursor<TRow> | undefined): void {
           :row-index="headerRowCount === undefined ? undefined : headerRowCount + start + offset + 1"
           :group="item.group"
           :columns="columns"
-          :leading="leadingColumn ? 1 : 0"
+          :leading-cells="leadingColumn ? 1 : 0"
           :trailing-cells="actionsColumn ? 1 : 0"
         >
           <template #default="slotProps">
@@ -763,7 +763,7 @@ function cancelCell(row: TRow, cursor: UseCellCursor<TRow> | undefined): void {
           :columns="columns"
           :index="item.index"
           :depth="item.depth"
-          :leading="leadingColumn ? 1 : 0"
+          :leading-cells="leadingColumn ? 1 : 0"
           :trailing-cells="actionsColumn ? 1 : 0"
         >
           <template #default="slotProps">
@@ -793,7 +793,7 @@ function cancelCell(row: TRow, cursor: UseCellCursor<TRow> | undefined): void {
           :depth="item.depth"
           :selected="selection ? selection.isSelected(item.row) : false"
           :expanded="expansion ? expansion.isExpanded(item.row) : false"
-          :state="rowState(item.row)"
+          :row-state="rowState(item.row)"
           :class="rowClassFor(item.row)"
           :cursor="cursor"
           :hover-column-id="hoverColumnId"
@@ -804,10 +804,10 @@ function cancelCell(row: TRow, cursor: UseCellCursor<TRow> | undefined): void {
           <template v-if="leadingColumn" #leading>
             <SelectionCheckbox
               v-if="selectable && selection"
-              :checked="selection.isSelected(item.row)"
+              :model-value="selection.isSelected(item.row)"
               :disabled="!selection.isSelectable(item.row)"
               :label="labels.selectRow"
-              @change="
+              @update:model-value="
                 (_checked, event) =>
                   event.shiftKey
                     ? selection?.toggleRange(item.row)
@@ -849,7 +849,7 @@ function cancelCell(row: TRow, cursor: UseCellCursor<TRow> | undefined): void {
               v-if="props.editing && editorOpen(row, column)"
               :column="column"
               :row="row"
-              :value="props.editing.inputFor(row, column)"
+              :model-value="props.editing.inputFor(row, column)"
               :error="cellError(row, column)"
               :label="column.header ?? column.id"
               :trap-tab="!rowMode"
@@ -857,7 +857,7 @@ function cancelCell(row: TRow, cursor: UseCellCursor<TRow> | undefined): void {
               :autofocus="props.editing.stateFor(props.editing.getRowId(row))?.activeColumnId === column.id"
               :select-on-focus="selectOnFocus(row, column)"
               :open-on-focus="openOnFocus(row, column)"
-              @update:value="props.editing.setValue(row, column, $event)"
+              @update:model-value="props.editing.setValue(row, column, $event)"
               @commit="(next) => commitCell(row, next, cursor)"
               @cancel="cancelCell(row, cursor)"
               @blur="onCellBlur(row, column)"
@@ -933,7 +933,7 @@ function cancelCell(row: TRow, cursor: UseCellCursor<TRow> | undefined): void {
           </template>
 
           <template v-if="actionsColumn" #trailing="{ row }">
-            <slot name="rowActions" :row="row" :state="rowState(row)" :editing="props.editing">
+            <slot name="rowActions" :row="row" :row-state="rowState(row)" :editing="props.editing">
               <span
                 v-if="props.editing && props.editing.isEditing(props.editing.getRowId(row))"
                 class="vt-row-actions"

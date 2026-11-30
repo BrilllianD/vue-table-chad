@@ -90,7 +90,7 @@ to adopt it, both verified by clicking the rendered button:
 
   ```vue
   <SortTrigger column-id="name" :direction="state.sortFor('name')"
-               @toggle="(id, additive) => state.toggleSort(id, additive)" />
+               @sort="(id, additive) => state.toggleSort(id, additive)" />
   ```
 
   The example takes the first route: one line, and the header markup then carries no state at all.

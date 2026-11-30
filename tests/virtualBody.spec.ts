@@ -365,7 +365,7 @@ describe('VirtualBody', () => {
 
     it('follows a row that is taller than rowHeight', async () => {
       await withStubbedHeights(['row-0'], async () => {
-        const wrapper = mountBody({ measure: true, items: stable })
+        const wrapper = mountBody({ measureRows: true, items: stable })
         await wrapper.attach()
         await wrapper.scrollTo(ROW_HEIGHT * 500)
 
@@ -378,7 +378,7 @@ describe('VirtualBody', () => {
 
     it('measures a row first rendered after a scroll', async () => {
       await withStubbedHeights(['row-600'], async () => {
-        const wrapper = mountBody({ measure: true, items: stable })
+        const wrapper = mountBody({ measureRows: true, items: stable })
         await wrapper.attach()
         // Row 600 enters the window here, so only the update hook can measure it.
         await wrapper.scrollTo(ROW_HEIGHT * 598)

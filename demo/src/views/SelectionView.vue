@@ -181,10 +181,10 @@ const shown = employeeColumns.filter((column) =>
                        that a plain boolean cannot express. -->
                   <SelectionCheckbox
                     v-if="selection && mode === 'multiple'"
-                    :checked="selection.headerState.value === 'all'"
+                    :model-value="selection.headerState.value === 'all'"
                     :indeterminate="selection.headerState.value === 'some'"
                     label="Select all rows on this page"
-                    @change="selection.toggleAllOnPage()"
+                    @update:model-value="selection.toggleAllOnPage()"
                   />
                 </th>
                 <TableHeaderCell v-for="column in cols" :key="column.id" :column="column">
@@ -214,10 +214,10 @@ const shown = employeeColumns.filter((column) =>
                 <td class="vt-td vt-td-selection">
                   <SelectionCheckbox
                     v-if="selection"
-                    :checked="selection.isSelected(row)"
+                    :model-value="selection.isSelected(row)"
                     :disabled="!selection.isSelectable(row)"
                     label="Select row"
-                    @change="
+                    @update:model-value="
                       (_checked, event) =>
                         event.shiftKey ? selection.toggleRange(row) : selection.toggle(row)
                     "

@@ -27,7 +27,7 @@ const props = withDefaults(
   { direction: undefined },
 )
 
-const emit = defineEmits<{ toggle: [columnId: string, additive: boolean] }>()
+const emit = defineEmits<{ sort: [columnId: string, additive: boolean] }>()
 
 const context = useTableContext()
 const labels = useTableLabels()
@@ -51,7 +51,7 @@ const labelText = computed(
 function onClick(event: MouseEvent | KeyboardEvent): void {
   if (props.disabled) return
   const additive = event.shiftKey || event.ctrlKey || event.metaKey
-  emit('toggle', props.columnId, additive)
+  emit('sort', props.columnId, additive)
   context?.state.toggleSort(props.columnId, additive)
 }
 </script>

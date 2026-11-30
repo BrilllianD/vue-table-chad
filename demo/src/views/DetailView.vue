@@ -278,7 +278,7 @@ const nested = ref(true)
                   :row="line.row"
                   :columns="cols"
                   :index="line.index"
-                  :leading="1"
+                  :leading-cells="1"
                 >
                   <template #default="{ row }">
                     <p class="panel">

@@ -31,7 +31,7 @@ const props = withDefaults(
     /** The parent row's group depth, so the panel indents with its band. */
     depth?: number
     /** Extra cells before the first column — the selection checkbox column. */
-    leading?: number
+    leadingCells?: number
     /** Extra cells after the last column — the row-actions column. */
     trailingCells?: number
     /**
@@ -50,7 +50,7 @@ const props = withDefaults(
     columns: undefined,
     index: 0,
     depth: 0,
-    leading: 0,
+    leadingCells: 0,
     trailingCells: 0,
     colspan: undefined,
     rowIndex: undefined,
@@ -72,7 +72,7 @@ const columns = computed<ResolvedColumn<TRow>[]>(
  * of place, so the count has to be the whole width.
  */
 const colspan = computed(
-  () => props.colspan ?? props.leading + columns.value.length + props.trailingCells,
+  () => props.colspan ?? props.leadingCells + columns.value.length + props.trailingCells,
 )
 </script>
 

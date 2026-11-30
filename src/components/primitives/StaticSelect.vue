@@ -19,7 +19,7 @@
  * supplied, and reports no open state — which is what the cell cursor needs to
  * know whose arrows are whose. The cost is the OS picker on a touch device.
  *
- * Standalone like every primitive: given `options` and `value` it needs no
+ * Standalone like every primitive: given `options` and `modelValue` it needs no
  * `<TableRoot>` above it, and it ships no CSS.
  */
 import { computed, ref, type ComponentPublicInstance } from 'vue'
@@ -32,7 +32,7 @@ const props = withDefaults(
     /** The whole list, in the order it should be offered. */
     options: readonly FilterValue[]
     /** The value held now. Shown through `optionLabel`, or as itself. */
-    value?: unknown
+    modelValue?: unknown
     /** The text for one option. Defaults to the value itself. */
     optionLabel?: (value: FilterValue) => string
     /** Marks an option rendered but not choosable. */
@@ -65,7 +65,7 @@ const props = withDefaults(
   // Same reason as `AsyncSelect`: a boolean prop casts an absent value to
   // `false`, so defaulting one to "on" has to be declared here.
   {
-    value: undefined,
+    modelValue: undefined,
     optionLabel: undefined,
     optionDisabled: undefined,
     error: null,
@@ -81,7 +81,7 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  'update:value': [value: FilterValue]
+  'update:modelValue': [value: FilterValue]
   /** The option itself, for a caller that wants the label rather than the value. */
   pick: [option: AsyncOption | null]
   /** Focus left the control **and** its panel. What that means is the caller's decision. */
@@ -123,7 +123,7 @@ defineExpose({ open, focus: () => inner.value?.focus() })
   <AsyncSelect
     :ref="setInner"
     :source="source"
-    :value="value"
+    :model-value="modelValue"
     :disabled="disabled"
     :error="error"
     :label="label"
@@ -133,7 +133,7 @@ defineExpose({ open, focus: () => inner.value?.focus() })
     :autofocus="autofocus"
     :open-on-focus="openOnFocus"
     :teleport="teleport"
-    @update:value="emit('update:value', $event)"
+    @update:model-value="emit('update:modelValue', $event)"
     @pick="emit('pick', $event)"
     @blur="emit('blur')"
   />

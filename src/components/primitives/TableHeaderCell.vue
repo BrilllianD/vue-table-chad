@@ -32,10 +32,10 @@ const props = withDefaults(
      * tint as the column beneath it. Only ever `'column'`: the cursor lives in
      * the body and never enters the header, so a `<th>` is never the ring.
      */
-    cursor?: 'column'
+    cursorMark?: 'column'
     /**
      * Set while the pointer is somewhere in this column, so the header takes
-     * the hover tint with the body cells under it. Independent of `cursor`: the
+     * the hover tint with the body cells under it. Independent of `cursorMark`: the
      * two highlights answer to different devices and a column can be in both.
      */
     columnHovered?: boolean
@@ -240,7 +240,7 @@ function onKeydown(event: KeyboardEvent): void {
     :data-dragging="dnd?.isDragged(column.id) || undefined"
     :data-drop="dnd?.dropSideFor(column.id) || undefined"
     :data-band-edge="bandEdge?.depth"
-    :data-cursor="cursor"
+    :data-cursor="cursorMark"
     :data-column-hover="columnHovered || undefined"
     :aria-sort="
       action !== 'sort'

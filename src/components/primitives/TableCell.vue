@@ -16,16 +16,16 @@ const props = defineProps<{
    * `TableRow` works this out; a cell has no row identity of its own to work
    * it out from.
    */
-  cursor?: CellCursorMark
+  cursorMark?: CellCursorMark
   /**
    * Whether the pointer is somewhere in this cell's column.
    *
-   * Separate from `cursor` rather than a fifth `CellCursorMark`: the two
+   * Separate from `cursorMark` rather than a fifth `CellCursorMark`: the two
    * highlights are independent — a table with no cursor still hovers, and a
    * hovered column must not disturb where the cursor is — and a cell can be in
    * both at once, which one value could not say.
    *
-   * `TableRow` works it out, for the same reason it works out `cursor`.
+   * `TableRow` works it out, for the same reason it works out `cursorMark`.
    */
   columnHovered?: boolean
   /**
@@ -60,8 +60,8 @@ const cellStyle = computed(() => {
  * no `cell`, so some cell has to nominate itself as the way in.
  */
 const tabIndex = computed(() => {
-  if (!props.cursor) return undefined
-  return props.cursor === 'cell' || props.cursor === 'entry' ? 0 : -1
+  if (!props.cursorMark) return undefined
+  return props.cursorMark === 'cell' || props.cursorMark === 'entry' ? 0 : -1
 })
 </script>
 
@@ -73,7 +73,7 @@ const tabIndex = computed(() => {
     :data-align="column.align ?? 'left'"
     :data-pinned="column.pinned || undefined"
     :data-column-bg="column.background ? '' : undefined"
-    :data-cursor="cursor === 'cell' || cursor === 'column' ? cursor : undefined"
+    :data-cursor="cursorMark === 'cell' || cursorMark === 'column' ? cursorMark : undefined"
     :data-column-hover="columnHovered || undefined"
     :data-band-edge="bandEdge?.depth"
     :tabindex="tabIndex"

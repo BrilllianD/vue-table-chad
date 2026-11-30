@@ -275,7 +275,7 @@ pays nothing. `endReached` is what a virtual table wires to an infinite source's
 | `group` | `group`, `columnLabel`, … | A group header row. |
 | `groupAggregate` | `text`, … | One aggregate inside a group header. |
 | `detail` | `row`, `index`, `depth`, `detail`, `reload` | An open row's detail panel. Needs `expandable` or `expansion`. `detail` is the load state when the children are fetched by `loadDetail`. |
-| `rowActions` | `row`, `state`, `editing` | The trailing cell in row-edit mode. |
+| `rowActions` | `row`, `rowState`, `editing` | The trailing cell in row-edit mode. |
 | `footer` | footer props | The footer row. |
 | `empty` | — | The "no rows" message. |
 | `error` | `error`, `refresh` | The load-failure row, Retry button included. |

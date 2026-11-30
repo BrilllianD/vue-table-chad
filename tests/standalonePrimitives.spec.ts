@@ -7,11 +7,12 @@ import ColumnResizeHandle from '../src/components/primitives/ColumnResizeHandle.
 import ColumnDragGhost from '../src/components/primitives/ColumnDragGhost.vue'
 import SortTrigger from '../src/components/primitives/SortTrigger.vue'
 import TableGroupRow from '../src/components/primitives/TableGroupRow.vue'
+import TableRow from '../src/components/primitives/TableRow.vue'
 import { DEFAULT_LABELS } from '../src/core/labels'
 import { useLocalDataSource } from '../src/core/useLocalDataSource'
 import { useTableState } from '../src/core/useTableState'
 import type { RowGroup } from '../src/core/types'
-import { people, personColumns, type Person } from './fixtures'
+import { people, personColumns, resolved, type Person } from './fixtures'
 
 enableAutoUnmount(afterEach)
 
@@ -131,10 +132,29 @@ describe('renders standalone, with no table context above it', () => {
     })
   })
 
-  it('SortTrigger emits toggle on click', async () => {
+  it('SortTrigger emits sort on click', async () => {
     const w = mount(SortTrigger, { props: { columnId: 'name', label: 'Name' } })
     await w.find('.vt-sort').trigger('click')
-    expect(w.emitted('toggle')).toEqual([['name', false]])
+    expect(w.emitted('sort')).toEqual([['name', false]])
+  })
+
+  it('TableRow reports its rowState as data-row-state and to the trailing slot', () => {
+    const w = mount(TableRow, {
+      props: { row: people[0] as unknown as Record<string, unknown>, columns: [resolved('name')], rowState: 'saving' },
+      slots: { trailing: (slot: { rowState?: string }) => h('span', { class: 'probe' }, slot.rowState) },
+    })
+    expect(w.find('tr').attributes('data-row-state')).toBe('saving')
+    expect(w.find('.probe').text()).toBe('saving')
+  })
+
+  it('TableGroupRow counts leadingCells into its colspan', () => {
+    const span = (leadingCells?: number) =>
+      Number(
+        mount(TableGroupRow, { props: { group, columns: [resolved('name')], leadingCells } })
+          .find('td')
+          .attributes('colspan'),
+      )
+    expect(span(1)).toBe(span() + 1)
   })
 
   it('TableGroupRow emits toggle on click', async () => {

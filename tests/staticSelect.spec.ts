@@ -145,7 +145,7 @@ describe('StaticSelect', () => {
     research.click()
     await nextTick()
 
-    expect(wrapper.emitted('update:value')).toEqual([['Research']])
+    expect(wrapper.emitted('update:modelValue')).toEqual([['Research']])
     expect(wrapper.emitted('pick')).toEqual([[{ value: 'Research', label: 'Research' }]])
     expect(panel()).toBeNull()
     wrapper.unmount()
@@ -155,7 +155,7 @@ describe('StaticSelect', () => {
     const wrapper = select({
       options: [1, 2, 3],
       optionLabel: (value: number) => ['', 'Low', 'Medium', 'High'][value] ?? '',
-      value: 3,
+      modelValue: 3,
     })
     expect(wrapper.find('.vt-select-trigger').text()).toBe('High')
     wrapper.unmount()
@@ -165,7 +165,7 @@ describe('StaticSelect', () => {
     const wrapper = select({
       options: [1, 2, 3],
       optionLabel: (value: number) => ['', 'Low', 'Medium', 'High'][value] ?? '',
-      value: '3',
+      modelValue: '3',
     })
     expect(wrapper.find('.vt-select-trigger').text()).toBe('High')
     wrapper.unmount()

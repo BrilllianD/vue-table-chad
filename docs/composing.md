@@ -58,13 +58,19 @@ What standalone leaves out, for the rest:
 - `TableGroupRow`: takes `columnLabel` for the grouped column's name; under a root it reads the
   column's `header`.
 
+Every primitive that holds a value binds with `v-model` (`modelValue` / `update:modelValue`):
+`ConditionFilter`, `ValueListFilter`, `ColumnFilterPopover`, `StaticSelect`, `AsyncSelect`,
+`CellEditor` and `SelectionCheckbox`. A name also means one thing across them: `cursor` is the
+`useCellCursor` model (`TableGrid`, `TableRow`) and `cursorMark` the per-cell mark (`TableCell`,
+`TableHeaderCell`); `state` is the `TableState`, and a row's save status is `rowState`.
+
 The slots below are the ones the preset's own slot table does not show, because `DataTable` fills
 them itself. Reach for them when you assemble the rows and headers from the primitives directly:
 
 | Primitive | Slot | Props | What it replaces |
 | --- | --- | --- | --- |
 | `TableRow` | `leading` | `row`, `selected` | The first cell — the preset puts the selection checkbox here. Rendered only when the slot is given, so the grid stays aligned with a `<colgroup>` that has no column for it. |
-| `TableRow` | `trailing` | `row`, `state` | The last cell — the preset's row-edit Save/Cancel. Same rule: no slot, no cell. |
+| `TableRow` | `trailing` | `row`, `rowState` | The last cell — the preset's row-edit Save/Cancel. Same rule: no slot, no cell. |
 | `TableRow` | `cell` | `row`, `column`, `value`, `text`, `index` | Per-cell content, for every column at once; the preset routes its `cell:<id>` slots through it. |
 | `TableHeaderCell` | default | `column`, `grouped`, `groupsCollapsed`, `fold` | The header label. `fold` is the call a grouped column's click makes. |
 | `TableHeaderCell` | `resize` | `column` | Where the preset mounts `ColumnResizeHandle`. Left empty, the column has no drag handle. |

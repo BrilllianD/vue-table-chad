@@ -92,7 +92,7 @@ describe('AsyncSelect', () => {
     const { wrapper, source: made, dispose } = select({ placeholder: 'Pick one' })
     expect(wrapper.find('.vt-select-trigger').text()).toBe('Pick one')
 
-    await wrapper.setProps({ value: 1 })
+    await wrapper.setProps({ modelValue: 1 })
     // A value whose portion has not loaded reads as itself rather than as a
     // blank — the library never fetches a label of its own to fill it.
     expect(wrapper.find('.vt-select-trigger').text()).toBe('1')
@@ -175,7 +175,7 @@ describe('AsyncSelect', () => {
       anna.click()
       await nextTick()
 
-      expect(wrapper.emitted('update:value')?.[0]).toEqual([0])
+      expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([0])
       expect(made.labelFor(0)).toBe('Anna')
       // Choosing closes the panel; the trigger takes focus back.
       expect(panel()).toBeNull()
@@ -213,7 +213,7 @@ describe('AsyncSelect', () => {
         await nextTick()
       }
 
-      expect(wrapper.emitted('update:value')?.[0]).toEqual([0])
+      expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([0])
       wrapper.unmount()
       dispose()
     })
@@ -392,14 +392,14 @@ describe('AsyncSelect', () => {
     })
 
     it('reaches the blank choice with Home and chooses null with Enter', async () => {
-      const { wrapper, dispose } = select({ value: 1 })
+      const { wrapper, dispose } = select({ modelValue: 1 })
       await open(wrapper)
       await vi.waitFor(() => expect(optionsOf()).toContain('Anna'))
       key('Home')
       await nextTick()
       key('Enter')
       await nextTick()
-      expect(wrapper.emitted('update:value')?.[0]).toEqual([null])
+      expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([null])
       wrapper.unmount()
       dispose()
     })

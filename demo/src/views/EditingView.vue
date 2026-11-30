@@ -340,12 +340,12 @@ const editableColumns = computed(() =>
       <template #editor:country="{ value, column, error, disabled, update, cancel, blur }">
         <StaticSelect
           :options="column.options"
-          :value="value"
+          :model-value="value"
           :error="error"
           :disabled="disabled"
           :label="column.header ?? column.id"
           autofocus
-          @update:value="update"
+          @update:model-value="update"
           @blur="blur"
           @keydown.esc="
             (event: KeyboardEvent) => {
@@ -370,13 +370,12 @@ const editableColumns = computed(() =>
       <CellEditor
         :column="probeColumn"
         :row="probeRow"
-        :value="probeInput"
-        @update:value="probeInput = $event"
+        v-model="probeInput"
       />
       <StateInspector label="what the table would do with that input" :value="probeResult" open />
       <h3>AsyncSelect on its own</h3>
-      <AsyncSelect v-model:value="pickedLevel" :source="levels" label="Level" searchable />
-      <AsyncSelect v-model:value="pickedManager" :source="managers" label="Manager" searchable />
+      <AsyncSelect v-model="pickedLevel" :source="levels" label="Level" searchable />
+      <AsyncSelect v-model="pickedManager" :source="managers" label="Manager" searchable />
       <StateInspector label="Open drafts" :value="openDrafts" open />
       <StateInspector label="Saved" :value="saved" />
       <StateInspector

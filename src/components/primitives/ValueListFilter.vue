@@ -243,10 +243,10 @@ defineExpose({ apply, clear })
     <template v-else>
       <label class="vt-valuelist-row vt-valuelist-all">
         <SelectionCheckbox
-          :checked="allChecked"
+          :model-value="allChecked"
           :indeterminate="someChecked"
           :label="labels.selectAllValues"
-          @change="toggleAll"
+          @update:model-value="toggleAll"
         />
         <span class="vt-valuelist-label">{{ labels.selectAllRow }}</span>
         <span class="vt-valuelist-count">{{ filtered.length + (blankVisible ? 1 : 0) }}</span>
@@ -271,9 +271,9 @@ defineExpose({ apply, clear })
 
         <label v-for="row in windowRows" :key="row.key" class="vt-valuelist-row">
           <SelectionCheckbox
-            :checked="checked.has(row.key)"
+            :model-value="checked.has(row.key)"
             :label="row.text"
-            @change="toggle(row.key)"
+            @update:model-value="toggle(row.key)"
           />
           <span class="vt-valuelist-label" :title="row.text">{{ row.text }}</span>
           <span class="vt-valuelist-count">{{ row.facet.count }}</span>
@@ -288,9 +288,9 @@ defineExpose({ apply, clear })
 
         <label v-if="blankFacet && blankVisible" class="vt-valuelist-row vt-valuelist-blank">
           <SelectionCheckbox
-            :checked="blanksChecked"
+            :model-value="blanksChecked"
             :label="labels.blanksCheckbox"
-            @change="blanksChecked = !blanksChecked"
+            @update:model-value="blanksChecked = !blanksChecked"
           />
           <span class="vt-valuelist-label">{{ labels.blanksFacet }}</span>
           <span class="vt-valuelist-count">{{ blankFacet.count }}</span>

@@ -236,7 +236,7 @@ const lines = computed(() =>
 ```
 
 ```vue
-<TableDetailRow v-if="line.kind === 'detail'" :row="line.row" :columns="cols" :leading="1">
+<TableDetailRow v-if="line.kind === 'detail'" :row="line.row" :columns="cols" :leading-cells="1">
   <template #default="{ row }">…</template>
 </TableDetailRow>
 <TableRow v-else :row="line.row" :columns="cols" :index="line.index" :expanded="…" />
@@ -246,7 +246,7 @@ const lines = computed(() =>
 nobody has expanded propagates nothing downstream. `TableDetailRow` owns its `<td>` and its
 `colspan`, never the slot: a row one cell short of the `<colgroup>` above it drags every column
 after it out of place, which is why the count includes the leading disclosure column
-(`:leading="1"`) and the trailing actions column.
+(`:leading-cells="1"`) and the trailing actions column.
 
 `detailToggleFor(event)` is the keyboard half — it returns `'expand'`, `'collapse'` or
 `undefined` for a key event, so a hand-assembled table gets the same `Alt` + `↓`/`↑` without

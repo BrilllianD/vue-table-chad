@@ -40,7 +40,7 @@
  * once focus has left the panel as well (as `AsyncSelect` does), and wires
  * Escape itself: the slot carries no key handling.
  *
- * Standalone like every primitive: given `column`, `value` and a listener it
+ * Standalone like every primitive: given `column` and a `v-model` it
  * needs no `<TableRoot>` above it.
  */
 import { computed, nextTick, ref, useId, watch } from 'vue'
@@ -65,7 +65,7 @@ const props = withDefaults(
   defineProps<{
     column: ColumnDef<TRow>
     /** What to show. Usually the draft's raw input, falling back to the cell. */
-    value: unknown
+    modelValue: unknown
     /** The row, for a slot that needs it. Not read by the default controls. */
     row?: TRow
     /** Message to announce and mark the control with. */
@@ -131,7 +131,7 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  'update:value': [value: unknown]
+  'update:modelValue': [value: unknown]
   /**
    * Finish the edit, and — when the gesture named one — where the cursor should
    * land next.
@@ -177,8 +177,8 @@ const label = computed(() => props.label ?? props.column.header ?? props.column.
  * would render the literal string "null" in a text box rather than an empty
  * one, so blanks are flattened here rather than at every call site.
  */
-const text = computed(() => (props.value === null || props.value === undefined ? '' : String(props.value)))
-const checked = computed(() => toBoolean(props.value) === true)
+const text = computed(() => (props.modelValue === null || props.modelValue === undefined ? '' : String(props.modelValue)))
+const checked = computed(() => toBoolean(props.modelValue) === true)
 
 /**
  * What a number box shows: the same value, grouped into thousands.
@@ -191,12 +191,12 @@ const labels = useTableLabels()
 const separators = computed(() => numberSeparators(labels.value.locale))
 
 const display = computed(() => {
-  if (kind.value === 'date') return toIsoDate(props.value) ?? ''
+  if (kind.value === 'date') return toIsoDate(props.modelValue) ?? ''
   if (kind.value !== 'number') return text.value
   // A number the table holds is printed without an exponent first; a string is
   // the draft's own machine string and goes through as it is.
-  if (typeof props.value === 'number' && Number.isFinite(props.value)) {
-    return toDisplayNumber(plainNumberString(props.value), separators.value)
+  if (typeof props.modelValue === 'number' && Number.isFinite(props.modelValue)) {
+    return toDisplayNumber(plainNumberString(props.modelValue), separators.value)
   }
   return toDisplayNumber(text.value, separators.value)
 })
@@ -246,14 +246,14 @@ watch(
 function onInput(event: Event): void {
   const target = event.target as HTMLInputElement
   if (kind.value === 'checkbox') {
-    emit('update:value', target.checked)
+    emit('update:modelValue', target.checked)
     return
   }
   if (kind.value === 'number') {
     onNumberInput(target, event)
     return
   }
-  emit('update:value', target.value)
+  emit('update:modelValue', target.value)
 }
 
 /**
@@ -290,7 +290,7 @@ function onNumberInput(target: HTMLInputElement, event: Event): void {
     target.setSelectionRange(next, next)
   }
 
-  emit('update:value', machine)
+  emit('update:modelValue', machine)
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -342,11 +342,11 @@ function onKeydown(event: KeyboardEvent): void {
   -->
   <span class="vt-cell-editor" :data-kind="kind" :data-invalid="error ? '' : undefined">
     <slot
-      :value="value"
+      :value="modelValue"
       :error="error"
       :disabled="disabled"
       :kind="kind"
-      :update="(next: unknown) => emit('update:value', next)"
+      :update="(next: unknown) => emit('update:modelValue', next)"
       :commit="() => emit('commit')"
       :cancel="() => emit('cancel')"
       :blur="() => emit('blur')"
@@ -362,14 +362,14 @@ function onKeydown(event: KeyboardEvent): void {
         v-if="kind === 'async-select' && column.asyncOptions"
         ref="dropdown"
         :source="column.asyncOptions"
-        :value="value"
+        :model-value="modelValue"
         :disabled="disabled"
         :error="error"
         :label="label"
         :required="column.required"
         :autofocus="autofocus"
         :open-on-focus="openOnFocus"
-        @update:value="emit('update:value', $event)"
+        @update:model-value="emit('update:modelValue', $event)"
         @blur="emit('blur')"
         @keydown="onKeydown"
       />
@@ -387,14 +387,14 @@ function onKeydown(event: KeyboardEvent): void {
         ref="dropdown"
         :options="column.options ?? []"
         :option-label="(option) => optionLabelFor(column, option)"
-        :value="value"
+        :model-value="modelValue"
         :disabled="disabled"
         :error="error"
         :label="label"
         :required="column.required"
         :autofocus="autofocus"
         :open-on-focus="openOnFocus"
-        @update:value="emit('update:value', $event)"
+        @update:model-value="emit('update:modelValue', $event)"
         @blur="emit('blur')"
         @keydown="onKeydown"
       />

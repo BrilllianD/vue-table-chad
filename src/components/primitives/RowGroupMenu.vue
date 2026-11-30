@@ -215,9 +215,9 @@ watch(open, (isOpen) => {
       <div class="vt-group-options">
         <div v-for="column in candidates" :key="column.id" class="vt-group-option">
           <SelectionCheckbox
-            :checked="state.isGrouped(column.id)"
+            :model-value="state.isGrouped(column.id)"
             :label="labels.groupByColumn(column.header ?? column.id)"
-            @change="state.toggleGroup(column.id)"
+            @update:model-value="state.toggleGroup(column.id)"
           />
           <span class="vt-group-option-label">{{ column.header ?? column.id }}</span>
         </div>

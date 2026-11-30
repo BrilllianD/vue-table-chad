@@ -83,10 +83,10 @@ const labels = useTableLabels()
       >
         <SelectionCheckbox
           v-if="selectable && selection && selectionMode !== 'single'"
-          :checked="selection.headerState.value === 'all'"
+          :model-value="selection.headerState.value === 'all'"
           :indeterminate="selection.headerState.value === 'some'"
           :label="labels.selectAllOnPage"
-          @change="selection.toggleAllOnPage()"
+          @update:model-value="selection.toggleAllOnPage()"
         />
       </th>
 
@@ -109,7 +109,7 @@ const labels = useTableLabels()
           :column="cell.column"
           :rowspan="cell.rowspan"
           :depth="cell.depth"
-          :cursor="cursor?.isCursorColumn(cell.column.id) ? 'column' : undefined"
+          :cursor-mark="cursor?.isCursorColumn(cell.column.id) ? 'column' : undefined"
           :column-hovered="cell.column.id === hoverColumnId"
           :grouped="groupBy.includes(cell.column.id)"
           :groups-collapsed="grouping?.isColumnCollapsed(cell.column.id)"

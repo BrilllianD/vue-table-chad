@@ -71,7 +71,7 @@ const props = withDefaults(
      * about thirty rows. `rowHeight` alone costs none, and its error is bounded
      * by the window rather than accumulating.
      */
-    measure?: boolean
+    measureRows?: boolean
     /**
      * How close to the end of the list the window has to come for
      * `end-reached`, in items. `0` means the last item is rendered; a larger
@@ -86,7 +86,7 @@ const props = withDefaults(
     viewportHeight: undefined,
     overscan: undefined,
     enabled: true,
-    measure: false,
+    measureRows: false,
     endThreshold: 0,
     colspan: 1,
     itemKey: undefined,
@@ -229,7 +229,7 @@ const tbody = ref<HTMLElement | null>(null)
  */
 function measureRendered(): void {
   const element = tbody.value
-  if (!props.measure || props.enabled === false || !element) return
+  if (!props.measureRows || props.enabled === false || !element) return
 
   const rows: HTMLElement[] = []
   for (const child of element.children) {

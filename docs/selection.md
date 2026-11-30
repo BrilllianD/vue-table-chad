@@ -258,19 +258,19 @@ stays honest when the handler *declines* the change:
 ```vue
 <th>
   <SelectionCheckbox
-    :checked="selection.headerState.value === 'all'"
+    :model-value="selection.headerState.value === 'all'"
     :indeterminate="selection.headerState.value === 'some'"
     label="Select all rows on this page"
-    @change="selection.toggleAllOnPage()"
+    @update:model-value="selection.toggleAllOnPage()"
   />
 </th>
 ...
 <td>
   <SelectionCheckbox
-    :checked="selection.isSelected(row)"
+    :model-value="selection.isSelected(row)"
     :disabled="!selection.isSelectable(row)"
     label="Select row"
-    @change="(_checked, event) => event.shiftKey ? selection.toggleRange(row) : selection.toggle(row)"
+    @update:model-value="(_checked, event) => event.shiftKey ? selection.toggleRange(row) : selection.toggle(row)"
   />
 </td>
 ```

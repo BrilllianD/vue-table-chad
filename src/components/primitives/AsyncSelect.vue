@@ -31,7 +31,7 @@
  * editor treats leaving as a save. So the judgement is made here, where the
  * panel's own bounds are known, rather than by whatever is above.
  *
- * Standalone like every primitive: given `source` and `value` it needs no
+ * Standalone like every primitive: given `source` and `modelValue` it needs no
  * `<TableRoot>` above it, and it ships no CSS.
  */
 import { computed, nextTick, ref, useId, watch } from 'vue'
@@ -46,7 +46,7 @@ const props = withDefaults(
     /** Where the options come from, from `useAsyncOptions`. */
     source: AsyncOptionSource
     /** The value held now. Labelled through the source, or shown as itself. */
-    value?: unknown
+    modelValue?: unknown
     disabled?: boolean
     /** Message to announce and mark the control with. */
     error?: string | null
@@ -78,7 +78,7 @@ const props = withDefaults(
   // Boolean props cast an absent value to `false`, so defaulting to "on" has to
   // be declared here — `props.teleport ?? true` would never see `undefined`.
   {
-    value: undefined,
+    modelValue: undefined,
     error: null,
     disabled: false,
     label: undefined,
@@ -92,7 +92,7 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  'update:value': [value: FilterValue]
+  'update:modelValue': [value: FilterValue]
   /** The option itself, for a caller that wants the label rather than the value. */
   pick: [option: AsyncOption | null]
   /** Focus left the control **and** its panel. What that means is the caller's decision. */
@@ -179,20 +179,20 @@ function choiceId(index: number): string {
  * be a puzzle rather than an answer.
  */
 function isChosen(option: AsyncOption): boolean {
-  if (props.value === null || props.value === undefined) return false
-  return option.value === props.value || String(option.value) === String(props.value)
+  if (props.modelValue === null || props.modelValue === undefined) return false
+  return option.value === props.modelValue || String(option.value) === String(props.modelValue)
 }
 
 const chosenLabel = computed(() => {
-  if (props.value === null || props.value === undefined || props.value === '') return ''
-  const known = props.source.labelFor(props.value as FilterValue)
+  if (props.modelValue === null || props.modelValue === undefined || props.modelValue === '') return ''
+  const known = props.source.labelFor(props.modelValue as FilterValue)
   if (known !== undefined) return known
   // A value whose portion was never loaded reads as itself. The source never
   // fetches one to find out — see `AsyncOptionSource.labelFor`.
   // `isChosen` already matches `'3'` against `3`, so the trigger reads what the
   // highlighted row reads. The source's own map stays strict: a cell display
   // reads it too.
-  return options.value.find(isChosen)?.label ?? String(props.value)
+  return options.value.find(isChosen)?.label ?? String(props.modelValue)
 })
 
 /** Trigger and panel together, since the panel may live under `<body>`. */
@@ -282,7 +282,7 @@ function focusPanel(): void {
 function choose(option: AsyncOption | null): void {
   if (option?.disabled) return
   if (option) props.source.remember(option)
-  emit('update:value', option ? option.value : null)
+  emit('update:modelValue', option ? option.value : null)
   emit('pick', option)
   closePanel()
 }
@@ -554,7 +554,7 @@ defineExpose({ open, focus: () => trigger.value?.focus() })
             :id="choiceId(0)"
             class="vt-select-option"
             role="option"
-            :aria-selected="value === null || value === undefined || value === ''"
+            :aria-selected="modelValue === null || modelValue === undefined || modelValue === ''"
             :data-active="activeIndex === 0 || undefined"
             @click="choose(null)"
             @mousemove="activeIndex = 0"

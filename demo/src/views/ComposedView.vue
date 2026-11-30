@@ -105,10 +105,10 @@ const miniColumns = employeeColumns.filter((column) =>
 
         <div class="bar">
           <SelectionCheckbox
-            :checked="selection?.headerState.value === 'all'"
+            :model-value="selection?.headerState.value === 'all'"
             :indeterminate="selection?.headerState.value === 'some'"
             label="Select every card on this page"
-            @change="selection?.toggleAllOnPage()"
+            @update:model-value="selection?.toggleAllOnPage()"
           />
           <span class="hint">Select page</span>
           <span class="spacer" />

@@ -67,7 +67,7 @@ function directionFor(columnId: string): 'asc' | 'desc' | false {
 // what puts the sort on the header cells' `aria-sort` and `data-sorted`.
 const { visible: resolved } = useColumns<Person>(columns, { sortFor: directionFor })
 
-function onToggle(columnId: string, additive: boolean): void {
+function onSort(columnId: string, additive: boolean): void {
   sort.value = applySortRule(sort.value, columnId, nextDirection(directionFor(columnId)), additive)
 }
 </script>
@@ -81,7 +81,7 @@ function onToggle(columnId: string, additive: boolean): void {
             :column-id="column.id"
             :label="column.header ?? column.id"
             :direction="directionFor(column.id)"
-            @toggle="onToggle"
+            @sort="onSort"
           />
         </TableHeaderCell>
       </tr>

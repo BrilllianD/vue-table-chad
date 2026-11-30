@@ -58,7 +58,7 @@ describe('TableCell', () => {
 
     for (const expected of cases) {
       const wrapper = mount(TableCell, {
-        props: { column: columns[0]!, cursor: expected.cursor },
+        props: { column: columns[0]!, cursorMark: expected.cursor },
       })
       const td = wrapper.get('td')
       expect(td.attributes('data-cursor')).toBe(expected.mark)
@@ -729,7 +729,7 @@ describe('CellEditor', () => {
   const column: ColumnDef = { id: 'name', header: 'Name', type: 'text' }
 
   function commitWith(props: Record<string, unknown>, event: Record<string, unknown>) {
-    const wrapper = mount(CellEditor, { props: { column, value: 'Ada', ...props } })
+    const wrapper = mount(CellEditor, { props: { column, modelValue: 'Ada', ...props } })
     void wrapper.get('input, textarea, select').trigger('keydown', { key: 'Enter', ...event })
     const emitted = wrapper.emitted('commit')
     wrapper.unmount()

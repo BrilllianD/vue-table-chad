@@ -32,7 +32,7 @@ describe('TableDetailRow', () => {
       props: {
         row,
         columns: [resolved('name', { resolvedWidth: undefined }), resolved('salary', { resolvedWidth: undefined })],
-        leading: 1,
+        leadingCells: 1,
         trailingCells: 1,
       },
     })

@@ -263,7 +263,7 @@ export default {
      * alternative for the trigger alone is:
      *
      *   <SortTrigger column-id="name" :direction="state.sortFor('name')"
-     *                @toggle="(id, additive) => state.toggleSort(id, additive)" />
+     *                @sort="(id, additive) => state.toggleSort(id, additive)" />
      */
     const table = useTable({
       columns: () => columns,
