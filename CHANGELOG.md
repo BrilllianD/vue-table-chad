@@ -5,6 +5,7 @@ Releases up to 0.6.0 are described in their `Release version` commits
 
 ## Unreleased
 
+- Fix: theme tokens set inline on a `DataTable` (`:style="defineTheme(...)"` or a `style` binding) now reach the filter panel, the select list, the context menu, the columns and group-by menus and the column drag ghost, which are teleported to `<body>`; a stylesheet rule on `.vt-datatable` still does not, and `docs/styling.md` no longer says it does. (#39)
 - Fix: the dark palette and the 21 dark presets set `color-scheme: dark`, so native checkboxes, selects, date and number inputs and their popups render dark under `theme="dark"`, a dark OS or a dark `data-vtc-theme`; the light palette and the 9 light presets set `light`, so a light preset stays light under a dark OS; checkboxes take `--vtc-accent` through `accent-color`. (#39)
 - Fix: the preset marks the empty bound of a one-sided "between" condition with the danger colour, so it is visible why Apply keeps the filter panel open. (#86)
 - Fix: the WebKit scrollbar rules style the select list's track, corner and thumb instead of painting its whole bar thumb-coloured, and the context menu's thumb brightens on hover like the other scrollers; the docs say a hover or cursor delta turns off at `0%` (a bare `0` dropped every background layer of the cell); `docs/styling.md` lists the seven `--vtc-` names the components write per element, which are not theme tokens, and `docs/composing.md` names `.vt-visually-hidden` as the class a primitives-only table must define. (#39)

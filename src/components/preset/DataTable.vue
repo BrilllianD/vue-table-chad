@@ -57,6 +57,7 @@ import ColumnVisibilityMenu from '../primitives/ColumnVisibilityMenu.vue'
 import RowGroupMenu from '../primitives/RowGroupMenu.vue'
 import ActiveFilters from '../primitives/ActiveFilters.vue'
 import TablePagination from '../primitives/TablePagination.vue'
+import { providePortalTheme } from '../primitives/portalTheme'
 import DataTableHeader from './DataTableHeader.vue'
 import DataTableBody from './DataTableBody.vue'
 import DataTableFooter from './DataTableFooter.vue'
@@ -532,12 +533,14 @@ const themeAttribute = computed(() => (resolvedTheme.value === 'system' ? undefi
 /*
   The font family travels the same way, as a reader and not a ref: it comes
   from the page (a wrapper, an ancestor's token), which nothing here can
-  watch, so each teleported panel asks when it opens.
+  watch, so each teleported panel asks when it opens. The inline theme travels
+  the same way, read from the frame's own `style`.
 */
 const frame = ref<HTMLElement | null>(null)
 provideTableFontFamily(() =>
   frame.value ? getComputedStyle(frame.value).fontFamily || undefined : undefined,
 )
+providePortalTheme(frame)
 
 /*
   The same record `<TableRoot>` publishes below, merged a second time here.

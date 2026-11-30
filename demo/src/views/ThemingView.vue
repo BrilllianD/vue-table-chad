@@ -204,9 +204,10 @@ const palette = reactive<Palette>({ ...(prefersDark ? DARK : LIGHT) })
  * The controls follow it, because in this view they have to. Every colour
  * below is written back as an inline custom property on `.vt-datatable`, and
  * an inline value beats the stylesheet — so a theme switch on its own would
- * change the attribute, change nothing visible on the table, and change the
- * teleported filter panel, which is not overridden. Moving the controls with
- * it keeps the two halves telling the same story.
+ * change the attribute and change nothing visible on the table, while the
+ * teleported panels, which carry the same inline values, would not follow
+ * either. Moving the controls with it keeps the two halves telling the same
+ * story.
  */
 const theme = ref<TableTheme>('system')
 

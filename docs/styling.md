@@ -68,7 +68,9 @@ the z-index ladder, elevation, motion, opacity. Set one and everything built on 
 
 **Tokens** are the roles built out of those — `--vtc-header-bg`, `--vtc-header-text`,
 `--vtc-cursor-border-color`, `--vtc-band-border-width`. Set one and you have changed exactly one thing. Both tiers live on
-`.vt-datatable, .vt-portal`, so an override on `.vt-datatable` reaches either.
+`.vt-datatable, .vt-portal`. An override set inline on a `DataTable` (a `style` binding, `defineTheme`) also
+reaches the panels it teleports to `<body>`, copied when each one opens; an override in a stylesheet rule on
+`.vt-datatable` does not, so write that rule on `.vt-datatable, .vt-portal`.
 
 Token names read **subject first, property last**: `--vtc-row-hover-bg` is the background of a
 hovered row and `--vtc-row-hover-border-color` is that row's outline, so the fill and the outline of
@@ -106,6 +108,8 @@ const brand: Theme = {
 A style binding rather than a stylesheet, because of where the tokens are declared: they live on
 `.vt-datatable` itself, so a value set on an ancestor never reaches them and a rule elsewhere has to
 out-specify them. An inline property lands on the right element and wins without `!important`.
+The same binding reaches the filter panel, the menus, the select list and the drag ghost, which take the
+table's inline tokens each time one opens.
 
 In [virtual mode](./virtualization.md) the `rowHeight` prop wins over the token: `DataTable` writes
 `--vtc-row-height` inline on the scroll box from the prop, so a `rowHeight` set in a theme is ignored
@@ -158,7 +162,7 @@ overrules it:
 To set it once for the whole app, give `createTable` a `theme`. It becomes the default of every
 `DataTable` left without a `theme` prop; a prop still wins, `"system"` included. `TableRoot` reads it too (and takes the
 same `theme` prop) but renders no element, so it themes only the panels its primitives teleport to
-`<body>`; put `data-theme` on your own wrapper for the rest. Bare primitives with no `TableRoot` do
+`<body>` and forwards no inline tokens either (it has no element to carry them); put `data-theme` on your own wrapper for the rest. Bare primitives with no `TableRoot` do
 not read it:
 
 ```ts

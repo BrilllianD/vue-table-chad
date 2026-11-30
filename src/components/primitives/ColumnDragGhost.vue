@@ -11,7 +11,8 @@
  * be clipped the moment it left the cell.
  */
 import { computed } from 'vue'
-import { requireTableContext, useTableTheme, usePortalFontStyle } from '../../core/context'
+import { requireTableContext, useTableTheme } from '../../core/context'
+import { usePortalStyle } from './portalTheme'
 
 const props = withDefaults(defineProps<{ offsetX?: number; offsetY?: number }>(), {
   offsetX: 14,
@@ -37,7 +38,7 @@ const column = computed(() => {
   return context.columns.all.value.find((entry) => entry.id === id)
 })
 
-const fontStyle = usePortalFontStyle(() => column.value !== undefined)
+const portalStyle = usePortalStyle(() => column.value !== undefined)
 
 const style = computed(() => {
   const pointer = dnd.value?.pointer.value ?? { x: 0, y: 0 }
@@ -47,7 +48,7 @@ const style = computed(() => {
 
 <template>
   <Teleport v-if="column" to="body">
-    <div class="vt-portal" :data-theme="themeAttribute" :style="fontStyle">
+    <div class="vt-portal" :data-theme="themeAttribute" :style="portalStyle">
       <div class="vt-drag-ghost" :style="style" aria-hidden="true">
         <slot :column="column">{{ column.header ?? column.id }}</slot>
       </div>

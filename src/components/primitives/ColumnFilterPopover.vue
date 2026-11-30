@@ -7,7 +7,8 @@
  * wasted work, and pointless for a server source.
  */
 import { computed, nextTick, ref, watch } from 'vue'
-import { useTableContext, useTableLabels, useTableTheme, usePortalFontStyle } from '../../core/context'
+import { useTableContext, useTableLabels, useTableTheme } from '../../core/context'
+import { usePortalStyle } from './portalTheme'
 import type {
   ColumnDataType,
   ColumnFilter,
@@ -74,7 +75,7 @@ const panel = ref<HTMLElement | null>(null)
 
 /** Named apart from the `teleport` prop so the template cannot confuse them. */
 const teleported = computed(() => props.teleport)
-const fontStyle = usePortalFontStyle(() => open.value && teleported.value)
+const portalStyle = usePortalStyle(() => open.value && teleported.value)
 
 /** The root's own column, for what a prop was not given. `undefined` standalone or for an unknown id. */
 const column = computed(() =>
@@ -213,7 +214,7 @@ const onFocusOut = useMenuDismiss(open, contains)
         :class="{ 'vt-portal': teleported }"
         :data-theme="teleported ? themeAttribute : undefined"
         :data-inline="!teleported || undefined"
-        :style="[panelStyle, fontStyle]"
+        :style="[panelStyle, portalStyle]"
         role="dialog"
         :aria-label="labels.filterColumn(labelText)"
         @focusout="onFocusOut"

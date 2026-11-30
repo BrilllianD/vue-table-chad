@@ -7,7 +7,8 @@
  * so a scroll container or a window frame with `overflow: hidden` cannot clip it.
  */
 import { computed, nextTick, ref, watch } from 'vue'
-import { requireTableContext, useTableLabels, useTableTheme, usePortalFontStyle } from '../../core/context'
+import { requireTableContext, useTableLabels, useTableTheme } from '../../core/context'
+import { usePortalStyle } from './portalTheme'
 import type { PinSide } from '../../core/types'
 import SelectionCheckbox from './SelectionCheckbox.vue'
 import { closeOnEscape, refocusAfterMove, returnFocus, useMenuDismiss } from './useMenuDismiss'
@@ -39,7 +40,7 @@ const themeAttribute = computed(() =>
   !theme || theme.value === 'system' ? undefined : theme.value,
 )
 
-const fontStyle = usePortalFontStyle(() => open.value)
+const portalStyle = usePortalStyle(() => open.value)
 
 const columns = computed(() => context.columns.all.value)
 /**
@@ -121,7 +122,7 @@ watch(open, (isOpen) => {
       ref="panel"
       class="vt-columns-panel vt-portal"
       :data-theme="themeAttribute"
-      :style="[panelStyle, fontStyle]"
+      :style="[panelStyle, portalStyle]"
       role="dialog"
       :aria-label="labels.columnOptions"
       @focusout="onFocusOut"

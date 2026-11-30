@@ -129,6 +129,65 @@ describe('theme', () => {
     }
   })
 
+  it("forwards the table's inline theme to a teleported filter panel", async () => {
+    const Styled = defineComponent({
+      setup() {
+        const state = useTableState({ pageSize: 3 })
+        const source = useLocalDataSource<Person>(people, personColumns, state.query)
+        return () =>
+          h(DataTable as never, {
+            columns: personColumns,
+            source,
+            state,
+            style: defineTheme({ accent: '#7c3aed' }),
+          })
+      },
+    })
+    const wrapper = mount(Styled, { attachTo: document.body })
+    try {
+      await wrapper.find('.vt-filter-trigger').trigger('click')
+      const panel = document.body.querySelector<HTMLElement>('.vt-filter-panel.vt-portal')
+      expect(panel, 'the filter panel, teleported to <body>').not.toBeNull()
+      const read = (el: HTMLElement) => el.style.getPropertyValue('--vtc-accent').trim()
+      expect(read(panel!)).toBe('#7c3aed')
+      expect(read(panel!)).toBe(read(wrapper.find('.vt-datatable').element as HTMLElement))
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('forwards nothing when the table has no inline theme', async () => {
+    const wrapper = mountTable()
+    try {
+      await wrapper.find('.vt-filter-trigger').trigger('click')
+      const panel = document.body.querySelector<HTMLElement>('.vt-filter-panel.vt-portal')
+      expect(panel, 'the filter panel, teleported to <body>').not.toBeNull()
+      expect(panel!.style.getPropertyValue('--vtc-accent')).toBe('')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  // A panel left on usePortalFontStyle drops the inline theme silently.
+  it('binds usePortalStyle in every teleporting panel', () => {
+    for (const name of [
+      'ColumnFilterPopover',
+      'AsyncSelect',
+      'TableContextMenu',
+      'ColumnVisibilityMenu',
+      'RowGroupMenu',
+      'ColumnDragGhost',
+    ]) {
+      const source = readFileSync(
+        resolve(import.meta.dirname, `../src/components/primitives/${name}.vue`),
+        'utf8',
+      )
+      expect(source, name).toContain("from './portalTheme'")
+      expect(source, name).toContain('usePortalStyle(')
+      expect(source, name).not.toContain('usePortalFontStyle')
+    }
+  })
+
   it('leaves a standalone teleported select unstamped', async () => {
     const scope = effectScope()
     const source = scope.run(() =>
