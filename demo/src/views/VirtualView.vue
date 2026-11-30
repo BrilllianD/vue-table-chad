@@ -45,7 +45,7 @@
  * list as long as your own clicks — rather than from the rows, so the click
  * costs the same here as it does on a page of 25.
  */
-import { computed, ref, shallowRef } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import {
   DataTable,
   OVERSCAN_ROWS,
@@ -93,15 +93,24 @@ function toggleGrouping(): void {
  * this view agreeing with itself. It is refreshed on a timer rather than on
  * scroll: reading `querySelectorAll` from a scroll handler would be this page
  * making the thing it is measuring slower.
+ *
+ * Bound to the view's lifetime: started on mount and cleared on unmount, and
+ * scoped to this view's own table. A timer per visit would keep running over
+ * whatever view is open next, including the ones that measure.
  */
 const rendered = ref(0)
 const virtualHeight = ref(0)
-setInterval(() => {
-  rendered.value = document.querySelectorAll('.vt-tbody .vt-tr').length
-  virtualHeight.value = Math.round(
-    document.querySelector('.vt-tbody')?.getBoundingClientRect().height ?? 0,
-  )
-}, 500)
+const tableBox = ref<HTMLElement | null>(null)
+let timer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  timer = setInterval(() => {
+    rendered.value = tableBox.value?.querySelectorAll('.vt-tbody .vt-tr').length ?? 0
+    virtualHeight.value = Math.round(
+      tableBox.value?.querySelector('.vt-tbody')?.getBoundingClientRect().height ?? 0,
+    )
+  }, 500)
+})
+onUnmounted(() => clearInterval(timer))
 
 const windowSize = computed(() => `${OVERSCAN_ROWS} beyond each edge`)
 </script>
@@ -181,17 +190,19 @@ const windowSize = computed(() => `${OVERSCAN_ROWS} beyond each edge`)
       </p>
     </template>
 
-    <DataTable
-      :columns="employeeColumns"
-      :source="source"
-      :state="state"
-      :virtual="virtual"
-      :row-height="rowHeight"
-      :measure-rows="measureRows"
-      :cell-cursor="cursor"
-      :selectable="selectable"
-      :group-mode="'client'"
-    />
+    <div ref="tableBox">
+      <DataTable
+        :columns="employeeColumns"
+        :source="source"
+        :state="state"
+        :virtual="virtual"
+        :row-height="rowHeight"
+        :measure-rows="measureRows"
+        :cell-cursor="cursor"
+        :selectable="selectable"
+        :group-mode="'client'"
+      />
+    </div>
   </DemoSection>
 </template>
 

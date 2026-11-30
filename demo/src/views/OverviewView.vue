@@ -95,11 +95,13 @@ const lastOrder = ref<string[] | null>(null)
 const lastExport = ref<{ filename: string; rows: number; head: string } | null>(null)
 
 function onExport(payload: TableExportPayload): void {
-  const lines = payload.text.split('\n')
+  const lines = payload.text.split('\r\n')
   lastExport.value = {
     filename: payload.filename,
-    // Minus the header row, and minus the trailing newline's empty last entry.
-    rows: Math.max(lines.length - 2, 0),
+    // `toDelimited` joins with CRLF and writes no trailing one, so the only
+    // line that is not a row is the header. (A quoted cell holding a line break
+    // would miscount; the fixture has none.)
+    rows: Math.max(lines.length - 1, 0),
     head: lines.slice(0, 3).join('\n'),
   }
   if (interceptExport.value) payload.preventDefault()

@@ -7,7 +7,7 @@
  * round trip an actual user waits through: from the click to the frame after
  * the DOM settled.
  *
- * Two things it has to do to be worth trusting:
+ * Three things it has to do to be worth trusting:
  *
  *  - **Measure to the frame, not to the tick.** `await nextTick()` returns once
  *    the DOM is patched, which is before the browser has laid it out or painted
@@ -17,6 +17,11 @@
  *  - **Report the spread, not one lucky run.** Each button runs the interaction
  *    several times and shows the median with the worst case beside it, because
  *    the worst case is what a user notices.
+ *  - **Say when a sample changed nothing.** A step that leaves the screen as it
+ *    was times a no-op, and a no-op averaged in makes the median flatter than
+ *    any render is. The rendered rows are fingerprinted before and after each
+ *    sample, outside the timed window, and the samples that moved nothing are
+ *    counted and shown beside the numbers rather than averaged in silently.
  *
  * It is also the proving ground for virtualization, and now measures it
  * directly. Turn the page size up to 5000 and the numbers stop being about the
@@ -68,11 +73,14 @@ interface Measurement {
   median: number
   worst: number
   runs: number
+  /** Samples after which the rendered rows were the ones before the step. */
+  unchanged: number
 }
 
 const results = ref<Measurement[]>([])
 const running = ref(false)
 const blocked = ref('')
+const tableBox = ref<HTMLElement | null>(null)
 
 /**
  * Resolves after the frame that painted the pending DOM change.
@@ -95,7 +103,33 @@ function afterPaint(): Promise<void> {
   })
 }
 
-async function measure(label: string, runs: number, step: (run: number) => void): Promise<void> {
+/**
+ * What the table is showing: the match count and the text of every rendered
+ * row. Read outside the timed window, so a sample that changed nothing is
+ * detectable without the detection being billed to it.
+ *
+ * Row text rather than `data-row-id`: a row only carries the id when the table
+ * has a cursor or a context menu, and neither is on here — turning one on to
+ * make this readable would change what is being measured.
+ */
+function fingerprint(): string {
+  const rowsOnScreen = tableBox.value?.querySelectorAll('.vt-tbody .vt-tr') ?? []
+  return `${source.total.value}|${[...rowsOnScreen].map((row) => row.textContent).join('\n')}`
+}
+
+interface MeasureHooks {
+  /** Untimed, before each sample: put the table where the step has something to change. */
+  prepare?: (run: number) => void
+  /** Untimed, once at the end: put the query back where the button found it. */
+  restore?: () => void
+}
+
+async function measure(
+  label: string,
+  runs: number,
+  step: (run: number) => void,
+  hooks: MeasureHooks = {},
+): Promise<void> {
   if (document.hidden) {
     // Timing a tab that is not painting would produce a number, and the number
     // would be a lie. Say so instead.
@@ -106,26 +140,32 @@ async function measure(label: string, runs: number, step: (run: number) => void)
   blocked.value = ''
   running.value = true
   const samples: number[] = []
+  let unchanged = 0
 
   try {
     for (let run = 0; run < runs; run += 1) {
+      hooks.prepare?.(run)
       // A frame of quiet first, so the previous run's paint is not billed here.
       await afterPaint()
+      const before = fingerprint()
       const start = performance.now()
       step(run)
       await nextTick()
       await afterPaint()
       samples.push(performance.now() - start)
+      if (fingerprint() === before) unchanged += 1
     }
   } finally {
-    // Whatever happened, the controls come back.
+    // Whatever happened, the controls come back — and the query is the one the
+    // button found, so the next measurement runs over the same set.
+    hooks.restore?.()
     running.value = false
   }
 
   samples.sort((a, b) => a - b)
   const median = samples[Math.floor(samples.length / 2)] ?? 0
   results.value = [
-    { label, median, worst: samples[samples.length - 1] ?? 0, runs },
+    { label, median, worst: samples[samples.length - 1] ?? 0, runs, unchanged },
     ...results.value.filter((entry) => entry.label !== label),
   ]
 }
@@ -133,25 +173,59 @@ async function measure(label: string, runs: number, step: (run: number) => void)
 const lastPage = computed(() => Math.max(1, Math.ceil(source.total.value / state.pageSize.value)))
 
 function measurePaging(): void {
-  void measure('Next page', 12, (run) => state.setPage((run % lastPage.value) + 1))
+  if (lastPage.value === 1) {
+    blocked.value =
+      'There is only one page to page through — virtual is on, or the page size is at or above the match count.'
+    return
+  }
+  const page = state.page.value
+  // Always a different page, so every sample has something to render.
+  void measure('Next page', 12, () => state.setPage((state.page.value % lastPage.value) + 1), {
+    restore: () => state.setPage(page),
+  })
 }
 
 function measureSearch(): void {
-  const terms = ['a', 'an', 'ana', 'anab', 'ada', 'adam']
-  void measure('Search keystroke', terms.length, (run) => state.setSearch(terms[run]!))
+  // Each one matches a different, non-empty set. `'a'` is not here: every row
+  // contains one, so as the first term it changed nothing on screen.
+  const terms = ['an', 'ana', 'al', 'ad', 'ada']
+  const search = state.globalSearch.value
+  const page = state.page.value
+  void measure('Search keystroke', terms.length, (run) => state.setSearch(terms[run]!), {
+    restore: () => {
+      state.setSearch(search)
+      state.setPage(page)
+    },
+  })
 }
 
 function measureSort(): void {
-  void measure('Sort a text column', 8, () => state.toggleSort('name'))
+  const rules = state.sort.value.map((rule) => ({ ...rule }))
+  const page = state.page.value
+  // Start by moving away from whatever `name` is now, so the first sample
+  // already changes the order rather than re-applying it.
+  const first = rules.find((rule) => rule.columnId === 'name')?.direction === 'asc' ? 'desc' : 'asc'
+  const second = first === 'asc' ? 'desc' : 'asc'
+  void measure('Sort a text column', 8, (run) => state.setSort('name', run % 2 === 0 ? first : second), {
+    restore: () => {
+      state.clearSort()
+      for (const rule of rules) state.setSort(rule.columnId, rule.direction, true)
+      state.setPage(page)
+    },
+  })
 }
 
 function measurePageSize(next: number): void {
+  // The selection itself, untimed.
   pageSize.value = next
   state.setPageSize(next)
-  void measure(`Render ${next} rows`, 5, () => {
-    // Re-slicing the same page is the render, with none of the pipeline: the
-    // filter and sort are untouched, so what is left is DOM and paint.
-    state.setPage(state.page.value === 1 ? 2 : 1)
+  // A page flip cannot be the step here: at 5000 the 4,778 matches are one
+  // page, `setPage(2)` is clamped back to 1, and the sample re-patches rows that
+  // are already on screen. Dropping to one row first makes every sample render
+  // `next` rows from a nearly empty table.
+  void measure(`Render ${next} rows`, 5, () => state.setPageSize(next), {
+    prepare: () => state.setPageSize(1),
+    restore: () => state.setPageSize(next),
   })
 }
 
@@ -164,17 +238,27 @@ function measurePageSize(next: number): void {
  * must stay that way (`tests/invalidation.spec.ts` says so).
  */
 function measureScroll(rowsPerRun = 2000): void {
-  const box = document.querySelector<HTMLElement>('.vt-scroll')
+  const box = tableBox.value?.querySelector<HTMLElement>('.vt-scroll')
   if (!box) {
     blocked.value = 'No scroll box on screen yet.'
     return
   }
+  const saved = box.scrollTop
   let top = 0
-  void measure(`Scroll ${rowsPerRun} rows`, 12, () => {
-    top += rowsPerRun * 38
-    if (top > box.scrollHeight - box.clientHeight) top = 0
-    box.scrollTop = top
-  })
+  void measure(
+    `Scroll ${rowsPerRun} rows`,
+    12,
+    () => {
+      top += rowsPerRun * 38
+      if (top > box.scrollHeight - box.clientHeight) top = 0
+      box.scrollTop = top
+    },
+    {
+      restore: () => {
+        box.scrollTop = saved
+      },
+    },
+  )
 }
 
 function toggleVirtual(): void {
@@ -243,8 +327,8 @@ function reset(): void {
           :model-value="pageSize"
           label="pageSize"
           code
-          :disabled="running"
-          hint="picking one is itself measured: the render of that many rows"
+          :disabled="running || virtual"
+          hint="picking one is itself measured: the render of that many rows. Virtual is a page size of everything, so it makes this moot."
           :options="[25, 100, 500, 1000, 5000].map((size) => ({ value: size, label: String(size) }))"
           @update:model-value="measurePageSize"
         />
@@ -259,6 +343,7 @@ function reset(): void {
             <th scope="col">Median</th>
             <th scope="col">Worst</th>
             <th scope="col">Runs</th>
+            <th scope="col">Unchanged</th>
           </tr>
         </thead>
         <tbody>
@@ -267,6 +352,7 @@ function reset(): void {
             <td class="perf-number">{{ result.median.toFixed(1) }} ms</td>
             <td class="perf-number">{{ result.worst.toFixed(1) }} ms</td>
             <td class="perf-number">{{ result.runs }}</td>
+            <td class="perf-number">{{ result.unchanged }}</td>
           </tr>
         </tbody>
       </table>
@@ -281,15 +367,17 @@ function reset(): void {
       </p>
     </template>
 
-    <DataTable
-      :columns="employeeColumns"
-      :source="source"
-      :state="state"
-      :page-size="pageSize"
-      :virtual="virtual"
-      :group-mode="'client'"
-      show-footer
-    />
+    <div ref="tableBox">
+      <DataTable
+        :columns="employeeColumns"
+        :source="source"
+        :state="state"
+        :page-size="pageSize"
+        :virtual="virtual"
+        :group-mode="'client'"
+        show-footer
+      />
+    </div>
   </DemoSection>
 </template>
 

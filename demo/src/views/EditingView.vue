@@ -73,6 +73,7 @@ import {
   fetchManagersByIds,
   requestLog,
   saveEmployee,
+  seedEmployees,
 } from '../data/fakeApi'
 import DemoSection from '../components/DemoSection.vue'
 import ControlGroup from '../components/ControlGroup.vue'
@@ -95,6 +96,11 @@ const rows = shallowRef<Employee[]>(
     managerId: employees[(index * 37) % employees.length]!.id,
   })),
 )
+
+// The server's row wins, so the server has to hold the field the shared fixture
+// lacks: otherwise a salary save returns a row without `managerId` and the
+// Manager cell empties.
+seedEmployees(rows.value)
 
 /**
  * The 10,000 possible managers, 25 at a time.
@@ -168,7 +174,8 @@ function save({ id, patch, signal }: RowChange<Employee>): Promise<Employee> {
     patch,
     signal,
     { latencyMs: latencyMs.value, failureRate: failureRate.value },
-    // Including `managerId`, which the shared column list does not carry.
+    // Including `managerId`, which the shared column list does not carry (and
+    // the server knows from `seedEmployees` above).
     columns,
   )
 }

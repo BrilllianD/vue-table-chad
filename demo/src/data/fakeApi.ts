@@ -43,6 +43,19 @@ export interface RequestLogEntry {
 
 let nextRequestId = 1
 
+/**
+ * Rows the server holds in a shape the shared fixture does not (the Editing
+ * view's `managerId`), so the row a save returns is the row the view sent it.
+ * Without this the patch lands on the fixture row, which lacks the field, and
+ * "the server's row wins" blanks it.
+ */
+const serverRows = new Map<number, Employee>()
+
+/** Tells the fake server about a view's own copies of the rows, extra fields included. */
+export function seedEmployees(rows: readonly Employee[]): void {
+  for (const row of rows) serverRows.set(row.id, row)
+}
+
 /** Newest first, and reactive so the Server view can render it live. */
 export const requestLog = reactive<RequestLogEntry[]>([])
 
@@ -178,7 +191,7 @@ export async function saveEmployee(
 
     // `applyPatch` is the library's own, so the demo writes rows back exactly
     // the way the table computed them — including through `city`'s `setValue`.
-    const saved = applyPatch(employees[index]!, patch, columns)
+    const saved = applyPatch(serverRows.get(id) ?? employees[index]!, patch, columns)
     // Names are stored trimmed. Visible proof that the row the server returns
     // is the row the table ends up showing — type a name with spaces around it
     // and the saved cell comes back without them.
@@ -188,6 +201,7 @@ export async function saveEmployee(
     }
 
     employees[index] = normalised
+    serverRows.set(id, normalised)
     logEnd(entry, 'ok')
     return normalised
   } catch (caught) {
