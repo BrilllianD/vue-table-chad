@@ -25,15 +25,21 @@ const emit = defineEmits<{ 'update:modelValue': [filter: ConditionsFilter | unde
 const labels = useTableLabels()
 const rules = ref<ConditionRule[]>([])
 const op = ref<'and' | 'or'>('and')
+/** Which operand of a rule Apply refused, by rule index: a `between` with one bound. */
+const missing = ref<Record<number, 'value' | 'value2'>>({})
 
 watch(
   () => props.modelValue,
   (filter) => {
     rules.value = filter ? filter.rules.map((rule) => ({ ...rule })) : [blankRule()]
     op.value = filter?.op ?? 'and'
+    missing.value = {}
   },
   { immediate: true, deep: true },
 )
+
+// Editing a rule is the fix for the mark, so it goes with the first change.
+watch(rules, () => (missing.value = {}), { deep: true })
 
 function blankRule(): ConditionRule {
   return { operator: defaultOperator(props.type), value: '' }
@@ -58,12 +64,36 @@ function removeRule(index: number): void {
   if (rules.value.length === 0) rules.value.push(blankRule())
 }
 
+const isBlank = (value: unknown): boolean => value === undefined || value === null || value === ''
+
 function apply(): void {
-  emit('update:modelValue', conditionsFilter(rules.value.map((r) => ({ ...r })), op.value))
+  const refused: Record<number, 'value' | 'value2'> = {}
+  rules.value.forEach((rule, index) => {
+    if (!isBinaryOperator(rule.operator)) return
+    const first = isBlank(rule.value)
+    // Both blank is an untouched rule, which the filter drops anyway; one blank is a half-made
+    // range that would be dropped without a word, so it stays in the panel instead.
+    if (first !== isBlank(rule.value2)) refused[index] = first ? 'value' : 'value2'
+  })
+  missing.value = refused
+  if (Object.keys(refused).length > 0) return
+  emit(
+    'update:modelValue',
+    conditionsFilter(
+      rules.value.map((rule) => {
+        const copy = { ...rule }
+        // A bound left over from `between` would travel with, and be printed for, a unary-bound rule.
+        if (!isBinaryOperator(copy.operator)) delete copy.value2
+        return copy
+      }),
+      op.value,
+    ),
+  )
 }
 
 function clear(): void {
   rules.value = [blankRule()]
+  missing.value = {}
   emit('update:modelValue', undefined)
 }
 
@@ -97,6 +127,7 @@ defineExpose({ apply, clear })
           v-model="rule.value"
           :type="inputType"
           class="vt-condition-value"
+          :aria-invalid="missing[index] === 'value' ? 'true' : undefined"
           :placeholder="labels.conditionValue"
           :aria-label="labels.conditionValue"
         />
@@ -105,6 +136,7 @@ defineExpose({ apply, clear })
           v-model="rule.value2"
           :type="inputType"
           class="vt-condition-value"
+          :aria-invalid="missing[index] === 'value2' ? 'true' : undefined"
           :placeholder="labels.conditionSecondValuePlaceholder"
           :aria-label="labels.conditionSecondValue"
         />

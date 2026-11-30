@@ -3,9 +3,9 @@ import { effectScope, nextTick } from 'vue'
 import { useServerDataSource } from '../src/core/useServerDataSource'
 import { useTableState } from '../src/core/useTableState'
 import { usePagination } from '../src/core/usePagination'
-import { valuesFilter } from '../src/core/filters/model'
+import { conditionsFilter, valuesFilter } from '../src/core/filters/model'
 import { groupPathKey } from '../src/core/grouping'
-import type { FetchParams, FetchResult } from '../src/core/types'
+import type { ConditionsFilter, FetchParams, FetchResult } from '../src/core/types'
 
 interface Row {
   id: number
@@ -51,6 +51,28 @@ describe('useServerDataSource', () => {
     expect(source.total.value).toBe(42)
     expect(source.initialLoading.value).toBe(false)
     expect(source.remote).toBe(true)
+    dispose()
+  })
+
+  it('does not send incomplete rules to the fetcher', async () => {
+    const fetcher = vi.fn(async (_params: FetchParams) => ({ rows: [] as Row[], total: 0 }))
+    const { state, source, dispose } = setup(fetcher)
+    await vi.waitFor(() => expect(source.loading.value).toBe(false))
+
+    state.setFilter(
+      'name',
+      conditionsFilter(
+        [
+          { operator: 'contains', value: 'x' },
+          { operator: 'contains', value: '' },
+        ],
+        'or',
+      ),
+    )
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2))
+
+    const { query } = fetcher.mock.calls[1]![0]
+    expect((query.filters.name as ConditionsFilter).rules).toHaveLength(1)
     dispose()
   })
 

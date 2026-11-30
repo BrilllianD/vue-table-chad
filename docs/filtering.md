@@ -76,7 +76,9 @@ These are the ones that are easy to get wrong, and each is a decision rather tha
 - **A filter that matches everything is not a filter.** `pruneFilters` strips no-op entries out of
   `QueryState` on the way in, so neither the header funnel nor the chip row lights up for one, and a
   query in a URL stays short. `isEmptyFilter` is the predicate behind it, `normalizeFilter` the
-  single-filter version.
+  single-filter version. A server or infinite fetcher sees the same: rules with a blank operand are
+  dropped before it is called, while an operand only the column type cannot read still reaches the
+  server.
 
 ## Facets — what the checklist shows
 

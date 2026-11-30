@@ -1,5 +1,6 @@
 import { toValue, type MaybeRefOrGetter } from 'vue'
 import { groupPathKey } from './grouping'
+import { pruneFilters } from './filters/model'
 import type { FacetValue, FetchParams, GroupCount, QueryState } from './types'
 
 /**
@@ -20,9 +21,16 @@ import type { FacetValue, FetchParams, GroupCount, QueryState } from './types'
  * `structuredClone` cannot clone a reactive Proxy (`DataCloneError`), and
  * `QueryState` is JSON-safe by contract, so a JSON round-trip is both correct
  * and sufficient here.
+ *
+ * Filters are pruned first, so a fetcher gets the filter local evaluation applies: a rule with a
+ * blank operand narrows nothing there, and a server reading `[contains 'x', contains '']` under
+ * `or` literally would match every row. The drop is typeless, since a remote source has no column
+ * list: an operand only the column type cannot read (`gt '-'` on a number column) still travels.
+ * Pruning before the round-trip also lets JSON drop the `undefined` `includeBlanks` that
+ * `normalizeFilter` leaves.
  */
 export function cloneQuery(query: QueryState): QueryState {
-  return JSON.parse(JSON.stringify(query)) as QueryState
+  return JSON.parse(JSON.stringify({ ...query, filters: pruneFilters(query.filters) })) as QueryState
 }
 
 /**
