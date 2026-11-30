@@ -5,6 +5,8 @@ Releases up to 0.6.0 are described in their `Release version` commits
 
 ## Unreleased
 
+- **Breaking:** `useRowGrouping`'s `collapsed` always lists the collapsed group keys; under `collapsedByDefault` or after `collapseAll()` it used to hold the expanded ones, so a saved list restored the opposite fold state. In that mode `collapsed` is read from the bands on hand and a write to it is ignored with a development warning; the open bands are a new writable `expanded`, seeded by a new `initialExpanded` option, and `initialCollapsed` is ignored under `collapsedByDefault` (pass those keys as `initialExpanded`). Checking whether a band is folded no longer scans the list. (#42)
+
 ## 0.7.2
 
 - Fix: the search box of a `StaticSelect` list, of `useStaticOptions` and of a column's value checklist ignores accents, so `zoe` finds `Zoë`; the global search box does not fold accents; in development, the memory of warnings already shown is capped, so a long-running server rendering many distinct column ids no longer grows it without bound; `useStaticOptions` returns a raw source as `useAsyncOptions` does, so it keeps working inside a reactive column array; the error for a row with no `id` names `getRowId` instead of `useRowSelection`, which it also came from in editing, the cell cursor and expansion. (#59)

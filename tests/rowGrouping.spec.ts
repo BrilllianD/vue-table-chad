@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { defineComponent, effectScope, h, nextTick, ref } from 'vue'
 import DataTable from '../src/components/preset/DataTable.vue'
@@ -6,6 +6,7 @@ import { useLocalDataSource } from '../src/core/useLocalDataSource'
 import { useRowGrouping } from '../src/core/useRowGrouping'
 import { createQueryState, useTableState } from '../src/core/useTableState'
 import { groupPathKey } from '../src/core/grouping'
+import { resetDevWarnings } from '../src/core/devWarn'
 import {
   aggregatedPersonColumns,
   names,
@@ -360,7 +361,7 @@ describe('useRowGrouping', () => {
     scope.stop()
   })
 
-  it('folds a level under `collapsedByDefault`, where the list means the opposite', () => {
+  it('folds a level under `collapsedByDefault`', () => {
     const scope = effectScope()
     const grouping = scope.run(() =>
       useRowGrouping<Person>(people, personColumns, {
@@ -377,6 +378,112 @@ describe('useRowGrouping', () => {
     grouping.toggleColumn('department', true)
     expect(grouping.isColumnCollapsed('department')).toBe(true)
     scope.stop()
+  })
+
+  describe('collapsed and expanded', () => {
+    const shape = (g: { displayRows: { value: Array<{ kind: string; group?: { key: string }; row?: { id: unknown } }> } }) =>
+      g.displayRows.value.map((item) => (item.kind === 'group' ? item.group!.key : item.row!.id))
+    function make(options: Record<string, unknown> = {}) {
+      const scope = effectScope()
+      const grouping = scope.run(() =>
+        useRowGrouping<Person>(people, personColumns, { groupBy: ['department'], ...options }),
+      )!
+      return { scope, grouping }
+    }
+
+    it('a saved `collapsed` list restores the same fold state after `collapseAll`', () => {
+      const a = make()
+      a.grouping.collapseAll()
+      a.grouping.toggle(a.grouping.groups.value[0]!.key, false)
+      const b = make({ initialCollapsed: [...a.grouping.collapsed.value] })
+      expect(shape(b.grouping)).toEqual(shape(a.grouping))
+      a.scope.stop()
+      b.scope.stop()
+    })
+
+    it('`collapsed` lists collapsed keys under `collapsedByDefault`', () => {
+      const { scope, grouping } = make({ collapsedByDefault: true })
+      const all = grouping.groups.value.map((g) => g.key)
+      const k0 = all[0]!
+      grouping.toggle(k0, false)
+      expect([...grouping.collapsed.value].sort()).toEqual(all.slice(1).sort())
+      expect(grouping.expanded.value).toEqual([k0])
+      scope.stop()
+    })
+
+    it('`expanded` round-trips under `collapsedByDefault`', () => {
+      const a = make({ collapsedByDefault: true })
+      a.grouping.toggle(a.grouping.groups.value[0]!.key, false)
+      const b = make({ collapsedByDefault: true, initialExpanded: [...a.grouping.expanded.value] })
+      expect(shape(b.grouping)).toEqual(shape(a.grouping))
+      a.scope.stop()
+      b.scope.stop()
+    })
+
+    it('the read-only view ignores a write and warns', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      resetDevWarnings()
+      try {
+        const a = make({ collapsedByDefault: true })
+        const k1 = a.grouping.groups.value[1]!.key
+        a.grouping.collapsed.value = []
+        expect(a.grouping.isCollapsed(k1)).toBe(true)
+        expect(warn).toHaveBeenCalledWith(
+          '[vue-table-chad] `collapsed` is read-only while groups are collapsed by default; write `expanded` instead.',
+        )
+        a.scope.stop()
+
+        const b = make()
+        const k0 = b.grouping.groups.value[0]!.key
+        b.grouping.toggle(k0)
+        b.grouping.expanded.value = []
+        expect(b.grouping.isCollapsed(k0)).toBe(true)
+        expect(warn).toHaveBeenCalledWith(
+          '[vue-table-chad] `expanded` is read-only while groups are expanded by default; write `collapsed` instead.',
+        )
+        b.scope.stop()
+      } finally {
+        warn.mockRestore()
+      }
+    })
+
+    it('an option for the other mode is ignored with a warning', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      resetDevWarnings()
+      try {
+        const a = make({ collapsedByDefault: true, initialCollapsed: ['x'] })
+        expect(a.grouping.groups.value.every((g) => a.grouping.isCollapsed(g.key))).toBe(true)
+        expect(warn).toHaveBeenCalledWith(
+          '[vue-table-chad] `initialCollapsed` is ignored under `collapsedByDefault`; pass the expanded keys as `initialExpanded`.',
+        )
+        const b = make({ initialExpanded: ['x'] })
+        expect(b.grouping.groups.value.every((g) => !b.grouping.isCollapsed(g.key))).toBe(true)
+        expect(warn).toHaveBeenCalledWith(
+          '[vue-table-chad] `initialExpanded` is ignored without `collapsedByDefault`; pass the collapsed keys as `initialCollapsed`.',
+        )
+        a.scope.stop()
+        b.scope.stop()
+      } finally {
+        warn.mockRestore()
+      }
+    })
+
+    it('`expandAll` returns `collapsed` to writable', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      resetDevWarnings()
+      try {
+        const { scope, grouping } = make()
+        const k0 = grouping.groups.value[0]!.key
+        grouping.collapseAll()
+        grouping.expandAll()
+        grouping.collapsed.value = [k0]
+        expect(grouping.isCollapsed(k0)).toBe(true)
+        expect(warn).not.toHaveBeenCalled()
+        scope.stop()
+      } finally {
+        warn.mockRestore()
+      }
+    })
   })
 
   it('collapses every group, including ones it has not rendered yet', () => {

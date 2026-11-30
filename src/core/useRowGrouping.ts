@@ -2,6 +2,7 @@ import { computed, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter,
 import type { AggregateResult, ColumnDef, DisplayRow, RowGroup, SortRule } from './types'
 import { ROOT_GROUP_KEY, buildGroupTree, flattenTree, groupKeyDepth, groupKeysOf, groupSortRules } from './grouping'
 import { aggregateRow } from './aggregation'
+import { devWarn } from './devWarn'
 import { sortRows } from './sorting'
 
 /**
@@ -35,8 +36,13 @@ export interface UseRowGroupingOptions<TRow = Record<string, unknown>> {
   aggregates?: MaybeRefOrGetter<
     Map<string, Record<string, AggregateResult<TRow>>> | undefined
   >
-  /** Groups that start folded shut. */
+  /**
+   * Groups that start folded shut. Ignored under `collapsedByDefault`, where
+   * `initialExpanded` holds the exceptions.
+   */
   initialCollapsed?: string[]
+  /** Groups that start open under `collapsedByDefault`. Ignored without it. */
+  initialExpanded?: string[]
   /** Fold every group on first sight instead. */
   collapsedByDefault?: boolean
   /**
@@ -65,12 +71,23 @@ export interface UseRowGrouping<TRow> {
   groups: ComputedRef<RowGroup<TRow>[]>
   isGrouped: ComputedRef<boolean>
   /**
-   * Collapsed group keys. Writable, so collapse state can be hoisted or saved.
+   * The collapsed group keys, always. Writable while groups are expanded by
+   * default, so collapse state can be hoisted or saved there.
+   *
+   * Under `collapsedByDefault`, or after `collapseAll()`, it is derived from the
+   * bands on hand — it cannot name a band not yet seen — and read-only: a write
+   * is ignored with a development warning, and `expanded` is the list to save.
    *
    * Changing `groupBy` drops the keys below the first changed level, since they
    * name other columns' values now. Restore a saved list after setting `groupBy`.
    */
   collapsed: Ref<string[]>
+  /**
+   * The expanded group keys, always. The mirror of `collapsed`: writable under
+   * `collapsedByDefault` or after `collapseAll()`, derived from the bands on
+   * hand and read-only otherwise. Restore it with `initialExpanded`.
+   */
+  expanded: Ref<string[]>
 
   isCollapsed: (key: string) => boolean
   /**
@@ -103,9 +120,10 @@ export interface UseRowGrouping<TRow> {
  * the grouped columns first; `groupedSort` expresses exactly that as sort
  * rules, and `useLocalDataSource` applies it for you.
  *
- * `collapsedByDefault` is inverted state, not a preset list: a group the user
- * has never seen (page 3, or one that appears after a filter changes) has to
- * follow the default, and a stored list of keys cannot know about it yet.
+ * `collapsedByDefault` is a mode, not a preset list: a group the user has
+ * never seen (page 3, or one that appears after a filter changes) has to
+ * follow the default, and a stored list of keys cannot know about it yet. Save
+ * `collapsed` in the default-expanded mode and `expanded` under it.
  */
 export function useRowGrouping<TRow>(
   rows: MaybeRefOrGetter<TRow[]>,
@@ -116,10 +134,20 @@ export function useRowGrouping<TRow>(
   const allColumns = computed(() => toValue(columns) ?? [])
   const groupBy = computed(() => toValue(options.groupBy) ?? [])
 
-  // When `collapsedByDefault` is on, this list holds the *expanded* keys —
-  // the exceptions to the default, either way round.
-  const collapsed = ref<string[]>([...(options.initialCollapsed ?? [])])
   const inverted = ref(options.collapsedByDefault ?? false)
+  if (inverted.value && options.initialCollapsed?.length) {
+    devWarn('`initialCollapsed` is ignored under `collapsedByDefault`; pass the expanded keys as `initialExpanded`.')
+  }
+  if (!inverted.value && options.initialExpanded?.length) {
+    devWarn('`initialExpanded` is ignored without `collapsedByDefault`; pass the collapsed keys as `initialCollapsed`.')
+  }
+  // The bands that differ from the default, either way round. The mode decides
+  // which public view (`collapsed` or `expanded`) writes them: a single writable
+  // list cannot be right in both, because the default also covers bands no list
+  // can name yet.
+  const exceptions = ref<string[]>([
+    ...((inverted.value ? options.initialExpanded : options.initialCollapsed) ?? []),
+  ])
 
   // A key holds values, not columns: `dept=Engineering` and `team=Engineering`
   // are the same string. A key of depth d still names the same bands while
@@ -133,14 +161,16 @@ export function useRowGrouping<TRow>(
       while (common < next.length && common < prev.length && next[common] === prev[common]) {
         common += 1
       }
-      const kept = collapsed.value.filter((key) => groupKeyDepth(key) <= common)
-      if (kept.length !== collapsed.value.length) collapsed.value = kept
+      const kept = exceptions.value.filter((key) => groupKeyDepth(key) <= common)
+      if (kept.length !== exceptions.value.length) exceptions.value = kept
     },
     { flush: 'sync' },
   )
 
+  // A Set, so the lookup `flattenTree` makes per band does not scan the list.
+  const exceptionSet = computed(() => new Set(exceptions.value))
   function isCollapsed(key: string): boolean {
-    return collapsed.value.includes(key) !== inverted.value
+    return exceptionSet.value.has(key) !== inverted.value
   }
 
   const isGrouped = computed(() => groupBy.value.length > 0)
@@ -174,7 +204,7 @@ export function useRowGrouping<TRow>(
    *
    * It resolves to `DataSource.groupCounts`, which walks the entire filtered
    * dataset — far more rows than the page being grouped. Read inline inside
-   * `displayRows`, which depends on `collapsed`, that walk ran again every time
+   * `displayRows`, which depends on `exceptions`, that walk ran again every time
    * a user folded a single band shut.
    */
   const suppliedTotals = computed(() => toValue(options.totals))
@@ -183,7 +213,7 @@ export function useRowGrouping<TRow>(
   const blankLabelOf = computed(() => toValue(options.blankLabel))
 
   /**
-   * The bands themselves. Deliberately free of any dependency on `collapsed`:
+   * The bands themselves. Deliberately free of any dependency on `exceptions`:
    * folding a band shut changes which rows are listed, not which bands exist or
    * what they contain, so it must not cost a rebuild.
    *
@@ -225,14 +255,45 @@ export function useRowGrouping<TRow>(
     return result
   })
 
+  /**
+   * Every band key on hand, level by level. Read only by the two views below,
+   * never by `displayRows`. Not `groupKeys` from `grouping.ts`, which rebuilds
+   * the tree through the counted `flattenGroups`.
+   */
+  const knownKeys = computed(() => groupBy.value.flatMap((id) => groupKeysOf(tree.value, id)))
+
+  const collapsed = computed<string[]>({
+    get: () =>
+      inverted.value ? knownKeys.value.filter((key) => !exceptionSet.value.has(key)) : exceptions.value,
+    set: (next) => {
+      if (inverted.value) {
+        devWarn('`collapsed` is read-only while groups are collapsed by default; write `expanded` instead.')
+        return
+      }
+      exceptions.value = [...next]
+    },
+  })
+
+  const expanded = computed<string[]>({
+    get: () =>
+      inverted.value ? exceptions.value : knownKeys.value.filter((key) => !exceptionSet.value.has(key)),
+    set: (next) => {
+      if (!inverted.value) {
+        devWarn('`expanded` is read-only while groups are expanded by default; write `collapsed` instead.')
+        return
+      }
+      exceptions.value = [...next]
+    },
+  })
+
   function toggle(key: string, next?: boolean): void {
     const shouldCollapse = next ?? !isCollapsed(key)
     // The list means "expanded" under inversion, so membership flips with it.
     const listed = shouldCollapse !== inverted.value
-    const set = new Set(collapsed.value)
+    const set = new Set(exceptions.value)
     if (listed) set.add(key)
     else set.delete(key)
-    collapsed.value = [...set]
+    exceptions.value = [...set]
   }
 
   function isColumnCollapsed(columnId: string): boolean {
@@ -249,22 +310,22 @@ export function useRowGrouping<TRow>(
     // One write for the whole level. Looping over `toggle` would reassign the
     // ref once per band, and `displayRows` would re-walk the tree each time.
     const listed = shouldCollapse !== inverted.value
-    const set = new Set(collapsed.value)
+    const set = new Set(exceptions.value)
     for (const key of keys) {
       if (listed) set.add(key)
       else set.delete(key)
     }
-    collapsed.value = [...set]
+    exceptions.value = [...set]
   }
 
   function expandAll(): void {
     inverted.value = false
-    collapsed.value = []
+    exceptions.value = []
   }
 
   function collapseAll(): void {
     inverted.value = true
-    collapsed.value = []
+    exceptions.value = []
   }
 
   return {
@@ -274,6 +335,7 @@ export function useRowGrouping<TRow>(
     groups,
     isGrouped,
     collapsed,
+    expanded,
     isCollapsed,
     isColumnCollapsed,
     toggle,
