@@ -12,7 +12,7 @@ A right-click on a cell opens a menu of the things the table can already do to t
 the cell under the pointer. One prop turns it on:
 
 ```vue
-<DataTable :columns="columns" :source="source" context-menu />
+<DataTable :columns="columns" :source="source" :state="state" context-menu />
 ```
 
 Five items, and every one of them is a call the table offers somewhere else:

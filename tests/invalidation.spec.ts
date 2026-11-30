@@ -614,6 +614,22 @@ describe('what an interaction is allowed to recompute', () => {
     h.stop()
   })
 
+  it('setting the same filter object again redoes neither the filter nor the sort', () => {
+    const h = harness()
+    const same = valuesFilter(['Engineering'])
+    h.state.setFilter('department', same)
+    h.source.rows.value
+    reset()
+
+    h.state.setFilter('department', same)
+    h.source.rows.value
+
+    expect(counters.filter).toBe(0)
+    expect(counters.sort).toBe(0)
+    expect(h.state.filterFor('department')).toEqual(same)
+    h.stop()
+  })
+
   it('setPage redoes neither the filter nor the sort', () => {
     const h = harness()
     const pageOne = h.source.rows.value.map((row) => row.id)

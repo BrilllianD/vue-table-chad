@@ -13,7 +13,7 @@ The `TableRoot` slot hands you everything; the markup is yours. This renders car
 using the same sort triggers, filter popovers and pager as the preset:
 
 ```vue
-<TableRoot v-slot="{ rows, selection, total }" :columns="columns" :source="source" selectable>
+<TableRoot v-slot="{ rows, selection, total }" :columns="columns" :source="source" :state="state" selectable>
   <SortTrigger column-id="salary" label="Salary" />
   <ColumnFilterPopover column-id="department" type="enum" />
 

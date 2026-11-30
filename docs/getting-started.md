@@ -314,7 +314,7 @@ function swapDataset(next: Person[]) {
 </script>
 
 <template>
-  <DataTable ref="table" :columns="columns" :source="source" selectable />
+  <DataTable ref="table" :columns="columns" :source="source" :state="state" selectable />
 </template>
 ```
 
@@ -365,7 +365,7 @@ const editing = useRowEditing(source, columns, {
 ```
 
 ```vue
-<DataTable :columns="columns" :source="source" :editing="editing" cell-cursor />
+<DataTable :columns="columns" :source="source" :state="state" :editing="editing" cell-cursor />
 ```
 
 `apply` defaults to `source.refresh()`, which is right for a server source and wrong for a local

@@ -78,12 +78,13 @@ One prop persists the layout — visibility, order, widths and pins — to `loca
 restores it on the next visit:
 
 ```vue
-<DataTable :columns="columns" :source="source" storage-key="employees:layout" />
+<DataTable :columns="columns" :source="source" :state="state" storage-key="employees:layout" />
 
 <!-- let widths follow the viewport instead of the user -->
 <DataTable
   :columns="columns"
   :source="source"
+  :state="state"
   storage-key="employees:layout"
   :storage-fields="['hidden', 'order', 'pinned']"
 />
@@ -122,8 +123,8 @@ wires it into the context, `TableHeaderCell` reports hits from its own box, and 
 renders the label that follows the pointer.
 
 ```vue
-<DataTable :columns="columns" :source="source" @update:column-order="save" />
-<DataTable :columns="columns" :source="source" :reorderable="false" />   <!-- off -->
+<DataTable :columns="columns" :source="source" :state="state" @update:column-order="save" />
+<DataTable :columns="columns" :source="source" :state="state" :reorderable="false" />   <!-- off -->
 ```
 
 Per column: `{ id: 'actions', reorderable: false }`.

@@ -68,7 +68,7 @@ const source = useInfiniteDataSource(fetchPage, state.query, { pageSize: 100 })
 ```
 
 ```vue
-<DataTable virtual :source="source" :end-threshold="10" @end-reached="source.loadMore" />
+<DataTable virtual :source="source" :state="state" :end-threshold="10" @end-reached="source.loadMore" />
 ```
 
 The same fetcher and the same surface as the server source. One thing is different, and everything
@@ -111,7 +111,7 @@ import { exportRows, toDelimited } from '@brillliand/vue-table-chad'
 ```
 
 ```vue
-<DataTable show-export export-filename="employees.csv" :source="source" :columns="columns" />
+<DataTable show-export export-filename="employees.csv" :source="source" :state="state" :columns="columns" />
 ```
 
 The button writes **every filtered row, in sort order** — not the page, and not the selection. A

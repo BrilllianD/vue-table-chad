@@ -315,10 +315,12 @@ export function useTableState(options: TableStateOptions = {}): TableState {
     batch(() => {
       const removing = !filter || isEmptyFilter(filter)
       // A fresh object changes the identity every stage depends on, so a no-op
-      // write would filter and sort the whole dataset again.
+      // write would filter and sort the whole dataset again. `internal` is
+      // reactive and hands back a proxy, which never equals the caller's raw
+      // object, so the filter is compared through `toRaw`.
       const unchanged = removing
         ? !Object.hasOwn(internal.filters, columnId)
-        : internal.filters[columnId] === filter
+        : toRaw(internal.filters)[columnId] === filter
       if (!unchanged) {
         const next = { ...internal.filters }
         if (removing) delete next[columnId]

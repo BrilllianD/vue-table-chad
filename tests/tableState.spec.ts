@@ -69,7 +69,7 @@ describe('the external mirror', () => {
     expect(writes[0]!.page).toBe(1)
   })
 
-  it('clearing filters that are not set publishes only the page write', () => {
+  it('clearing filters that are not set publishes nothing', () => {
     const { state, writes } = mirrored()
     state.setPage(1)
     writes.length = 0

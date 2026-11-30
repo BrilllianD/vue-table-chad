@@ -16,7 +16,7 @@ allocated row objects.
 ## Turning it on
 
 ```ts
-<DataTable :columns="columns" :source="source" selectable />
+<DataTable :columns="columns" :source="source" :state="state" selectable />
 ```
 
 `selectable` is `boolean | SelectionMode`:
@@ -50,7 +50,7 @@ rows the user thinks they picked, and the mistake surfaces at the point of no re
 delete.
 
 ```ts
-<DataTable :columns="columns" :source="source" selectable :get-row-id="(row) => row.uuid" />
+<DataTable :columns="columns" :source="source" :state="state" selectable :get-row-id="(row) => row.uuid" />
 ```
 
 ## The gestures

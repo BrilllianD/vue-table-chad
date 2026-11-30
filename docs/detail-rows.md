@@ -12,7 +12,7 @@ A row opens to show what hangs off it: the child entities it owns, or its own fi
 more room than a cell has. Two props and one slot:
 
 ```vue
-<DataTable :columns="columns" :source="source" expandable>
+<DataTable :columns="columns" :source="source" :state="state" expandable>
   <template #detail="{ row, index, depth }">…</template>
 </DataTable>
 ```
@@ -51,7 +51,7 @@ const expansion = useRowExpansion<Employee>({
 ```
 
 ```vue
-<DataTable :columns="columns" :source="source" :expansion="expansion">
+<DataTable :columns="columns" :source="source" :state="state" :expansion="expansion">
 ```
 
 It carries `expanded` (a writable `Ref<RowId[]>`, so the open set can be saved and restored),
@@ -83,6 +83,7 @@ own expansion:
 <DataTable
   :columns="columns"
   :source="source"
+  :state="state"
   :expansion="expansion"
   :show-detail-toggle="false"
   @row-dblclick="(row) => expansion.toggle(row)"
@@ -121,7 +122,7 @@ const expansion = useRowExpansion<Employee, Assignment[]>({
 ```
 
 ```vue
-<DataTable :columns="columns" :source="source" :expansion="expansion">
+<DataTable :columns="columns" :source="source" :state="state" :expansion="expansion">
   <template #detail="{ row, detail, reload }">
     <p v-if="detail.status === 'loading'">Loading…</p>
     <p v-else-if="detail.status === 'error'">
@@ -178,7 +179,7 @@ const source = useLocalDataSource(toRef(props, 'rows'), props.columns, state.que
 ```
 
 ```vue
-<DataTable :columns="columns" :source="source" expandable>
+<DataTable :columns="columns" :source="source" :state="state" expandable>
   <template #detail="{ row }">
     <AssignmentsTable :key="row.id" :rows="assignmentsFor(row)" :columns="assignmentColumns" />
   </template>
@@ -207,7 +208,7 @@ a chart — the slot's content is yours:
 A windowed table needs `measure-rows` when panels can open:
 
 ```vue
-<DataTable :columns="columns" :source="source" expandable virtual measure-rows />
+<DataTable :columns="columns" :source="source" :state="state" expandable virtual measure-rows />
 ```
 
 Windowing assumes one row height until it is told otherwise, and a panel is taller than the rows

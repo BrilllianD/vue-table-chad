@@ -29,7 +29,7 @@ const columnGroups: ColumnGroupDef[] = [
 ```
 
 ```vue
-<DataTable :columns="columns" :column-groups="columnGroups" :source="source" />
+<DataTable :columns="columns" :column-groups="columnGroups" :source="source" :state="state" />
 ```
 
 ```

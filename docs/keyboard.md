@@ -227,7 +227,7 @@ the ring appears, the caret does not move, and the page you were on keeps it. Sa
 start instead with `initial-cursor`:
 
 ```vue
-<DataTable :columns="columns" :source="source" cell-cursor
+<DataTable :columns="columns" :source="source" :state="state" cell-cursor
            :initial-cursor="{ rowId: 42, columnId: 'salary' }" />
 ```
 
@@ -238,7 +238,7 @@ On a page where the table *is* the point, `autofocus-cursor` hands it the caret 
 arrow keys work on the first press with no Tab and no click:
 
 ```vue
-<DataTable :columns="columns" :source="source" cell-cursor autofocus-cursor />
+<DataTable :columns="columns" :source="source" :state="state" cell-cursor autofocus-cursor />
 ```
 
 Off by default, and the default is the important half: a table that took the focus on mount would

@@ -9,7 +9,7 @@ import Example from './.vitepress/examples/grouping.vue'
 <<< @/.vitepress/examples/grouping.vue
 
 ```vue
-<DataTable :columns="columns" :source="source" :initial-group-by="['department']" />
+<DataTable :columns="columns" :source="source" :state="state" :initial-group-by="['department']" />
 ```
 
 Or from the toolbar's **Group by** menu, which is on by default (`:show-group-menu="false"` to
@@ -54,8 +54,8 @@ land in one bucket rather than three. Define `groupLabel` whenever you define `g
 ## Who does the grouping — `groupMode`
 
 ```vue
-<DataTable :columns="columns" :source="source" group-mode="client" />   <!-- the default -->
-<DataTable :columns="columns" :source="source" group-mode="server" />
+<DataTable :columns="columns" :source="source" :state="state" group-mode="client" />   <!-- the default -->
+<DataTable :columns="columns" :source="source" :state="state" group-mode="server" />
 ```
 
 **`'client'` (default) — group the loaded data.** The table bands the rows the source already
@@ -152,7 +152,7 @@ group row is the plain single-cell banner it has always been.**
 ## Whole-table totals
 
 ```vue
-<DataTable :columns="columns" :source="source" show-footer footer-label="All staff" />
+<DataTable :columns="columns" :source="source" :state="state" show-footer footer-label="All staff" />
 ```
 
 Off by default — declaring an aggregate should not add a row nobody asked for. The `<tfoot>`
@@ -179,7 +179,7 @@ Pure functions underneath, usable with no component at all: `aggregateValue`, `a
 `useRowGrouping` owns the collapse state and the flattening, and `TableRoot` exposes both:
 
 ```vue
-<TableRoot v-slot="{ displayRows, grouping }" :columns="columns" :source="source">
+<TableRoot v-slot="{ displayRows, grouping }" :columns="columns" :source="source" :state="state">
   <tbody>
     <template v-for="item in displayRows">
       <TableGroupRow v-if="item.kind === 'group'" :key="item.group.key" :group="item.group" />
