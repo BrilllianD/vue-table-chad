@@ -6,18 +6,7 @@ import { useTableState } from '../src/core/useTableState'
 import { replaceRowIn } from '../src/core/editing'
 import { valuesFilter } from '../src/core/filters/model'
 import type { ColumnDef, EditMode } from '../src/index'
-import { people, personColumns, type Person } from './fixtures'
-
-/** Resolution under the test's control, so two saves can be interleaved by hand. */
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  let reject!: (reason?: unknown) => void
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res
-    reject = rej
-  })
-  return { promise, resolve, reject }
-}
+import { deferred, people, personColumns, type Person } from './fixtures'
 
 const columns: ColumnDef<Person>[] = personColumns.map((column) => ({ ...column, editable: true }))
 

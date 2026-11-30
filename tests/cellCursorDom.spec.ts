@@ -6,7 +6,8 @@ import TableRow from '../src/components/primitives/TableRow.vue'
 import TableGrid from '../src/components/primitives/TableGrid.vue'
 import CellEditor from '../src/components/primitives/CellEditor.vue'
 import { useCellCursor } from '../src/core/useCellCursor'
-import type { ColumnDef, ResolvedColumn } from '../src/core/types'
+import { clipboardEvent, resolved } from './fixtures'
+import type { ColumnDef } from '../src/core/types'
 
 /**
  * The cursor as the DOM sees it — every component mounted **standalone**, with
@@ -19,23 +20,7 @@ import type { ColumnDef, ResolvedColumn } from '../src/core/types'
  */
 type Row = Record<string, unknown>
 
-function resolved(id: string): ResolvedColumn<Row> {
-  return {
-    id,
-    header: id,
-    visible: true,
-    collapsed: false,
-    order: 0,
-    resolvedWidth: 100,
-    pinned: false,
-    pinOffset: 0,
-    sortDirection: false,
-    sortIndex: 0,
-    hasFilter: false,
-  }
-}
-
-const columns = [resolved('name'), resolved('city'), resolved('salary')]
+const columns = [resolved<Row>('name'), resolved<Row>('city'), resolved<Row>('salary')]
 const columnDefs: ColumnDef<Row>[] = columns
 const rows: Row[] = [
   { id: 1, name: 'Ada', city: 'London', salary: 90 },
@@ -172,6 +157,7 @@ describe('TableGrid', () => {
     const activatedKeys: string[] = []
     const paged: number[] = []
     const scrolled: number[] = []
+    const viewported: number[] = []
     const folded: Array<{ kind: string }> = []
     const host = defineComponent({
       setup() {
@@ -187,6 +173,7 @@ describe('TableGrid', () => {
               },
               onPageMove: (pages: number) => paged.push(pages),
               onScrollMove: (cols: number) => scrolled.push(cols),
+              onViewportMove: (screens: number) => viewported.push(screens),
               onBandFold: (fold: { kind: string }) => folded.push(fold),
               onCopy: (position: { rowId: unknown; columnId: string }) => copied.push(position),
               onPaste: (position: { rowId: unknown; columnId: string }, text: string) =>
@@ -207,30 +194,11 @@ describe('TableGrid', () => {
       activatedKeys,
       paged,
       scrolled,
+      viewported,
       folded,
       copied,
       pasted,
     }
-  }
-
-  /**
-   * A `copy` or `paste` with a clipboard on it, dispatched by hand.
-   *
-   * Built rather than triggered because the payload is the point: jsdom's
-   * `ClipboardEvent` carries a `clipboardData` of `null`, and `trigger` cannot
-   * put one there. Returning the event as well as the store lets a test read
-   * back both what was written and whether the default was suppressed.
-   */
-  function clipboardEvent(type: 'copy' | 'paste', text = '') {
-    const store = new Map<string, string>([['text/plain', text]])
-    const event = new Event(type, { bubbles: true, cancelable: true })
-    Object.defineProperty(event, 'clipboardData', {
-      value: {
-        getData: (format: string) => store.get(format) ?? '',
-        setData: (format: string, value: string) => store.set(format, value),
-      },
-    })
-    return { event, store }
   }
 
   function cellAt(wrapper: ReturnType<typeof mount>, rowId: number, columnId: string) {
@@ -367,6 +335,19 @@ describe('TableGrid', () => {
     wrapper.unmount()
   })
 
+  it('reports Ctrl+↓ as a viewport move rather than moving the cursor', async () => {
+    const cursor = cursorOver({ rowId: 2, columnId: 'name' })
+    const { wrapper, viewported } = mountGrid(cursor)
+
+    // The vertical pair of the page turn, which a virtual table needs and a
+    // paged one is welcome to: a screenful of scroll, and the ring stays put
+    // where the plain key would have stepped a row.
+    await cellAt(wrapper, 2, 'name').trigger('keydown', { key: 'ArrowDown', ctrlKey: true })
+    expect(viewported).toEqual([1])
+    expect(cursor.position.value).toEqual({ rowId: 2, columnId: 'name' })
+    wrapper.unmount()
+  })
+
   it('reports a sideways scroll rather than moving the cursor', async () => {
     const cursor = cursorOver({ rowId: 2, columnId: 'city' })
     const { wrapper, scrolled, paged } = mountGrid(cursor)
@@ -409,7 +390,7 @@ describe('TableGrid', () => {
     wrapper.unmount()
   })
 
-  it('reports Enter and F2 rather than deciding what they mean', async () => {
+  it('reports F2 rather than deciding what it means', async () => {
     const cursor = cursorOver({ rowId: 2, columnId: 'city' })
     const { wrapper, activated } = mountGrid(cursor)
 

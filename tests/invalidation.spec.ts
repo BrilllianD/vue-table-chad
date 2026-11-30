@@ -32,6 +32,7 @@ import {
   makeRows,
   type Employee,
 } from '@fixtures'
+import { deferred } from './fixtures'
 
 /**
  * Performance as a correctness property.
@@ -214,17 +215,6 @@ function harness(groupBy: string[] = [], locale?: ShallowRef<string | undefined>
   // interaction it names.
   reset()
   return built
-}
-
-/** A save whose answer the test hands over by hand. */
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  let reject!: (reason?: unknown) => void
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res
-    reject = rej
-  })
-  return { promise, resolve, reject }
 }
 
 /** Every column writable, so an edit has somewhere to land. */

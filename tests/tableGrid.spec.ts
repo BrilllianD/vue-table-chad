@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h, shallowRef } from 'vue'
 import TableGrid from '../src/components/primitives/TableGrid.vue'
 import { useCellCursor } from '../src/core/useCellCursor'
-import type { ResolvedColumn } from '../src/core/types'
+import { resolved } from './fixtures'
 
 /**
  * Columns over a plain record rather than a `Person`, the way
@@ -13,23 +13,7 @@ import type { ResolvedColumn } from '../src/core/types'
  */
 type Row = Record<string, unknown>
 
-function resolved(id: string, width?: number): ResolvedColumn<Row> {
-  return {
-    id,
-    header: id,
-    visible: true,
-    collapsed: false,
-    order: 0,
-    resolvedWidth: width,
-    pinned: false,
-    pinOffset: 0,
-    sortDirection: false,
-    sortIndex: 0,
-    hasFilter: false,
-  }
-}
-
-const columns = [resolved('name', 120), resolved('salary', 80)]
+const columns = [resolved<Row>('name', { resolvedWidth: 120 }), resolved<Row>('salary', { resolvedWidth: 80 })]
 
 describe('TableGrid', () => {
   // The property every primitive here is meant to have, and the one case
@@ -47,7 +31,7 @@ describe('TableGrid', () => {
   })
 
   it('omits a width from a column that resolved none', () => {
-    const wrapper = mount(TableGrid, { props: { columns: [resolved('name')] } })
+    const wrapper = mount(TableGrid, { props: { columns: [resolved<Row>('name', { resolvedWidth: undefined })] } })
 
     // Not `width: undefined` and not a default: no style at all, so the
     // browser's own sizing applies.
@@ -63,7 +47,7 @@ describe('TableGrid', () => {
     expect(widthed.find('table').attributes('data-fill')).toBeUndefined()
     widthed.unmount()
 
-    const flexible = mount(TableGrid, { props: { columns: [...columns, resolved('notes')] } })
+    const flexible = mount(TableGrid, { props: { columns: [...columns, resolved<Row>('notes', { resolvedWidth: undefined })] } })
     expect(flexible.find('table').attributes('data-fill')).toBe('')
     flexible.unmount()
   })
@@ -74,7 +58,7 @@ describe('TableGrid', () => {
     // floor is every declared width plus each leftover column's own minimum, so
     // past it the box scrolls instead.
     const flexible = mount(TableGrid, {
-      props: { columns: [...columns, { ...resolved('notes'), minWidth: 90 }] },
+      props: { columns: [...columns, { ...resolved<Row>('notes', { resolvedWidth: undefined }), minWidth: 90 }] },
     })
     expect(flexible.find('table').attributes('style')).toContain('min-width: 290px')
     flexible.unmount()
@@ -231,12 +215,6 @@ describe('TableGrid with a cursor', () => {
     return mount(Host, { attachTo: document.body })
   }
 
-  it('becomes a role="grid" once given one', () => {
-    const wrapper = mountWithCursor()
-    expect(wrapper.find('table').attributes('role')).toBe('grid')
-    wrapper.unmount()
-  })
-
   // Reported, not acted on: opening an editor needs a session this component
   // has no way to reach, so it says what happened and stops.
   it('reports Enter as activate rather than acting on it', async () => {
@@ -245,49 +223,9 @@ describe('TableGrid with a cursor', () => {
 
     await cell.trigger('keydown', { key: 'Enter' })
     const grid = gridOf(wrapper)
-    expect(grid.emitted('activate')).toBeTruthy()
-    wrapper.unmount()
-  })
-
-  it('reports Ctrl+Arrow as a page move and Shift+Arrow as a scroll', async () => {
-    const wrapper = mountWithCursor()
-    const cell = wrapper.find('td[data-column="name"]')
-    const grid = gridOf(wrapper)
-
-    await cell.trigger('keydown', { key: 'ArrowRight', ctrlKey: true })
-    expect(grid.emitted('pageMove')?.[0]).toEqual([1])
-
-    await cell.trigger('keydown', { key: 'ArrowLeft', shiftKey: true })
-    expect(grid.emitted('scrollMove')?.[0]).toEqual([-1])
-
-    // The vertical pair, which a virtual table needs and a paged one is welcome
-    // to: a screenful of scroll, and the ring stays where it is.
-    await cell.trigger('keydown', { key: 'ArrowDown', ctrlKey: true })
-    expect(grid.emitted('viewportMove')?.[0]).toEqual([1])
-    wrapper.unmount()
-  })
-
-  // The presses more than one decoder sees. Only one may claim each, and the
-  // modified arrows are claimed before the plain move decoder runs.
-  it('does not also move the cursor on a modified arrow', async () => {
-    const wrapper = mountWithCursor()
-    const cell = wrapper.find('td[data-column="name"]')
-    const grid = gridOf(wrapper)
-
-    await cell.trigger('keydown', { key: 'ArrowRight', ctrlKey: true })
-    expect(grid.emitted('pageMove')).toBeTruthy()
-    // Still on the first column: the page move consumed the press.
-    expect(wrapper.find('td[tabindex="0"]').attributes('data-column')).toBe('name')
-
-    // And the vertical one, where the cursor used to ignore the modifier and
-    // step a row: the scroll consumed it, so the ring has not moved.
-    const rowOf = () =>
-      wrapper.find('td[tabindex="0"]').element.closest('.vt-tr')?.getAttribute('data-row-id')
-    const before = rowOf()
-    expect(before).toBeTruthy()
-    await cell.trigger('keydown', { key: 'ArrowDown', ctrlKey: true })
-    expect(grid.emitted('viewportMove')).toBeTruthy()
-    expect(rowOf()).toBe(before)
+    expect(grid.emitted('activate')).toEqual([
+      [{ rowId: 1, columnId: 'name' }, expect.any(KeyboardEvent)],
+    ])
     wrapper.unmount()
   })
 
@@ -307,9 +245,12 @@ describe('TableGrid with a cursor', () => {
     expect(grid.emitted('pageMove')).toBeUndefined()
 
     // ...while the same key on the cell itself is claimed, so the guard is
-    // discriminating rather than simply inert.
+    // discriminating rather than simply inert. The position is the cursor's,
+    // not the target's: a keydown moves nothing, and the cursor sits on `name`.
     await wrapper.find('td[data-column="salary"]').trigger('keydown', { key: 'Enter' })
-    expect(grid.emitted('activate')).toBeTruthy()
+    expect(grid.emitted('activate')).toEqual([
+      [{ rowId: 1, columnId: 'name' }, expect.any(KeyboardEvent)],
+    ])
     wrapper.unmount()
   })
 })

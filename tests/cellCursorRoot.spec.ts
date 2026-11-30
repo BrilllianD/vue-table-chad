@@ -130,9 +130,7 @@ describe('TableRoot and the cell cursor', () => {
           h(TableRoot as never, { columns, source, state }, { default: () => h('div') })
       },
     })
-    const wrapper = mount(host)
-    expect(wrapper.exists()).toBe(true)
-    wrapper.unmount()
+    expect(() => mount(host).unmount()).not.toThrow()
   })
 
   it('walks the rows in the order they are rendered, not the order they arrived', () => {

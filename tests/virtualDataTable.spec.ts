@@ -52,6 +52,19 @@ function mountTable(props: Record<string, unknown> = {}, rows: Row[] = makeRows(
   return mount(Host, { attachTo: document.body })
 }
 
+/**
+ * A spacer's height in pixels, read off its `td` style the way `VirtualBody`
+ * writes it. Throws when the spacer is missing, so a window that lost one
+ * cannot read as a height of nothing.
+ */
+function spacerPx(wrapper: ReturnType<typeof mountTable>, which: 'first' | 'last'): number {
+  const spacers = wrapper.findAll('.vt-virtual-spacer')
+  const spacer = which === 'first' ? spacers[0] : spacers.at(-1)
+  if (!spacer) throw new Error(`no ${which} spacer`)
+  const style = spacer.find('td').attributes('style') ?? ''
+  return Number(/height:\s*(\d+(?:\.\d+)?)px/.exec(style)?.[1])
+}
+
 function bodyRows(wrapper: ReturnType<typeof mountTable>) {
   return wrapper.findAll('tbody tr.vt-tr')
 }
@@ -261,15 +274,15 @@ describe('DataTable in virtual mode', () => {
   it('collapsing a group shortens the space the window stands in for', async () => {
     const wrapper = mountTable({ virtual: true, initialGroupBy: ['team'] })
 
-    const before = wrapper.find('.vt-virtual-spacer')
-    const beforeHeight = before.exists() ? before.attributes('style') : ''
+    // The window sits at the top, so only the spacer below carries anything.
+    const before = spacerPx(wrapper, 'last')
 
     await wrapper.find('.vt-group-toggle').trigger('click')
     await nextTick()
 
-    const after = wrapper.find('.vt-virtual-spacer')
-    const afterHeight = after.exists() ? after.attributes('style') : ''
-    expect(afterHeight).not.toBe(beforeHeight)
+    // The 200 rows of the folded `Alpha` group become one header line that is
+    // already there, and the default `rowHeight` is 38.
+    expect(before - spacerPx(wrapper, 'last')).toBe(200 * 38)
 
     wrapper.unmount()
   })
@@ -467,13 +480,12 @@ describe('detail rows in virtual mode', () => {
 
   it('grows the space below the window by the line it added', async () => {
     const wrapper = mountExpandable()
-    const spacerHeight = () =>
-      wrapper.findAll('.vt-virtual-spacer').at(-1)!.find('td').attributes('style')
-
-    const before = spacerHeight()
+    const before = spacerPx(wrapper, 'last')
     await wrapper.findAll('tbody .vt-detail-toggle')[0]!.trigger('click')
     await nextTick()
-    expect(spacerHeight()).not.toBe(before)
+    // happy-dom measures 0, so the panel counts as one `rowHeight` line, and
+    // the window pushes one row out into the spacer below.
+    expect(spacerPx(wrapper, 'last') - before).toBe(38)
     wrapper.unmount()
   })
 

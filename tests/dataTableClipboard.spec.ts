@@ -7,7 +7,7 @@ import { useTableState } from '../src/core/useTableState'
 import { useRowEditing, type RowChange } from '../src/core/useRowEditing'
 import { replaceRowIn } from '../src/core/editing'
 import type { ColumnDef } from '../src/core/types'
-import { people, personColumns, type Person } from './fixtures'
+import { clipboardEvent, people, personColumns, type Person } from './fixtures'
 
 /**
  * Copy and paste on the cursor cell, end to end through the preset.
@@ -76,25 +76,6 @@ type Wrapper = ReturnType<typeof mountTable>['wrapper']
 
 function cell(wrapper: Wrapper, rowId: number, columnId: string) {
   return wrapper.get(`tbody tr[data-row-id="${rowId}"] td[data-column="${columnId}"]`)
-}
-
-/**
- * A `copy` or `paste` carrying a clipboard, dispatched onto a cell.
- *
- * Built by hand rather than triggered: jsdom's `ClipboardEvent` has a
- * `clipboardData` of `null`, and the payload is the whole point here. The
- * returned event doubles as the record of whether the default was suppressed.
- */
-function clipboardEvent(type: 'copy' | 'paste', text = '') {
-  const store = new Map<string, string>([['text/plain', text]])
-  const event = new Event(type, { bubbles: true, cancelable: true })
-  Object.defineProperty(event, 'clipboardData', {
-    value: {
-      getData: (format: string) => store.get(format) ?? '',
-      setData: (format: string, value: string) => store.set(format, value),
-    },
-  })
-  return { event, read: () => store.get('text/plain') ?? '' }
 }
 
 /** Puts the cursor on a cell the way focus does, then acts on it. */

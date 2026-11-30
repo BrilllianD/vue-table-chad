@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
-import { defineComponent, effectScope, h, nextTick } from 'vue'
+import type { VueWrapper } from '@vue/test-utils'
+import { effectScope, nextTick } from 'vue'
 import { useColumns } from '../src/core/useColumns'
-import { useLocalDataSource } from '../src/core/useLocalDataSource'
-import { useTableState } from '../src/core/useTableState'
-import DataTable from '../src/components/preset/DataTable.vue'
 import {
   clearColumnLayout,
   readColumnLayout,
@@ -14,7 +11,7 @@ import {
   type StorageLike,
 } from '../src/core/columnStorage'
 import type { Person } from './fixtures'
-import { people, personColumns } from './fixtures'
+import { headerIds, mountDataTable, personColumns } from './fixtures'
 
 const KEY = 'vue-table-chad:test'
 
@@ -288,21 +285,7 @@ describe('useColumns layout restore', () => {
 })
 
 describe('DataTable storage-key', () => {
-  function mountTable(props: Record<string, unknown> = {}) {
-    const Host = defineComponent({
-      setup() {
-        const state = useTableState({ pageSize: 3 })
-        const source = useLocalDataSource<Person>(people, personColumns, state.query)
-        return () => h(DataTable as never, { columns: personColumns, source, state, ...props })
-      },
-    })
-    return mount(Host, { attachTo: document.body })
-  }
-
-  const headerIds = (wrapper: ReturnType<typeof mountTable>) =>
-    wrapper.findAll('thead th[data-column]').map((th) => th.attributes('data-column'))
-
-  const columnsApi = (wrapper: ReturnType<typeof mountTable>) =>
+  const columnsApi = (wrapper: VueWrapper) =>
     (wrapper.findComponent({ name: 'TableRoot' }).vm as unknown as {
       columns: ReturnType<typeof useColumns<Person>>
     }).columns
@@ -310,7 +293,7 @@ describe('DataTable storage-key', () => {
   it('survives a remount with the columns hidden and reordered', async () => {
     localStorage.removeItem(KEY)
 
-    const first = mountTable({ storageKey: KEY })
+    const first = mountDataTable({ storageKey: KEY })
     // `TableRoot` exposes the composable the header UI drives.
     const api = columnsApi(first)
     api.toggleVisibility('salary', false)
@@ -318,7 +301,7 @@ describe('DataTable storage-key', () => {
     await nextTick()
     first.unmount()
 
-    const second = mountTable({ storageKey: KEY })
+    const second = mountDataTable({ storageKey: KEY })
     expect(headerIds(second)).toEqual(['active', 'name', 'department', 'hiredAt'])
     second.unmount()
     localStorage.removeItem(KEY)
@@ -326,7 +309,7 @@ describe('DataTable storage-key', () => {
 
   it('stays in memory when no storage-key is given', async () => {
     localStorage.removeItem(KEY)
-    const wrapper = mountTable()
+    const wrapper = mountDataTable()
     columnsApi(wrapper).toggleVisibility('salary', false)
     await nextTick()
 

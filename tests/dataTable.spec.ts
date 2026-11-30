@@ -17,6 +17,7 @@ import {
   people,
   personColumnGroups,
   personColumns,
+  resolved,
   type Person,
 } from './fixtures'
 
@@ -1129,23 +1130,6 @@ describe('TableRow as a primitive', () => {
   // with no table above it, not about any particular row shape.
   const row: Record<string, unknown> = { id: 1, name: 'Ada Lovelace', salary: 120000 }
 
-  function resolved(
-    extra: Partial<ResolvedColumn<Record<string, unknown>>> & { id: string },
-  ): ResolvedColumn<Record<string, unknown>> {
-    return {
-      visible: true,
-      collapsed: false,
-      order: 0,
-      resolvedWidth: undefined,
-      pinned: false,
-      pinOffset: 0,
-      sortDirection: false,
-      sortIndex: 0,
-      hasFilter: false,
-      ...extra,
-    }
-  }
-
   it('renders standalone, with no table context above it', () => {
     // The property every primitive here is meant to have: usable on its own.
     // A row that needed a `<TableRoot>` could not be assembled into a custom
@@ -1154,8 +1138,8 @@ describe('TableRow as a primitive', () => {
       props: {
         row,
         columns: [
-          resolved({ id: 'name', header: 'Name' }),
-          resolved({ id: 'salary', header: 'Salary', format: (value) => `$${value}` }),
+          resolved('name', { resolvedWidth: undefined, header: 'Name' }),
+          resolved('salary', { resolvedWidth: undefined, header: 'Salary', format: (value) => `$${value}` }),
         ],
       },
     })
@@ -1174,8 +1158,8 @@ describe('TableRow as a primitive', () => {
       props: {
         row,
         columns: [
-          resolved({
-            id: 'name',
+          resolved('name', {
+            resolvedWidth: undefined,
             header: 'Name',
             accessor: (source) => {
               reads += 1

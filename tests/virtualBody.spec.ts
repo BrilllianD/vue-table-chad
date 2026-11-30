@@ -324,16 +324,25 @@ describe('VirtualBody', () => {
   describe('measure', () => {
     const TALL = 60
 
-    function withStubbedHeights<T>(run: () => T): T {
+    /**
+     * `tall` names the rows (by `data-row`) that report `TALL`. Awaited before
+     * the stub is restored: a synchronous `try/finally` around an async body
+     * restores at its first `await`, so only the mount-time measurement ever
+     * saw the stub and the `onUpdated` path ran against happy-dom's 0.
+     */
+    async function withStubbedHeights(
+      tall: readonly string[],
+      run: () => Promise<void>,
+    ): Promise<void> {
       const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
       Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
         configurable: true,
         get(this: HTMLElement) {
-          return this.dataset.row === 'row-0' ? TALL : ROW_HEIGHT
+          return tall.includes(this.dataset.row ?? '') ? TALL : ROW_HEIGHT
         },
       })
       try {
-        return run()
+        await run()
       } finally {
         if (original) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', original)
         else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetHeight
@@ -355,7 +364,7 @@ describe('VirtualBody', () => {
     const stable = makeItems(1000)
 
     it('follows a row that is taller than rowHeight', async () => {
-      await withStubbedHeights(async () => {
+      await withStubbedHeights(['row-0'], async () => {
         const wrapper = mountBody({ measure: true, items: stable })
         await wrapper.attach()
         await wrapper.scrollTo(ROW_HEIGHT * 500)
@@ -367,8 +376,25 @@ describe('VirtualBody', () => {
       })
     })
 
+    it('measures a row first rendered after a scroll', async () => {
+      await withStubbedHeights(['row-600'], async () => {
+        const wrapper = mountBody({ measure: true, items: stable })
+        await wrapper.attach()
+        // Row 600 enters the window here, so only the update hook can measure it.
+        await wrapper.scrollTo(ROW_HEIGHT * 598)
+        await wrapper.scrollTo(ROW_HEIGHT * 700)
+
+        // Row 600 ends at 600 * 40 + 60, so offset 28000 lands 98.5 rows past
+        // it: the window starts at 601 + 98 - 4 overscan = 695. Everything
+        // above is 40 apiece except the 20 extra pixels `row-600` measured.
+        // Unmeasured, the window would start at 696 with nothing to add.
+        expect(spaceBefore(wrapper)).toBe(695 * ROW_HEIGHT + (TALL - ROW_HEIGHT))
+        wrapper.unmount()
+      })
+    })
+
     it('trusts rowHeight when it is off, which is the default', async () => {
-      await withStubbedHeights(async () => {
+      await withStubbedHeights(['row-0'], async () => {
         const wrapper = mountBody({ items: stable })
         await wrapper.attach()
         await wrapper.scrollTo(ROW_HEIGHT * 500)

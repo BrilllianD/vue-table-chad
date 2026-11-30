@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
-import { defineComponent, effectScope, h, nextTick, ref } from 'vue'
-import DataTable from '../src/components/preset/DataTable.vue'
-import { useLocalDataSource } from '../src/core/useLocalDataSource'
-import { useTableState } from '../src/core/useTableState'
+import { effectScope, ref } from 'vue'
 import { useColumns } from '../src/core/useColumns'
 import type { ColumnDef } from '../src/core/types'
 import type { Person } from './fixtures'
-import { groupedPersonColumns, people, personColumnGroups, personColumns } from './fixtures'
+import { groupedPersonColumns, personColumnGroups, personColumns } from './fixtures'
 
 /** Runs a composable inside a scope so its effects can be disposed. */
 function setup(
@@ -21,6 +17,11 @@ function setup(
 
 function pinnedOf(result: ReturnType<typeof setup>['columns'], id: string) {
   return result.all.value.find((column) => column.id === id)?.pinned
+}
+
+/** One column's resolved width, `undefined` for a flexible one. */
+function widthOf(result: ReturnType<typeof setup>['columns'], id: string) {
+  return result.all.value.find((column) => column.id === id)?.resolvedWidth
 }
 
 describe('useColumns pinning', () => {
@@ -263,10 +264,6 @@ describe('useColumns header band collapse', () => {
 })
 
 describe('useColumns flexible columns', () => {
-  function widthOf(result: ReturnType<typeof setup>['columns'], id: string) {
-    return result.all.value.find((column) => column.id === id)?.resolvedWidth
-  }
-
   it('gives a flex column no width of its own', () => {
     const { columns, dispose } = setup(
       personColumns.map((column) => (column.id === 'name' ? { ...column, flex: true } : column)),
@@ -341,10 +338,6 @@ describe('useColumns flexible columns', () => {
 })
 
 describe('useColumns measured widths', () => {
-  function widthOf(result: ReturnType<typeof setup>['columns'], id: string) {
-    return result.all.value.find((column) => column.id === id)?.resolvedWidth
-  }
-
   it('sizes an undeclared column to what was measured, clamped', () => {
     const { columns, dispose } = setup()
 
@@ -461,10 +454,6 @@ describe('useColumns width reset', () => {
     column.id === 'name' ? { ...column, width: 220 } : column,
   )
 
-  function widthOf(result: ReturnType<typeof setup>['columns'], id: string) {
-    return result.all.value.find((column) => column.id === id)?.resolvedWidth
-  }
-
   it('puts a resized column back to the width it declared', () => {
     const { columns, dispose } = setup(widthDefs)
 
@@ -517,44 +506,5 @@ describe('useColumns width reset', () => {
     columns.resetWidth('nonesuch')
     expect(widthOf(columns, 'name')).toBe(400)
     dispose()
-  })
-})
-
-describe('ColumnVisibilityMenu with a folded band', () => {
-  it('disables the last column on screen, not one that is only folded away', async () => {
-    const Host = defineComponent({
-      setup() {
-        const state = useTableState({ pageSize: 3 })
-        const source = useLocalDataSource<Person>(people, groupedPersonColumns, state.query, {
-          debounceMs: 0,
-        })
-        return () =>
-          h(DataTable as never, {
-            columns: groupedPersonColumns,
-            columnGroups: personColumnGroups,
-            source,
-            state,
-            // `identity` folds to `name`; `record` declares no `collapseTo`, so the fold falls back to
-            // its first member, `salary`. Hiding the record columns
-            // and `active` leaves `name` as the only column on screen.
-            initialLayout: { collapsedGroups: ['identity', 'record'], hidden: ['salary', 'hiredAt', 'active'] },
-          })
-      },
-    })
-    const wrapper = mount(Host, { attachTo: document.body })
-    const trigger = wrapper.findAll('button').find((button) => button.text().startsWith('Columns'))!
-    await trigger.trigger('click')
-    await nextTick()
-
-    const checkbox = (label: string) => {
-      const row = [...document.body.querySelectorAll('.vt-columns-row')].find(
-        (entry) => entry.querySelector('.vt-columns-label')!.textContent!.trim() === label,
-      )!
-      return row.querySelector<HTMLInputElement>('input[type="checkbox"]')!
-    }
-    expect(checkbox('Name').disabled).toBe(true)
-    // Visible but folded away: hiding it takes nothing off screen.
-    expect(checkbox('Department').disabled).toBe(false)
-    wrapper.unmount()
   })
 })

@@ -6,35 +6,13 @@ import {
   foldTargetFor,
 } from '../src/core/columnGroups'
 import type { ColumnGroupDef, HeaderRow, PinSide, ResolvedColumn } from '../src/core/types'
-import { groupedPersonColumns, personColumnGroups, type Person } from './fixtures'
-
-/**
- * A column as `useColumns().visible` would hand it over. Written out here
- * rather than run through `useColumns`, because these tests are about the
- * builder's arithmetic and nothing else — a header row is wrong or right for
- * the list it was given.
- */
-function resolved(
-  id: string,
-  group?: string,
-  extra: Partial<ResolvedColumn<Person>> = {},
-): ResolvedColumn<Person> {
-  return {
-    id,
-    header: id,
-    group,
-    visible: true,
-    collapsed: false,
-    order: 0,
-    resolvedWidth: 100,
-    pinned: false,
-    pinOffset: 0,
-    sortDirection: false,
-    sortIndex: 0,
-    hasFilter: false,
-    ...extra,
-  }
-}
+import {
+  groupedPersonColumns,
+  headerSlots,
+  personColumnGroups,
+  resolved,
+  type Person,
+} from './fixtures'
 
 /** Compact shape of a row, so an expectation reads like the header looks. */
 function shape(row: HeaderRow<Person>): string[] {
@@ -139,7 +117,7 @@ describe('foldTargetFor', () => {
 
 describe('buildHeaderRows', () => {
   it('returns a single flat row when no column declares a band', () => {
-    const rows = buildHeaderRows([resolved('name'), resolved('salary')])
+    const rows = buildHeaderRows([resolved<Person>('name'), resolved<Person>('salary')])
 
     expect(rows).toHaveLength(1)
     // The pre-band shape, which every existing spec and demo view still asserts
@@ -149,7 +127,7 @@ describe('buildHeaderRows', () => {
 
   it('spans a band over its columns and drops the leaves to the row below', () => {
     const rows = buildHeaderRows(
-      [resolved('name', 'identity'), resolved('department', 'identity'), resolved('active')],
+      [resolved<Person>('name', { group: 'identity' }), resolved<Person>('department', { group: 'identity' }), resolved<Person>('active')],
       personColumnGroups,
     )
 
@@ -161,7 +139,7 @@ describe('buildHeaderRows', () => {
   })
 
   it('builds a three-row header from a nested band', () => {
-    const columns = groupedPersonColumns.map((column) => resolved(column.id, column.group))
+    const columns = groupedPersonColumns.map((column) => resolved<Person>(column.id, { group: column.group }))
     const rows = buildHeaderRows(columns, personColumnGroups)
 
     expect(rows).toHaveLength(3)
@@ -174,7 +152,7 @@ describe('buildHeaderRows', () => {
 
   it('emits one cell per run when a reorder splits a band', () => {
     const rows = buildHeaderRows(
-      [resolved('name', 'identity'), resolved('active'), resolved('department', 'identity')],
+      [resolved<Person>('name', { group: 'identity' }), resolved<Person>('active'), resolved<Person>('department', { group: 'identity' })],
       personColumnGroups,
     )
 
@@ -186,7 +164,7 @@ describe('buildHeaderRows', () => {
 
   it('splits a band across the pin boundary', () => {
     const pinned = (id: string, side: PinSide | false, pinOffset = 0) =>
-      resolved(id, 'identity', { pinned: side, pinOffset })
+      resolved<Person>(id, { group: 'identity', pinned: side, pinOffset })
 
     const rows = buildHeaderRows(
       [pinned('name', 'left'), pinned('department', false), pinned('active', 'right')],
@@ -207,8 +185,8 @@ describe('buildHeaderRows', () => {
   it('takes a right-pinned band offset from its last member', () => {
     const rows = buildHeaderRows(
       [
-        resolved('hiredAt', 'identity', { pinned: 'right', pinOffset: 100 }),
-        resolved('active', 'identity', { pinned: 'right', pinOffset: 0 }),
+        resolved<Person>('hiredAt', { group: 'identity', pinned: 'right', pinOffset: 100 }),
+        resolved<Person>('active', { group: 'identity', pinned: 'right', pinOffset: 0 }),
       ],
       personColumnGroups,
     )
@@ -228,7 +206,7 @@ describe('buildHeaderRows', () => {
       { id: 'detail-r', header: 'Detail', parent: 'right' },
     ]
     const rows = buildHeaderRows(
-      [resolved('a', 'detail-l'), resolved('b', 'detail-r')],
+      [resolved<Person>('a', { group: 'detail-l' }), resolved<Person>('b', { group: 'detail-r' })],
       groups,
     )
 
@@ -239,7 +217,7 @@ describe('buildHeaderRows', () => {
   it('does not merge a nested band across a shallower column', () => {
     const groups: ColumnGroupDef[] = [{ id: 'outer' }, { id: 'inner', parent: 'outer' }] as ColumnGroupDef[]
     const rows = buildHeaderRows(
-      [resolved('a', 'inner'), resolved('x'), resolved('b', 'inner')],
+      [resolved<Person>('a', { group: 'inner' }), resolved<Person>('x'), resolved<Person>('b', { group: 'inner' })],
       groups,
     )
 
@@ -248,22 +226,33 @@ describe('buildHeaderRows', () => {
   })
 
   it('gives every row the same column count once spans are counted', () => {
-    const columns = groupedPersonColumns.map((column) => resolved(column.id, column.group))
+    const columns = groupedPersonColumns.map((column) => resolved<Person>(column.id, { group: column.group }))
     const rows = buildHeaderRows(columns, personColumnGroups)
 
-    // The invariant the whole grid rests on: read down any header row, adding
-    // each cell's colspan plus every span reaching into it from above, and you
-    // must arrive at the column count. A row that does not is a sheared table.
-    for (let level = 0; level < rows.length; level += 1) {
-      let width = 0
-      for (const row of rows.slice(0, level + 1)) {
-        for (const cell of row) {
-          const reaches = cell.kind === 'group' ? cell.depth === level : cell.depth + cell.rowspan > level
-          if (reaches) width += cell.kind === 'group' ? cell.colspan : 1
-        }
-      }
-      expect(width).toBe(columns.length)
+    // The invariant the whole grid rests on, checked the way a browser lays the
+    // table out: every cell takes the next free slot and `headerSlots` throws
+    // if two claim one. A width sum per row cannot see that, since an overlap
+    // here and a hole there add up to the right total.
+    const grid = headerSlots(
+      rows.map((row) =>
+        row.map((cell) =>
+          cell.kind === 'group'
+            ? { id: `group:${cell.group.id}`, colspan: cell.colspan, rowspan: 1 }
+            : { id: cell.column.id, colspan: 1, rowspan: cell.rowspan },
+        ),
+      ),
+    )
+
+    expect(grid).toHaveLength(rows.length)
+    for (const line of grid) {
+      // `Array.from` turns a hole into `undefined`, which `every` would skip.
+      expect(Array.from(line)).toHaveLength(columns.length)
+      expect(Array.from(line).every((slot) => slot !== undefined)).toBe(true)
     }
+    // Each column sits in its own slot, in the column list's order.
+    columns.forEach((column, index) => {
+      expect(grid.some((line) => line[index] === column.id)).toBe(true)
+    })
   })
 
   it('handles an empty column list', () => {
@@ -284,22 +273,22 @@ describe('columnBandEdges', () => {
     // the top, because `identity` and `record` are different bands entirely.
     expect(
       depths([
-        resolved('name', 'identity'),
-        resolved('department', 'identity'),
-        resolved('salary', 'money'),
-        resolved('hiredAt', 'record'),
+        resolved<Person>('name', { group: 'identity' }),
+        resolved<Person>('department', { group: 'identity' }),
+        resolved<Person>('salary', { group: 'money' }),
+        resolved<Person>('hiredAt', { group: 'record' }),
       ]),
     ).toEqual({ department: 0, salary: 1 })
   })
 
   it('scores an unbanded column against a band as an outermost boundary', () => {
-    expect(depths([resolved('name', 'identity'), resolved('active')])).toEqual({ name: 0 })
+    expect(depths([resolved<Person>('name', { group: 'identity' }), resolved<Person>('active')])).toEqual({ name: 0 })
   })
 
   it('treats a prefix relationship as a boundary at the shorter length', () => {
     // A column sitting directly under `record` is not inside record > money,
     // so the rule between them is real and belongs at depth 1.
-    expect(depths([resolved('salary', 'money'), resolved('hiredAt', 'record')])).toEqual({
+    expect(depths([resolved<Person>('salary', { group: 'money' }), resolved<Person>('hiredAt', { group: 'record' })])).toEqual({
       salary: 1,
     })
   })
@@ -308,14 +297,14 @@ describe('columnBandEdges', () => {
     // Its right-hand edge is the table's own frame — the same reasoning
     // `:not(:last-child)` uses for the body's column separators.
     const edges = columnBandEdges(
-      [resolved('name', 'identity'), resolved('hiredAt', 'record')],
+      [resolved<Person>('name', { group: 'identity' }), resolved<Person>('hiredAt', { group: 'record' })],
       personColumnGroups,
     )
     expect([...edges.keys()]).toEqual(['name'])
   })
 
   it('draws no rule inside a band split across the pin boundary', () => {
-    const pinned = (id: string, side: PinSide | false) => resolved(id, 'identity', { pinned: side })
+    const pinned = (id: string, side: PinSide | false) => resolved<Person>(id, { group: 'identity', pinned: side })
 
     // Three runs on screen, one band. The two that ended up adjacent share a
     // path and get nothing between them; the boundary is where the band stops.
@@ -323,7 +312,7 @@ describe('columnBandEdges', () => {
       depths([
         pinned('name', 'left'),
         pinned('department', false),
-        resolved('hiredAt', 'record'),
+        resolved<Person>('hiredAt', { group: 'record' }),
         pinned('active', 'right'),
       ]),
     ).toEqual({ department: 0, hiredAt: 0 })
@@ -335,7 +324,7 @@ describe('columnBandEdges', () => {
       { id: 'record' },
     ]
     const edges = columnBandEdges(
-      [resolved('name', 'identity'), resolved('hiredAt', 'record'), resolved('active')],
+      [resolved<Person>('name', { group: 'identity' }), resolved<Person>('hiredAt', { group: 'record' }), resolved<Person>('active')],
       groups,
     )
 
@@ -351,16 +340,16 @@ describe('columnBandEdges', () => {
     // An unbanded column with a band beginning to its right: no band stops at
     // the boundary, so the one that begins owns it and the rule still has
     // somewhere to read a colour from.
-    const edges = columnBandEdges([resolved('active'), resolved('hiredAt', 'record')], groups)
+    const edges = columnBandEdges([resolved<Person>('active'), resolved<Person>('hiredAt', { group: 'record' })], groups)
     expect(edges.get('active')).toEqual({ depth: 0, color: 'teal' })
   })
 
   it('finds nothing at all when no column claims a band', () => {
-    expect(columnBandEdges([resolved('name'), resolved('active')], personColumnGroups).size).toBe(0)
+    expect(columnBandEdges([resolved<Person>('name'), resolved<Person>('active')], personColumnGroups).size).toBe(0)
   })
 
   it('has nothing to say about a single column', () => {
-    expect(columnBandEdges([resolved('name', 'identity')], personColumnGroups).size).toBe(0)
+    expect(columnBandEdges([resolved<Person>('name', { group: 'identity' })], personColumnGroups).size).toBe(0)
   })
 
   it('separates two bands that share an id under different parents', () => {
@@ -372,6 +361,6 @@ describe('columnBandEdges', () => {
       { id: 'detailA', header: 'Detail', parent: 'left' },
       { id: 'detailB', header: 'Detail', parent: 'right' },
     ]
-    expect(depths([resolved('a', 'detailA'), resolved('b', 'detailB')], groups)).toEqual({ a: 0 })
+    expect(depths([resolved<Person>('a', { group: 'detailA' }), resolved<Person>('b', { group: 'detailB' })], groups)).toEqual({ a: 0 })
   })
 })

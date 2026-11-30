@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { h } from 'vue'
 import TableDetailRow from '../src/components/primitives/TableDetailRow.vue'
-import type { ResolvedColumn } from '../src/core/types'
+import { resolved } from './fixtures'
 
 /*
  * A plain record rather than a `Person`: the primitive is generic over
@@ -11,26 +11,10 @@ import type { ResolvedColumn } from '../src/core/types'
  */
 const row: Record<string, unknown> = { id: 1, name: 'Ada Lovelace' }
 
-function resolved(id: string): ResolvedColumn<Record<string, unknown>> {
-  return {
-    id,
-    header: id,
-    visible: true,
-    collapsed: false,
-    order: 0,
-    resolvedWidth: undefined,
-    pinned: false,
-    pinOffset: 0,
-    sortDirection: false,
-    sortIndex: 0,
-    hasFilter: false,
-  }
-}
-
 describe('TableDetailRow', () => {
   it('renders standalone, with no table context above it', () => {
     const wrapper = mount(TableDetailRow, {
-      props: { row, columns: [resolved('name'), resolved('salary')] },
+      props: { row, columns: [resolved('name', { resolvedWidth: undefined }), resolved('salary', { resolvedWidth: undefined })] },
       slots: { default: () => h('p', 'two children') },
     })
 
@@ -47,7 +31,7 @@ describe('TableDetailRow', () => {
     const wrapper = mount(TableDetailRow, {
       props: {
         row,
-        columns: [resolved('name'), resolved('salary')],
+        columns: [resolved('name', { resolvedWidth: undefined }), resolved('salary', { resolvedWidth: undefined })],
         leading: 1,
         trailingCells: 1,
       },

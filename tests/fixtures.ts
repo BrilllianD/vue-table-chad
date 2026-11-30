@@ -1,4 +1,9 @@
-import type { ColumnDef, ColumnGroupDef } from '../src/core/types'
+import { mount, type VueWrapper } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
+import DataTable from '../src/components/preset/DataTable.vue'
+import { useLocalDataSource } from '../src/core/useLocalDataSource'
+import { useTableState } from '../src/core/useTableState'
+import type { ColumnDef, ColumnGroupDef, ResolvedColumn } from '../src/core/types'
 
 export interface Person {
   id: number
@@ -66,3 +71,140 @@ export const groupedPersonColumns: ColumnDef<Person>[] = personColumns.map((colu
   if (column.id === 'hiredAt') return { ...column, group: 'record' }
   return column
 })
+
+/**
+ * A column as `useColumns().visible` would hand it over, written out so a spec
+ * about one primitive does not run the whole column pipeline. One copy: a new
+ * required `ResolvedColumn` field is added here and nowhere else. `extra` is
+ * spread last, so a spec overrides a field (`resolvedWidth: undefined` for a
+ * flexible column) rather than writing the literal again.
+ */
+export function resolved<TRow = Record<string, unknown>>(
+  id: string,
+  extra: Partial<ResolvedColumn<TRow>> = {},
+): ResolvedColumn<TRow> {
+  return {
+    id,
+    header: id,
+    visible: true,
+    collapsed: false,
+    order: 0,
+    resolvedWidth: 100,
+    pinned: false,
+    pinOffset: 0,
+    sortDirection: false,
+    sortIndex: 0,
+    hasFilter: false,
+    ...extra,
+  }
+}
+
+export interface MountDataTableOptions {
+  /** Defaults to `personColumns`; passed to both the source and the table. */
+  columns?: ColumnDef<Person>[]
+  /** Defaults to 3, the page size both copies used. */
+  pageSize?: number
+  /** Forwarded to `useLocalDataSource` only when set. */
+  debounceMs?: number
+}
+
+/**
+ * The preset over `people`, attached to the document so focus and layout-free
+ * geometry behave. Extra `props` go straight to `DataTable`. `debounceMs` is
+ * forwarded only when given, so the default stays the library's own.
+ */
+export function mountDataTable(
+  props: Record<string, unknown> = {},
+  options: MountDataTableOptions = {},
+): VueWrapper {
+  const { columns = personColumns, pageSize = 3, debounceMs } = options
+  const Host = defineComponent({
+    setup() {
+      const state = useTableState({ pageSize })
+      const source = useLocalDataSource<Person>(
+        people,
+        columns,
+        state.query,
+        debounceMs === undefined ? undefined : { debounceMs },
+      )
+      return () => h(DataTable as never, { columns, source, state, ...props })
+    },
+  })
+  return mount(Host, { attachTo: document.body })
+}
+
+/** The header cells' column ids in DOM order, so a reorder is one `toEqual`. */
+export function headerIds(wrapper: VueWrapper): (string | undefined)[] {
+  return wrapper.findAll('thead th[data-column]').map((th) => th.attributes('data-column'))
+}
+
+/**
+ * A promise settled from outside, for holding a request open while the test
+ * does something else. Rejection handling is left to the caller on purpose: a
+ * rejected `promise` nobody awaits should surface as unhandled.
+ */
+export function deferred<T>(): {
+  promise: Promise<T>
+  resolve: (value: T) => void
+  reject: (reason?: unknown) => void
+} {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+/**
+ * A `copy` or `paste` carrying a clipboard, ready to dispatch onto a cell.
+ *
+ * Built by hand rather than triggered: jsdom's `ClipboardEvent` has a
+ * `clipboardData` of `null`, and the payload is the whole point. The returned
+ * event doubles as the record of whether the default was suppressed; `store`
+ * is the raw clipboard and `read` its plain-text entry.
+ */
+export function clipboardEvent(
+  type: 'copy' | 'paste',
+  text = '',
+): { event: Event; store: Map<string, string>; read: () => string } {
+  const store = new Map<string, string>([['text/plain', text]])
+  const event = new Event(type, { bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'clipboardData', {
+    value: {
+      getData: (format: string) => store.get(format) ?? '',
+      setData: (format: string, value: string) => store.set(format, value),
+    },
+  })
+  return { event, store, read: () => store.get('text/plain') ?? '' }
+}
+
+/**
+ * Lays header cells out the way an HTML table does and returns the slot grid:
+ * row by row, each cell takes the next free slot and fills `colspan` by
+ * `rowspan` of them with its id. Throws on an overlap, which is exactly the
+ * bug a width sum per row cannot see: two spans claiming one slot and a hole
+ * elsewhere add up to the right total.
+ */
+export function headerSlots(
+  rows: { id: string; colspan: number; rowspan: number }[][],
+): string[][] {
+  const grid: string[][] = []
+  rows.forEach((cells, r) => {
+    grid[r] ??= []
+    let x = 0
+    for (const cell of cells) {
+      while (grid[r]![x] !== undefined) x += 1
+      for (let dy = 0; dy < cell.rowspan; dy += 1) {
+        const line = (grid[r + dy] ??= [])
+        for (let dx = 0; dx < cell.colspan; dx += 1) {
+          if (line[x + dx] !== undefined) throw new Error(`overlap at row ${r + dy}, slot ${x + dx}`)
+          line[x + dx] = cell.id
+        }
+      }
+      x += cell.colspan
+    }
+  })
+  return grid
+}

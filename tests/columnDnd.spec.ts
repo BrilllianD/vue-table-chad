@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, effectScope, h, nextTick } from 'vue'
 import { useColumns } from '../src/core/useColumns'
 import { useColumnDnd, type DropSide } from '../src/core/useColumnDnd'
 import DataTable from '../src/components/preset/DataTable.vue'
 import { useLocalDataSource } from '../src/core/useLocalDataSource'
 import { useTableState } from '../src/core/useTableState'
-import { people, personColumns, type Person } from './fixtures'
+import { headerIds, mountDataTable, people, personColumns, type Person } from './fixtures'
 
 /* ------------------------------------------------------------------ order */
 
@@ -213,21 +213,7 @@ describe('useColumnDnd', () => {
 
 /* ------------------------------------------------------------ integration */
 
-function mountTable(props: Record<string, unknown> = {}) {
-  const Host = defineComponent({
-    setup() {
-      const state = useTableState({ pageSize: 3 })
-      const source = useLocalDataSource<Person>(people, personColumns, state.query)
-      return () => h(DataTable as never, { columns: personColumns, source, state, ...props })
-    },
-  })
-  return mount(Host, { attachTo: document.body })
-}
-
-const headerIds = (wrapper: ReturnType<typeof mountTable>) =>
-  wrapper.findAll('thead th[data-column]').map((th) => th.attributes('data-column'))
-
-function headerFor(wrapper: ReturnType<typeof mountTable>, columnId: string) {
+function headerFor(wrapper: VueWrapper, columnId: string) {
   const th = wrapper.findAll('thead th').find((cell) => cell.attributes('data-column') === columnId)!
   // happy-dom has no layout, so the drop-side maths needs a box to work from.
   const index = headerIds(wrapper).indexOf(columnId)
@@ -238,7 +224,7 @@ function headerFor(wrapper: ReturnType<typeof mountTable>, columnId: string) {
 
 /** Full press → move → hover → release, the way a real drag arrives. */
 async function drag(
-  wrapper: ReturnType<typeof mountTable>,
+  wrapper: VueWrapper,
   fromId: string,
   toId: string,
   side: DropSide,
@@ -257,7 +243,7 @@ async function drag(
 
 describe('DataTable column drag-and-drop', () => {
   it('reorders the header and the body cells together', async () => {
-    const wrapper = mountTable()
+    const wrapper = mountDataTable()
     expect(headerIds(wrapper)).toEqual(['name', 'department', 'salary', 'hiredAt', 'active'])
 
     await drag(wrapper, 'name', 'salary', 'after')
@@ -277,7 +263,7 @@ describe('DataTable column drag-and-drop', () => {
 
   it('reports the new order', async () => {
     const onOrder = vi.fn()
-    const wrapper = mountTable({ 'onUpdate:columnOrder': onOrder })
+    const wrapper = mountDataTable({ 'onUpdate:columnOrder': onOrder })
     await drag(wrapper, 'active', 'name', 'before')
 
     expect(onOrder).toHaveBeenLastCalledWith(['active', 'name', 'department', 'salary', 'hiredAt'])
@@ -285,7 +271,7 @@ describe('DataTable column drag-and-drop', () => {
   })
 
   it('marks the dragged column and paints a drop indicator while dragging', async () => {
-    const wrapper = mountTable()
+    const wrapper = mountDataTable()
     const from = headerFor(wrapper, 'name')
     const to = headerFor(wrapper, 'hiredAt')
 
@@ -305,7 +291,7 @@ describe('DataTable column drag-and-drop', () => {
   })
 
   it('does not sort the column the drag started on', async () => {
-    const wrapper = mountTable()
+    const wrapper = mountDataTable()
     await drag(wrapper, 'name', 'salary', 'after')
 
     // A real browser fires `click` on the common ancestor after the release.
@@ -317,7 +303,7 @@ describe('DataTable column drag-and-drop', () => {
   })
 
   it('adopts the pin side of the column it lands on', async () => {
-    const wrapper = mountTable({ initialLayout: { pinned: { name: 'left' } } })
+    const wrapper = mountDataTable({ initialLayout: { pinned: { name: 'left' } } })
     await drag(wrapper, 'salary', 'name', 'after')
 
     expect(headerFor(wrapper, 'salary').attributes('data-pinned')).toBe('left')
@@ -326,7 +312,7 @@ describe('DataTable column drag-and-drop', () => {
   })
 
   it('leaves headers undraggable when reordering is off', async () => {
-    const wrapper = mountTable({ reorderable: false })
+    const wrapper = mountDataTable({ reorderable: false })
     expect(headerFor(wrapper, 'name').attributes('data-reorderable')).toBeUndefined()
 
     await drag(wrapper, 'name', 'salary', 'after')
@@ -335,7 +321,7 @@ describe('DataTable column drag-and-drop', () => {
   })
 
   it('moves a column with Alt+Arrow for keyboard users', async () => {
-    const wrapper = mountTable()
+    const wrapper = mountDataTable()
     await headerFor(wrapper, 'name').trigger('keydown', { key: 'ArrowRight', altKey: true })
 
     expect(headerIds(wrapper)).toEqual(['department', 'name', 'salary', 'hiredAt', 'active'])
@@ -344,7 +330,7 @@ describe('DataTable column drag-and-drop', () => {
 
   it('stops a keyboard move at the pin boundary rather than pinning the column', async () => {
     const onOrder = vi.fn()
-    const wrapper = mountTable({
+    const wrapper = mountDataTable({
       initialLayout: { pinned: { name: 'left' } },
       'onUpdate:columnOrder': onOrder,
     })
@@ -360,7 +346,7 @@ describe('DataTable column drag-and-drop', () => {
     wrapper.unmount()
 
     // The guard is the boundary, not the pinned group: inside one it still moves.
-    const both = mountTable({ initialLayout: { pinned: { name: 'left', salary: 'left' } } })
+    const both = mountDataTable({ initialLayout: { pinned: { name: 'left', salary: 'left' } } })
     expect(headerIds(both).slice(0, 2)).toEqual(['name', 'salary'])
     await headerFor(both, 'name').trigger('keydown', { key: 'ArrowRight', altKey: true })
     expect(headerIds(both).slice(0, 2)).toEqual(['salary', 'name'])
@@ -369,7 +355,7 @@ describe('DataTable column drag-and-drop', () => {
 
   it('puts aria-sort on a sortable header only', async () => {
     const columns = personColumns.map((c) => (c.id === 'name' ? { ...c, sortable: false } : c))
-    const wrapper = mountTable({ columns })
+    const wrapper = mountDataTable({ columns })
     expect(headerFor(wrapper, 'name').attributes('aria-sort')).toBeUndefined()
     expect(headerFor(wrapper, 'salary').attributes('aria-sort')).toBe('none')
     wrapper.unmount()
@@ -379,7 +365,7 @@ describe('DataTable column drag-and-drop', () => {
     const columns = personColumns.map((c) =>
       c.id === 'name' ? { ...c, sortable: false, filterable: false } : c,
     )
-    const wrapper = mountTable({ columns })
+    const wrapper = mountDataTable({ columns })
     const th = headerFor(wrapper, 'name')
     expect(th.attributes('tabindex')).toBe('0')
     expect(headerFor(wrapper, 'salary').attributes('tabindex')).toBeUndefined()
@@ -409,7 +395,7 @@ describe('DataTable column drag-and-drop', () => {
   })
 
   it('ignores a keydown that something already handled', async () => {
-    const wrapper = mountTable()
+    const wrapper = mountDataTable()
     const th = headerFor(wrapper, 'name')
     const event = new KeyboardEvent('keydown', {
       key: 'ArrowRight',
@@ -426,7 +412,7 @@ describe('DataTable column drag-and-drop', () => {
   })
 
   it('leaves Alt+Arrow typed into a field inside a header alone', async () => {
-    const wrapper = mountTable()
+    const wrapper = mountDataTable()
     const th = headerFor(wrapper, 'name')
     const input = document.createElement('input')
     th.element.appendChild(input)

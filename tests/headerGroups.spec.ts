@@ -11,13 +11,14 @@ import type {
   ColumnGroupDef,
   HeaderGroupCell,
   HeaderRow,
-  ResolvedColumn,
 } from '../src/core/types'
 import {
   groupedPersonColumns,
+  headerSlots,
   people,
   personColumnGroups,
   personColumns,
+  resolved,
   type Person,
 } from './fixtures'
 
@@ -29,23 +30,6 @@ import {
  */
 type Row = Record<string, unknown>
 
-function resolved(id: string, group?: string): ResolvedColumn<Row> {
-  return {
-    id,
-    header: id,
-    group,
-    visible: true,
-    collapsed: false,
-    order: 0,
-    resolvedWidth: 100,
-    pinned: false,
-    pinOffset: 0,
-    sortDirection: false,
-    sortIndex: 0,
-    hasFilter: false,
-  }
-}
-
 /** Narrows one cell of a built header to a band, or fails the test loudly. */
 function groupCell(rows: HeaderRow<Row>[], level: number, index = 0): HeaderGroupCell<Row> {
   const cell = rows[level]?.[index]
@@ -55,7 +39,7 @@ function groupCell(rows: HeaderRow<Row>[], level: number, index = 0): HeaderGrou
 
 /** The first band cell of a header built from the banded fixtures. */
 function bandCell(): HeaderGroupCell<Row> {
-  const columns = groupedPersonColumns.map((column) => resolved(column.id, column.group))
+  const columns = groupedPersonColumns.map((column) => resolved(column.id, { group: column.group }))
   return groupCell(buildHeaderRows(columns, personColumnGroups), 0)
 }
 
@@ -76,7 +60,7 @@ describe('TableHeaderGroupCell as a primitive', () => {
   })
 
   it('labels an undeclared band with its own id', () => {
-    const cell = groupCell(buildHeaderRows([resolved('a', 'mystery')]), 0)
+    const cell = groupCell(buildHeaderRows([resolved('a', { group: 'mystery' })]), 0)
     const wrapper = mount(TableHeaderGroupCell, { props: { cell, collapsed: false } })
 
     expect(wrapper.find('th').text()).toContain('mystery')
@@ -149,9 +133,9 @@ describe('TableHeaderGroupCell as a primitive', () => {
   })
 
   it('offers a toggle to a band the pin boundary split into one-column cells', () => {
-    const left = resolved('name', 'identity')
+    const left = resolved('name', { group: 'identity' })
     left.pinned = 'left'
-    const cell = groupCell(buildHeaderRows([left, resolved('email', 'identity')], personColumnGroups), 0)
+    const cell = groupCell(buildHeaderRows([left, resolved('email', { group: 'identity' })], personColumnGroups), 0)
 
     expect(cell.colspan).toBe(1)
     expect(cell.totalColumns).toBe(2)
@@ -164,7 +148,7 @@ describe('TableHeaderGroupCell as a primitive', () => {
   })
 
   it('offers no toggle for an open band covering one column', () => {
-    const cell = groupCell(buildHeaderRows([resolved('salary', 'money')], personColumnGroups), 1)
+    const cell = groupCell(buildHeaderRows([resolved('salary', { group: 'money' })], personColumnGroups), 1)
     const wrapper = mount(TableHeaderGroupCell, { props: { cell, collapsed: false } })
 
     // Folding it could hide nothing — every column it covers would have to
@@ -174,7 +158,7 @@ describe('TableHeaderGroupCell as a primitive', () => {
   })
 
   it('keeps the toggle on a band already folded down to one column', () => {
-    const cell = groupCell(buildHeaderRows([resolved('salary', 'money')], personColumnGroups), 1)
+    const cell = groupCell(buildHeaderRows([resolved('salary', { group: 'money' })], personColumnGroups), 1)
     const wrapper = mount(TableHeaderGroupCell, { props: { cell, collapsed: true } })
 
     // Otherwise there would be no way back out of the fold.
@@ -297,17 +281,37 @@ describe('DataTable with header bands', () => {
       expect(span).toBe(width)
     }
 
-    // Header rows are counted together, since a rowspan reaches down into the
-    // rows beneath it and only the total has to come out square.
-    const rows = wrapper.findAll('thead tr')
-    let cellArea = 0
-    for (const row of rows) {
-      for (const cell of row.findAll('th')) {
-        cellArea +=
-          Number(cell.attributes('colspan') ?? 1) * Number(cell.attributes('rowspan') ?? 1)
-      }
+    // Header cells laid out the way a browser does: a throw here is two spans
+    // claiming one slot, which a total area cannot see. The expected column
+    // order is the first body row's, and every column must sit in its slot;
+    // a body cell with no `data-column` is a selection or actions cell, which
+    // the header places under a class of its own.
+    const grid = headerSlots(
+      wrapper.findAll('thead tr').map((row) =>
+        row.findAll('th').map((cell) => ({
+          // The selection and actions cells carry neither attribute.
+          id:
+            cell.attributes('data-column') ??
+            (cell.attributes('data-column-group')
+              ? `group:${cell.attributes('data-column-group')}`
+              : (cell.attributes('class') ?? 'other')),
+          colspan: Number(cell.attributes('colspan') ?? 1),
+          rowspan: Number(cell.attributes('rowspan') ?? 1),
+        })),
+      ),
+    )
+    const order = wrapper
+      .findAll('tbody tr')[0]!
+      .findAll('td')
+      .map((td) => td.attributes('data-column'))
+    expect(order).toHaveLength(width)
+    for (const line of grid) {
+      expect(Array.from(line)).toHaveLength(width)
+      expect(Array.from(line).every((slot) => slot !== undefined)).toBe(true)
     }
-    expect(cellArea).toBe(width * rows.length)
+    order.forEach((columnId, index) => {
+      if (columnId !== undefined) expect(grid.some((line) => line[index] === columnId)).toBe(true)
+    })
   }
 
   it('renders one row per band level', () => {

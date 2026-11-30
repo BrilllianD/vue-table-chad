@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import StaticSelect from '../src/components/primitives/StaticSelect.vue'
@@ -66,28 +66,71 @@ describe('StaticSelect', () => {
     wrapper.unmount()
   })
 
-  it('walks the list by typing, accumulating while the characters keep coming', async () => {
-    const wrapper = select({ options: ['Sales', 'Support', 'Research'] })
-    await open(wrapper)
+  describe('typeahead', () => {
+    // Only `Date` is faked, after the panel is open: `vi.waitFor` in `open`
+    // polls on real timers, and the 700 ms window reads `Date.now()` alone.
+    // The fake starts at the real time rather than a fixed date, and only ever
+    // moves forward: Vue drops a listener's event whose `Date.now()` stamp is
+    // older than the moment the listener was attached.
+    function fakeClock(): void {
+      vi.useFakeTimers({ toFake: ['Date'] })
+    }
 
-    await wrapper.find('.vt-select-trigger').trigger('keydown', { key: 's' })
-    expect(activeOption()).toBe('Sales')
-    // The second character extends the prefix rather than restarting it, which
-    // is the only way to reach the second of two options sharing a letter.
-    await wrapper.find('.vt-select-trigger').trigger('keydown', { key: 'u' })
-    expect(activeOption()).toBe('Support')
-    wrapper.unmount()
-  })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
 
-  it('leaves a character that names nothing to whatever is above', async () => {
-    const wrapper = select()
-    await open(wrapper)
-    const event = { key: 'z' }
-    await wrapper.find('.vt-select-trigger').trigger('keydown', event)
-    // Nothing matched, so nothing moved — and the key was not swallowed on the
-    // way, which is what lets an editor above still read it.
-    expect(activeOption()).toBeUndefined()
-    wrapper.unmount()
+    it('walks the list by typing, accumulating while the characters keep coming', async () => {
+      const wrapper = select({ options: ['Sales', 'Support', 'Research'] })
+      await open(wrapper)
+      fakeClock()
+
+      await wrapper.find('.vt-select-trigger').trigger('keydown', { key: 's' })
+      expect(activeOption()).toBe('Sales')
+      // The second character extends the prefix rather than restarting it, which
+      // is the only way to reach the second of two options sharing a letter.
+      await wrapper.find('.vt-select-trigger').trigger('keydown', { key: 'u' })
+      expect(activeOption()).toBe('Support')
+      wrapper.unmount()
+    })
+
+    it('starts a new word after a pause', async () => {
+      const wrapper = select({ options: ['Sales', 'Support', 'Research'] })
+      await open(wrapper)
+      fakeClock()
+
+      await wrapper.find('.vt-select-trigger').trigger('keydown', { key: 's' })
+      expect(activeOption()).toBe('Sales')
+      // Past the 700 ms window, `r` is a word of its own. Accumulated it would
+      // be `sr`, which matches nothing and would leave `Sales` active.
+      vi.setSystemTime(Date.now() + 800)
+      await wrapper.find('.vt-select-trigger').trigger('keydown', { key: 'r' })
+      expect(activeOption()).toBe('Research')
+      wrapper.unmount()
+    })
+
+    it('leaves a character that names nothing to whatever is above', async () => {
+      const wrapper = select()
+      await open(wrapper)
+      const seen: KeyboardEvent[] = []
+      const listener = (event: Event) => seen.push(event as KeyboardEvent)
+      document.body.addEventListener('keydown', listener)
+      try {
+        const event = new KeyboardEvent('keydown', { key: 'z', bubbles: true, cancelable: true })
+        wrapper.find('.vt-select-trigger').element.dispatchEvent(event)
+        await nextTick()
+        // Nothing matched, so nothing moved...
+        expect(activeOption()).toBeUndefined()
+        // ...and the key was not swallowed on the way, which is what lets an
+        // editor above still read it.
+        expect(event.defaultPrevented).toBe(false)
+        expect(event.cancelBubble).toBe(false)
+        expect(seen).toEqual([event])
+      } finally {
+        document.body.removeEventListener('keydown', listener)
+      }
+      wrapper.unmount()
+    })
   })
 
   it('reports the option that was picked, by value and whole', async () => {
