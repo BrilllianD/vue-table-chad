@@ -231,7 +231,9 @@ purpose; publishing itself stays on GitHub and ungated.
   5000. Foreground the tab; it refuses to measure a hidden one. When the *number* is the point rather
   than the behaviour, run `pnpm build:demo` served from `demo/dist` instead.
 - Walk every demo view. **Composed** and **Core only** exercise the primitives and pure functions
-  directly and are the best canaries for a render-layer change.
+  directly and are the best canaries for a render-layer change. `tests/demoViews.spec.ts` already
+  mounts every tab under fake timers and fails on a warning, an error or a leaked timer; the walk
+  covers what happy-dom cannot render — layout, scrolling, drag, focus.
 - `pnpm build` and `pnpm build:docs` clean.
 
 **Before a release** — see [`RELEASING.md`](RELEASING.md).
