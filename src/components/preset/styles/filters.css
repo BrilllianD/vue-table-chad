@@ -155,6 +155,12 @@
 .vt-condition-op-first { border: 0; background: none; color: var(--vtc-text-muted); }
 .vt-condition-operator { flex: 1 1 100%; }
 .vt-condition-value { flex: 1 1 84px; }
+/* Apply refuses the empty bound of a one-sided "between"; this says which input is the reason.
+   box-shadow, not outline: the input keeps its focus outline while the user types into it. */
+.vt-condition-value[aria-invalid='true'] {
+  border-color: var(--vtc-danger);
+  box-shadow: inset 0 0 0 var(--vtc-stroke-1) var(--vtc-danger);
+}
 
 /* ------------------------------------------------------------------- chips */
 

@@ -413,4 +413,19 @@ describe('preset stylesheet', () => {
       'a partition assigns a public --vtc- token; compute into a --_vtc- slot instead, so the token stays the consumer\'s to set',
     ).toEqual([])
   })
+
+  it('marks an invalid condition bound with an existing token', () => {
+    const all = rules()
+    const hits = all.filter(
+      (r) => r.file === 'filters.css' && r.selector === ".vt-condition-value[aria-invalid='true']",
+    )
+    expect(hits, 'filters.css needs exactly one invalid-bound rule').toHaveLength(1)
+
+    const declared = new Set(
+      all.filter((r) => r.file === 'scales.css' || r.file === 'tokens.css').flatMap((r) => declaredProperties(r.body)),
+    )
+    const read = [...hits[0]!.body.matchAll(/var\((--vtc-[\w-]+)/g)].map((m) => m[1]!)
+    expect(read).toContain('--vtc-danger')
+    expect(read.filter((n) => !declared.has(n))).toEqual([])
+  })
 })
