@@ -184,10 +184,14 @@ Thirty ready-made palettes — Dracula, Nord, Catppuccin, Gruvbox and the rest �
 stylesheets and need none of the above: see [Theme presets](themes.md). What follows is for a
 palette of your own.
 
-A dark palette of your own sets `color-scheme: dark` beside its colours on the same selector, since
-`defineTheme` emits custom properties only and native controls read the scheme, not the tokens.
+Any palette of your own, light included, states its `color-scheme` (`light` or `dark`) beside its
+colours on the same selector, since `defineTheme` emits custom properties only and native controls
+read the scheme, not the tokens. Left unstated under a dark OS, a light palette gets `dark` from
+`tokens.css`.
 
-Set the attribute on the table itself; an ancestor is not read. Expressing "dark unless something
+## Scoping the dark theme
+
+Set the `theme` attribute on the table itself; an ancestor is not read. Expressing "dark unless something
 above said light" needs a descendant selector carrying both palettes, which is more CSS than the
 prop costs — and the prop is what covers the teleported case anyway.
 

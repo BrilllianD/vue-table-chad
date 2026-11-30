@@ -127,6 +127,10 @@ describe('theme presets', () => {
     for (const preset of presets()) {
       const bg = preset.declarations.get('--vtc-bg')!
       const text = preset.declarations.get('--vtc-text')!
+      // luminance() reads hex only; a named colour or rgb() would give NaN and a wrong verdict.
+      for (const [token, value] of [['--vtc-bg', bg], ['--vtc-text', text]] as const) {
+        expect(value, `${preset.name}: ${token} must be a hex colour for the scheme check`).toMatch(/^#[0-9a-f]{3,8}$/i)
+      }
       const expected = luminance(bg) < luminance(text) ? 'dark' : 'light'
       if (preset.scheme !== expected) {
         offenders.push(`${preset.name}: color-scheme is ${preset.scheme ?? 'unset'}, its surface is ${expected}`)
