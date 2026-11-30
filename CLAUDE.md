@@ -190,6 +190,11 @@ theme and column-width decisions live in `src/components/preset/CLAUDE.md`, the 
   values, `styles/tokens.css` the roles built out of them, a leading underscore means machinery.
   `src/core/theme.ts` is the same list in TypeScript, checked against both partitions by
   `tests/theme.spec.ts`.
+- **A keyboard column move stays inside its pin group.** `Alt` + `←`/`→` on a header stops at the
+  pin boundary and never pins or unpins: pinning is an explicit menu action, and a key press has no
+  drop target to show the change on. A pointer drop is the deliberate exception — landing on a
+  pinned column adopts its side, because otherwise the reorder would be invisible
+  (`applyColumnMove` in `src/core/useTable.ts`; the keyboard guard is `moveColumnBy` beside it).
 
 ## What not to relearn
 
