@@ -115,6 +115,16 @@ describe('StaticSelect', () => {
     wrapper.unmount()
   })
 
+  it('labels a value that differs in type from the option it matches', () => {
+    const wrapper = select({
+      options: [1, 2, 3],
+      optionLabel: (value: number) => ['', 'Low', 'Medium', 'High'][value] ?? '',
+      value: '3',
+    })
+    expect(wrapper.find('.vt-select-trigger').text()).toBe('High')
+    wrapper.unmount()
+  })
+
   it('hands `openOnFocus` down, so a cell editor can open it with its list down', async () => {
     const wrapper = select({ autofocus: true, openOnFocus: false })
     await nextTick()

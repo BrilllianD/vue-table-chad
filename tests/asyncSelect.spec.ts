@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import AsyncSelect from '../src/components/primitives/AsyncSelect.vue'
 import { useAsyncOptions } from '../src/core/useAsyncOptions'
 import type { AsyncOptionFetcher, AsyncOptionSource } from '../src/core/types'
@@ -206,11 +206,12 @@ describe('AsyncSelect', () => {
       await open(wrapper)
       await vi.waitFor(() => expect(optionsOf()).toContain('Anna'))
 
+      // The first step lands on the blank row, which is part of the walk.
       const box = panel() as HTMLElement
-      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
-      await nextTick()
-      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-      await nextTick()
+      for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) {
+        box.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+        await nextTick()
+      }
 
       expect(wrapper.emitted('update:value')?.[0]).toEqual([0])
       wrapper.unmount()
@@ -338,6 +339,114 @@ describe('AsyncSelect', () => {
       elsewhere.remove()
       wrapper.unmount()
       dispose()
+    })
+  })
+
+  describe('reopening, the blank choice and the highlight', () => {
+    const key = (name: string) =>
+      (panel() as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }))
+    const activeLabel = () =>
+      document.querySelector('.vt-select-option[data-active]')?.textContent?.trim()
+
+    function fixed(disabled: number[], extra: Record<string, unknown> = {}) {
+      const names = ['Anna', 'Boris', 'Clara']
+      const fetcher: AsyncOptionFetcher = async () => ({
+        options: names.map((label, index) => ({ value: index, label, disabled: disabled.includes(index) })),
+        total: names.length,
+      })
+      const scope = effectScope()
+      const made = scope.run(() => useAsyncOptions(fetcher, { debounceMs: 5, ...extra }))!
+      const wrapper = mount(AsyncSelect, {
+        props: { source: made, required: true },
+        attachTo: document.body,
+      })
+      return { wrapper, dispose: () => scope.stop() }
+    }
+
+    it('does not fetch another portion when the panel is reopened', async () => {
+      const { wrapper, calls, dispose } = select()
+      await open(wrapper)
+      await vi.waitFor(() => expect(calls).toEqual([0]))
+      await wrapper.find('.vt-select-trigger').trigger('click')
+      await nextTick()
+      await open(wrapper)
+      await flushPromises()
+      expect(calls).toEqual([0])
+      wrapper.unmount()
+      dispose()
+    })
+
+    it('clears the search term when the panel closes', async () => {
+      const { wrapper, dispose } = select({ searchable: true })
+      await open(wrapper)
+      const box = document.querySelector('.vt-select-search') as HTMLInputElement
+      box.value = 'an'
+      box.dispatchEvent(new Event('input'))
+      await nextTick()
+      key('Escape')
+      await nextTick()
+      await open(wrapper)
+      expect((document.querySelector('.vt-select-search') as HTMLInputElement).value).toBe('')
+      wrapper.unmount()
+      dispose()
+    })
+
+    it('reaches the blank choice with Home and chooses null with Enter', async () => {
+      const { wrapper, dispose } = select({ value: 1 })
+      await open(wrapper)
+      await vi.waitFor(() => expect(optionsOf()).toContain('Anna'))
+      key('Home')
+      await nextTick()
+      key('Enter')
+      await nextTick()
+      expect(wrapper.emitted('update:value')?.[0]).toEqual([null])
+      wrapper.unmount()
+      dispose()
+    })
+
+    it('Home skips a disabled first option and End a disabled last one', async () => {
+      const { wrapper, dispose } = fixed([0, 2])
+      await open(wrapper)
+      await vi.waitFor(() => expect(optionsOf()).toContain('Anna'))
+      key('Home')
+      await nextTick()
+      expect(activeLabel()).toBe('Boris')
+      key('End')
+      await nextTick()
+      expect(activeLabel()).toBe('Boris')
+      wrapper.unmount()
+      dispose()
+    })
+
+    it('a new search term clears the highlight', async () => {
+      const { wrapper, dispose } = select({ searchable: true })
+      await open(wrapper)
+      await vi.waitFor(() => expect(optionsOf()).toContain('Anna'))
+      key('ArrowDown')
+      await nextTick()
+      expect(document.querySelector('[data-active]')).not.toBeNull()
+      const box = document.querySelector('.vt-select-search') as HTMLInputElement
+      box.value = 'a'
+      box.dispatchEvent(new Event('input'))
+      await nextTick()
+      expect(document.querySelector('[data-active]')).toBeNull()
+      wrapper.unmount()
+      dispose()
+    })
+
+    it('offers Retry but not Load more after the first portion failed', async () => {
+      const fetcher: AsyncOptionFetcher = async () => {
+        throw new Error('down')
+      }
+      const scope = effectScope()
+      const made = scope.run(() => useAsyncOptions(fetcher, { debounceMs: 5 }))!
+      const wrapper = mount(AsyncSelect, { props: { source: made }, attachTo: document.body })
+      await open(wrapper)
+      await vi.waitFor(() => expect(document.querySelector('.vt-select-error')).not.toBeNull())
+      expect(document.querySelector('.vt-select-retry')).not.toBeNull()
+      expect(document.querySelector('.vt-select-more')).toBeNull()
+      wrapper.unmount()
+      scope.stop()
     })
   })
 })

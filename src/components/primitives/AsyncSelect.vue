@@ -11,7 +11,7 @@
  *
  *   Alt + ArrowDown/Up    open the panel, and close it again
  *   ArrowDown / ArrowUp   move the active option, panel up
- *   Home / End            first, last
+ *   Home / End            first, last enabled choice
  *   any character         typeahead, unless a search box has the characters
  *   Enter                 choose the active option
  *   Escape                close the panel, leaving whatever was chosen
@@ -34,7 +34,7 @@
  * Standalone like every primitive: given `source` and `value` it needs no
  * `<TableRoot>` above it, and it ships no CSS.
  */
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useTableLabels, useTableTheme, usePortalFontStyle } from '../../core/context'
 import type { AsyncOption, AsyncOptionSource, FilterValue } from '../../core/types'
 import { useMenuDismiss } from './useMenuDismiss'
@@ -158,11 +158,24 @@ const search = computed({
   },
 })
 
+// `useId()` rather than a random string: the server and the client must agree on
+// `id` and `aria-controls`, or hydration reports a mismatch.
+const instanceId = useId()
 const listId = computed(() => `vt-select-list-${instanceId}`)
-const instanceId = Math.random().toString(36).slice(2, 8)
 
 function optionId(index: number): string {
   return `${listId.value}-${index}`
+}
+
+/** Blank first unless required, then the options: what the keyboard walks. */
+const choices = computed<readonly (AsyncOption | null)[]>(() =>
+  props.required ? options.value : [null, ...options.value],
+)
+const blankOffset = computed(() => (props.required ? 0 : 1))
+
+/** The id of a position in `choices`: the blank row has its own, options keep `optionId`. */
+function choiceId(index: number): string {
+  return !props.required && index === 0 ? `${listId.value}-blank` : optionId(index - blankOffset.value)
 }
 
 /**
@@ -184,7 +197,10 @@ const chosenLabel = computed(() => {
   if (known !== undefined) return known
   // A value whose portion was never loaded reads as itself. The source never
   // fetches one to find out — see `AsyncOptionSource.labelFor`.
-  return String(props.value)
+  // `isChosen` already matches `'3'` against `3`, so the trigger reads what the
+  // highlighted row reads. The source's own map stays strict: a cell display
+  // reads it too.
+  return options.value.find(isChosen)?.label ?? String(props.value)
 })
 
 /** Trigger and panel together, since the panel may live under `<body>`. */
@@ -224,10 +240,13 @@ function onFocusOut(event: FocusEvent): void {
 function openPanel(): void {
   if (props.disabled || open.value) return
   open.value = true
-  activeIndex.value = options.value.findIndex(isChosen)
-  // The first portion is fetched the same way the tenth is — `loadMore` is a
-  // no-op when there is nothing left to ask for, so nothing here counts pages.
-  props.source.loadMore()
+  const chosen = options.value.findIndex(isChosen)
+  activeIndex.value = chosen === -1 ? -1 : chosen + blankOffset.value
+  // Only while nothing is loaded: a source shared by every cell of a column has
+  // usually loaded already, and asking again would append a portion per open.
+  // An empty list still asks, which is also the retry after a failed first
+  // portion. A static source's `loadMore` is a no-op either way.
+  if (options.value.length === 0) props.source.loadMore()
   updatePosition()
   void nextTick(() => {
     // Again now that the panel has a measurable height, so the flip decision is
@@ -256,6 +275,10 @@ function onTriggerClick(event: MouseEvent): void {
 function closePanel(focusTrigger = true): void {
   if (!open.value) return
   open.value = false
+  // The source's `search` watch reschedules through its lifecycle, so this also
+  // supersedes a pending debounced search, and the next open shows the whole
+  // list again. It costs one first-portion request, and only after a search.
+  if (search.value !== '') search.value = ''
   if (focusTrigger) trigger.value?.focus()
 }
 
@@ -274,17 +297,28 @@ function choose(option: AsyncOption | null): void {
 
 /** Skips over disabled options, so holding an arrow cannot stall on one. */
 function moveActive(delta: number): void {
-  const list = options.value
+  const list = choices.value
   if (list.length === 0) return
   let index = activeIndex.value
   for (let step = 0; step < list.length; step += 1) {
     index += delta
     if (index < 0) index = list.length - 1
     if (index > list.length - 1) index = 0
-    if (!list[index]?.disabled) break
+    const choice = list[index]
+    if (choice === null || !choice?.disabled) break
   }
   activeIndex.value = index
   void nextTick(scrollActiveIntoView)
+}
+
+/** First choice from `from`, stepping `delta`, that is blank or enabled; -1 if none. */
+function firstEnabled(from: number, delta: 1 | -1): number {
+  const list = choices.value
+  for (let index = from; index >= 0 && index < list.length; index += delta) {
+    const choice = list[index]
+    if (choice === null || !choice?.disabled) return index
+  }
+  return -1
 }
 
 function scrollActiveIntoView(): void {
@@ -326,7 +360,7 @@ function onTypeahead(event: KeyboardEvent): void {
 
   event.preventDefault()
   event.stopPropagation()
-  activeIndex.value = index
+  activeIndex.value = index + blankOffset.value
   void nextTick(scrollActiveIntoView)
 }
 
@@ -381,7 +415,8 @@ function onKeydown(event: KeyboardEvent): void {
     case 'End':
       event.preventDefault()
       event.stopPropagation()
-      activeIndex.value = event.key === 'Home' ? 0 : options.value.length - 1
+      activeIndex.value =
+        event.key === 'Home' ? firstEnabled(0, 1) : firstEnabled(choices.value.length - 1, -1)
       void nextTick(scrollActiveIntoView)
       return
     case 'Enter': {
@@ -389,8 +424,8 @@ function onKeydown(event: KeyboardEvent): void {
       // Stops here: with the panel up, Enter is the choice, not the commit the
       // editor above reads it as. Closed, the next Enter reaches that editor.
       event.stopPropagation()
-      const option = options.value[activeIndex.value]
-      if (option) choose(option)
+      const choice = choices.value[activeIndex.value]
+      if (choice !== undefined) choose(choice)
       return
     }
     case 'Escape':
@@ -432,8 +467,13 @@ function onListScroll(event: Event): void {
 
 // The list grows underneath the active option; an option removed by a new
 // search must not leave the cursor pointing past the end.
-watch(options, (next) => {
+watch(choices, (next) => {
   if (activeIndex.value > next.length - 1) activeIndex.value = next.length - 1
+})
+
+// An index into a different result list points at an unrelated option.
+watch(search, () => {
+  activeIndex.value = -1
 })
 
 watch(
@@ -499,7 +539,7 @@ defineExpose({ open, focus: () => trigger.value?.focus() })
           :placeholder="labels.search"
           :aria-label="labels.searchIn(label)"
           :aria-controls="listId"
-          :aria-activedescendant="activeIndex >= 0 ? optionId(activeIndex) : undefined"
+          :aria-activedescendant="activeIndex >= 0 ? choiceId(activeIndex) : undefined"
           autocomplete="off"
         />
 
@@ -511,7 +551,7 @@ defineExpose({ open, focus: () => trigger.value?.focus() })
           :tabindex="searchable ? undefined : 0"
           :aria-label="label"
           :aria-activedescendant="
-            !searchable && activeIndex >= 0 ? optionId(activeIndex) : undefined
+            !searchable && activeIndex >= 0 ? choiceId(activeIndex) : undefined
           "
           @scroll="onListScroll"
         >
@@ -521,10 +561,13 @@ defineExpose({ open, focus: () => trigger.value?.focus() })
           -->
           <li
             v-if="!required"
+            :id="choiceId(0)"
             class="vt-select-option"
             role="option"
             :aria-selected="value === null || value === undefined || value === ''"
+            :data-active="activeIndex === 0 || undefined"
             @click="choose(null)"
+            @mousemove="activeIndex = 0"
           >
             &nbsp;
           </li>
@@ -537,10 +580,10 @@ defineExpose({ open, focus: () => trigger.value?.focus() })
             role="option"
             :aria-selected="isChosen(option)"
             :aria-disabled="option.disabled || undefined"
-            :data-active="index === activeIndex || undefined"
+            :data-active="index + blankOffset === activeIndex || undefined"
             :data-chosen="isChosen(option) || undefined"
             @click="choose(option)"
-            @mousemove="activeIndex = index"
+            @mousemove="activeIndex = index + blankOffset"
           >
             {{ option.label }}
           </li>
@@ -563,7 +606,7 @@ defineExpose({ open, focus: () => trigger.value?.focus() })
           ask on, and a keyboard user never fires one at all.
         -->
         <button
-          v-if="hasMore && !initialLoading"
+          v-if="hasMore && !initialLoading && !loadError"
           type="button"
           class="vt-select-more"
           :disabled="loadingMore"
