@@ -167,7 +167,7 @@ const control = ref<HTMLInputElement | HTMLTextAreaElement | null>(null)
  * of the rule — and is only possible because both dropdowns are components
  * that can be asked, which a native `<select>` was not.
  */
-const dropdown = ref<{ open: boolean } | null>(null)
+const dropdown = ref<{ open: boolean; focus: () => void } | null>(null)
 const panelOpen = computed(() => dropdown.value?.open ?? false)
 const kind = computed(() => editorFor(props.column))
 const label = computed(() => props.label ?? props.column.header ?? props.column.id)
@@ -210,35 +210,49 @@ const display = computed(() => {
 const uid = useId()
 const errorId = computed(() => (props.error ? `vt-cell-error-${uid}` : undefined))
 
+/** Puts focus in the plain control: the field with its value selected, or the caret after it, per `selectOnFocus`. */
+function focusControl(): void {
+  const element = control.value
+  if (!element) return
+  element.focus()
+  /*
+   * Not on `date`: `setSelectionRange` throws an `InvalidStateError`
+   * there — the selection API does not apply to that control — and it
+   * opens with its whole value ready to be replaced anyway. A `number`
+   * column is a masked text box, so it is included.
+   */
+  if (kind.value !== 'text' && kind.value !== 'textarea' && kind.value !== 'number') return
+  const field = element as HTMLInputElement | HTMLTextAreaElement
+  const end = field.value.length
+  /*
+   * Selected, so the first keystroke replaces the value: the cell was
+   * opened on purpose, and retyping it is what opening it usually means.
+   *
+   * Without `selectOnFocus` the caret goes past whatever is in the box
+   * instead, because the value is then a character the user has just typed
+   * to open this editor — a selection would have their next keystroke
+   * overwrite it, and a caret at the start would put it in front.
+   */
+  if (props.selectOnFocus) field.setSelectionRange(0, end)
+  else field.setSelectionRange(end, end)
+}
+
+/**
+ * Focuses the control the way `autofocus` does: a dropdown's trigger, or the field with its value selected per `selectOnFocus`.
+ * A slotted editor owns its own focus, so this does nothing for one.
+ */
+function focus(): void {
+  if (dropdown.value) dropdown.value.focus()
+  else focusControl()
+}
+
+defineExpose({ focus })
+
 watch(
   () => props.autofocus,
   (on) => {
     if (!on) return
-    void nextTick(() => {
-      const element = control.value
-      if (!element) return
-      element.focus()
-      /*
-       * Not on `date`: `setSelectionRange` throws an `InvalidStateError`
-       * there — the selection API does not apply to that control — and it
-       * opens with its whole value ready to be replaced anyway. A `number`
-       * column is a masked text box, so it is included.
-       */
-      if (kind.value !== 'text' && kind.value !== 'textarea' && kind.value !== 'number') return
-      const field = element as HTMLInputElement | HTMLTextAreaElement
-      const end = field.value.length
-      /*
-       * Selected, so the first keystroke replaces the value: the cell was
-       * opened on purpose, and retyping it is what opening it usually means.
-       *
-       * Without `selectOnFocus` the caret goes past whatever is in the box
-       * instead, because the value is then a character the user has just typed
-       * to open this editor — a selection would have their next keystroke
-       * overwrite it, and a caret at the start would put it in front.
-       */
-      if (props.selectOnFocus) field.setSelectionRange(0, end)
-      else field.setSelectionRange(end, end)
-    })
+    void nextTick(focusControl)
   },
   { immediate: true },
 )

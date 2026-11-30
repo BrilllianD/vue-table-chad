@@ -11,7 +11,7 @@
  * on the way out, why `autofocusCursor` waits for `onMounted` — are all in
  * `useTable`, with the comments that explain them.
  */
-import { computed, getCurrentInstance, toRef, watch } from 'vue'
+import { computed, getCurrentInstance, toRef, useAttrs, watch } from 'vue'
 import type {
   ColumnDef,
   ColumnGroupDef,
@@ -38,6 +38,9 @@ import type { ColumnLayoutState } from '../../core/useColumns'
 import type { ColumnLayoutField } from '../../core/columnStorage'
 import type { CellPosition } from '../../core/cellCursor'
 import type { UseRowEditing } from '../../core/useRowEditing'
+
+// No element of its own: the attributes go to the slot as `attrs`, not to a root.
+defineOptions({ inheritAttrs: false })
 
 /**
  * Every prop here is one `UseTableOptions` field. The documentation for what
@@ -214,6 +217,13 @@ const resolvedTheme = computed<TableTheme>(() => props.theme ?? appTheme?.value 
 provideTableTheme(resolvedTheme)
 
 /**
+ * The attributes given to this component. It renders no element, so they are the caller's to
+ * place: the slot receives them as `attrs`. The proxy is live, and a change re-renders this
+ * component, which re-runs the slot.
+ */
+const attrs = useAttrs()
+
+/**
  * What the slot receives, built here rather than listed on the `<slot>` itself
  * so that one of them can be a getter.
  *
@@ -229,6 +239,7 @@ provideTableTheme(resolvedTheme)
  * `mergeProps`, which copies every property and so would call the getter.
  */
 const slotBindings = computed(() => ({
+  attrs,
   rows: rows.value,
   labels: table.labels.value,
   displayRows: grouping.displayRows.value,
@@ -343,7 +354,8 @@ defineExpose({
 <template>
   <!--
     Renders nothing of its own by default: the slot receives everything, so the
-    caller decides the markup entirely. `DataTable` is one such caller.
+    caller decides the markup entirely. `DataTable` is one such caller. Attributes given to
+    this component reach the slot as `attrs`, to `v-bind` on whatever element the caller renders.
   -->
   <slot v-bind="slotBindings" />
 </template>

@@ -87,7 +87,9 @@ exports[`public API surface > describes every component 1`] = `
       "move",
       "update:modelValue",
     ],
-    "exposed": [],
+    "exposed": [
+      "focus",
+    ],
     "props": {
       "arrowMove": {
         "default": false,
@@ -183,6 +185,7 @@ exports[`public API surface > describes every component 1`] = `
   "ColumnFilterPopover": {
     "emits": [
       "update:modelValue",
+      "update:open",
     ],
     "exposed": [],
     "props": {
@@ -205,6 +208,11 @@ exports[`public API surface > describes every component 1`] = `
       "modelValue": {
         "required": false,
         "type": null,
+      },
+      "open": {
+        "default": undefined,
+        "required": false,
+        "type": "Boolean",
       },
       "teleport": {
         "default": true,
@@ -245,12 +253,19 @@ exports[`public API surface > describes every component 1`] = `
     "slots": {},
   },
   "ColumnVisibilityMenu": {
-    "emits": [],
+    "emits": [
+      "update:open",
+    ],
     "exposed": [],
     "props": {
       "label": {
         "required": false,
         "type": "String",
+      },
+      "open": {
+        "default": undefined,
+        "required": false,
+        "type": "Boolean",
       },
     },
     "slots": {},
@@ -574,12 +589,19 @@ exports[`public API surface > describes every component 1`] = `
     },
   },
   "RowGroupMenu": {
-    "emits": [],
+    "emits": [
+      "update:open",
+    ],
     "exposed": [],
     "props": {
       "label": {
         "required": false,
         "type": "String",
+      },
+      "open": {
+        "default": undefined,
+        "required": false,
+        "type": "Boolean",
       },
     },
     "slots": {},

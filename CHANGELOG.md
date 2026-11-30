@@ -13,6 +13,8 @@ Releases up to 0.6.0 are described in their `Release version` commits
 - **Breaking:** `TableCell` and `TableHeaderCell` take the per-cell mark as `cursorMark` instead of `cursor`; `cursor` now always means the `useCellCursor` model (`TableGrid`, `TableRow`). Rename the prop where you render cells yourself. (#49)
 - **Breaking:** `TableRow`'s save status is `rowState` instead of `state`, on the prop and on the `trailing` slot, and `DataTable`'s `rowActions` slot hands it as `rowState`; `state` now only ever means the `TableState`. `TableGroupRow` and `TableDetailRow` count the cells before the columns with `leadingCells` instead of `leading`, beside `trailingCells`; `leading` is only `TableRow`'s slot. (#49)
 - **Breaking:** `SortTrigger` emits `sort` instead of `toggle`, the event `TableHeaderCell` already emits with the same payload, and `VirtualBody`'s `measure` prop is `measureRows`, as on `DataTable`. (#49)
+- Added: `ColumnFilterPopover`, `ColumnVisibilityMenu` and `RowGroupMenu` take an optional `open` prop and emit `update:open`, so `v-model:open` opens and closes their panel from outside as it already did on `TableContextMenu`; left unbound they keep their own state. `CellEditor` exposes `focus()`, which focuses its control the way `autofocus` does. (#49)
+- Fix: a `class`, `style` or other attribute passed to `TableContextMenu` or `ColumnDragGhost` lands on the menu panel or the drag ghost instead of being dropped with a development warning; `TableRoot`, which renders no element, hands its attributes to the slot as `attrs` to bind where the caller wants them. (#49)
 
 ## 0.7.2
 

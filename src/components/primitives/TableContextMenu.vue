@@ -14,7 +14,7 @@
  * `ActiveFilters`: the alternative is a prop per mutator, which is the model
  * again, spelled out by hand at every call site.
  */
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, mergeProps, nextTick, ref, watch } from 'vue'
 import { requireTableContext, useTableLabels } from '../../core/context'
 import { usePortalAttrs, usePortalStyle } from './portalTheme'
 import { valuesFilter } from '../../core/filters/model'
@@ -22,6 +22,12 @@ import { isBlank, toFilterValue } from '../../core/utils/values'
 import type { ColumnDataType, ResolvedColumn, RowId } from '../../core/types'
 import { closeOnEscape, returnFocus, useMenuDismiss } from './useMenuDismiss'
 import { usePopoverPosition } from './usePopoverPosition'
+
+/*
+  The root is a `<Teleport>`, which has no element for a fallthrough attribute to land on, so
+  they go to the panel by hand; `mergeProps` keeps `vt-portal` beside a caller's `class`.
+*/
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -368,7 +374,7 @@ watch(
       v-if="open"
       ref="panel"
       class="vt-context-menu"
-      v-bind="portalAttrs"
+      v-bind="mergeProps({ ...portalAttrs }, $attrs)"
       :style="[panelStyle, portalStyle]"
       role="menu"
       :aria-label="labels.contextMenu"

@@ -19,6 +19,7 @@ import type {
 } from '../../core/types'
 import { closeOnEscape, returnFocus, useMenuDismiss } from './useMenuDismiss'
 import { usePopoverPosition } from './usePopoverPosition'
+import { useOpenState } from './useOpenState'
 import ValueListFilter from './ValueListFilter.vue'
 import ConditionFilter from './ConditionFilter.vue'
 
@@ -42,19 +43,30 @@ const props = withDefaults(
      * Set `false` if you are positioning the panel yourself.
      */
     teleport?: boolean
+    /**
+     * Whether the panel is open. Bind it with `v-model:open` to open or close the panel from
+     * outside; left unbound, the popover keeps its own state.
+     */
+    open?: boolean
   }>(),
   // Boolean props cast an absent value to `false`, so defaulting to "on" has to
   // be declared here — `props.teleport ?? true` would never see `undefined`.
-  { teleport: true },
+  { teleport: true, open: undefined },
 )
 
-const emit = defineEmits<{ 'update:modelValue': [filter: ColumnFilter | undefined] }>()
+const emit = defineEmits<{
+  'update:modelValue': [filter: ColumnFilter | undefined]
+  'update:open': [open: boolean]
+}>()
 
 const context = useTableContext()
 const labels = useTableLabels()
 
 
-const open = ref(false)
+const open = useOpenState(
+  () => props.open,
+  (value) => emit('update:open', value),
+)
 const tab = ref<'values' | 'conditions'>('values')
 const loading = ref(false)
 const loadedFacets = ref<FacetValue[]>([])

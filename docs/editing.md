@@ -475,6 +475,9 @@ when focus leaves it, and the table decides what that means: a commit in cell mo
 mode. What the slot does not give is key handling: Enter, Tab and the arrows are not wired for a
 slotted control, and Escape is the control's own to bind to `cancel`.
 
+Through a template ref, `focus()` puts focus on the control as `autofocus` does; it does nothing for a
+slotted control, which owns its own focus.
+
 ### A non-native editor in a cell
 
 A control with a panel of its own (a `StaticSelect`, a widgets select) calls `blur` only once focus

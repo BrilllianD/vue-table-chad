@@ -448,10 +448,10 @@ const source = useLocalDataSource(rows, columns, state.query)
 </template>
 ```
 
-The slot carries `rows`, `labels`, `displayRows`, `overallAggregates`, `grouping`, `columns`,
+The slot carries `attrs`, `rows`, `labels`, `displayRows`, `overallAggregates`, `grouping`, `columns`,
 `allColumns`, `headerRows`, `bandEdges`, `state`, `selection`, `cursor`, `pagination`, `dnd`,
 `editing`, `source`, `loading`, `error`, `total`, `getRowId`, `getRowKey`, `getCellValue` and
-`getCellText`.
+`getCellText`; `attrs` holds the attributes given to `TableRoot` itself, for the element you render.
 
 **No CSS comes with this.** That is what headless buys: primitives emit class names and `data-*`
 attributes and nothing else. Import `@brillliand/vue-table-chad/style.css` if you want the default

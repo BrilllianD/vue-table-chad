@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, effectScope, h, nextTick } from 'vue'
+import { defineComponent, effectScope, h, nextTick, ref } from 'vue'
 import AsyncSelect from '../src/components/primitives/AsyncSelect.vue'
 import ColumnDragGhost from '../src/components/primitives/ColumnDragGhost.vue'
 import ColumnFilterPopover from '../src/components/primitives/ColumnFilterPopover.vue'
@@ -138,5 +138,87 @@ describe('portal attributes', () => {
     expect(wrap.classList.contains('vt-portal')).toBe(true)
     expect(wrap.getAttribute('data-theme')).toBe('dark')
     expect(wrap.hasAttribute('data-inline')).toBe(false)
+  })
+})
+
+describe('consumer attributes', () => {
+  /** Runs `body` with `console.warn` watched, and fails on Vue's dropped-attribute warning. */
+  async function withoutAttrsWarning(body: () => Promise<void>): Promise<void> {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      await body()
+      const dropped = warn.mock.calls.filter((call) =>
+        String(call[0]).includes('Extraneous non-props attributes'),
+      )
+      expect(dropped).toEqual([])
+    } finally {
+      warn.mockRestore()
+    }
+  }
+
+  it('TableContextMenu puts class and data attributes on the panel', async () => {
+    await withoutAttrsWarning(async () => {
+      mountPanel(() =>
+        h(TableContextMenu as never, {
+          open: true,
+          anchor: document.body,
+          columnId: 'name',
+          class: 'x',
+          'data-testid': 'menu',
+        }),
+      )
+      await nextTick()
+      const el = document.body.querySelector<HTMLElement>('.vt-context-menu')!
+      expect(el.classList.contains('x')).toBe(true)
+      expect(el.getAttribute('data-testid')).toBe('menu')
+      expect(el.classList.contains('vt-portal')).toBe(true)
+    })
+  })
+
+  it('ColumnDragGhost puts class on the ghost', async () => {
+    await withoutAttrsWarning(async () => {
+      let context: TableContext<Person> | undefined
+      const Probe = defineComponent({
+        setup() {
+          context = useTableContext() as TableContext<Person>
+          return () => null
+        },
+      })
+      mountPanel(() => [h(Probe), h(ColumnDragGhost as never, { class: 'x' })])
+      const press = new Event('pointerdown', { bubbles: true, cancelable: true })
+      Object.assign(press, { pointerId: 1, pointerType: 'mouse', button: 0, view: window })
+      context!.dnd!.start('name', press as PointerEvent)
+      const move = new Event('pointermove', { bubbles: true, cancelable: true })
+      Object.assign(move, { pointerId: 1, clientX: 200, clientY: 0 })
+      window.dispatchEvent(move)
+      await nextTick()
+      const ghost = document.body.querySelector<HTMLElement>('.vt-drag-ghost')!
+      expect(ghost.classList.contains('x')).toBe(true)
+      expect(ghost.parentElement!.classList.contains('vt-portal')).toBe(true)
+    })
+  })
+
+  it('TableRoot hands its attributes to the slot as attrs, live', async () => {
+    await withoutAttrsWarning(async () => {
+      const cls = ref('x')
+      const Host = defineComponent({
+        setup() {
+          const state = useTableState({ pageSize: 3 })
+          const source = useLocalDataSource<Person>(people, personColumns, state.query)
+          return () =>
+            h(
+              TableRoot as never,
+              { columns: personColumns, source, state, class: cls.value },
+              { default: ({ attrs }: { attrs: Record<string, unknown> }) => h('table', attrs) },
+            )
+        },
+      })
+      wrapper = mount(Host, { attachTo: document.body })
+      expect(document.body.querySelector('table.x')).not.toBeNull()
+      cls.value = 'y'
+      await nextTick()
+      expect(document.body.querySelector('table.y')).not.toBeNull()
+      expect(document.body.querySelector('table.x')).toBeNull()
+    })
   })
 })

@@ -13,17 +13,32 @@ import type { PinSide } from '../../core/types'
 import SelectionCheckbox from './SelectionCheckbox.vue'
 import { closeOnEscape, refocusAfterMove, returnFocus, useMenuDismiss } from './useMenuDismiss'
 import { usePopoverPosition } from './usePopoverPosition'
+import { useOpenState } from './useOpenState'
 
-const props = defineProps<{
-  /** The trigger's text. Defaults to the table's `columns` label. */
-  label?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    /** The trigger's text. Defaults to the table's `columns` label. */
+    label?: string
+    /**
+     * Whether the panel is open. Bind it with `v-model:open` to open or close the panel from
+     * outside; left unbound, the popover keeps its own state.
+     */
+    open?: boolean
+  }>(),
+  // Boolean props cast an absent value to `false`, which would read as a bound, closed panel.
+  { open: undefined },
+)
+
+const emit = defineEmits<{ 'update:open': [open: boolean] }>()
 
 const context = requireTableContext('ColumnVisibilityMenu')
 const labels = useTableLabels()
 /** The prop wins; the record is only where its default comes from. */
 const triggerLabel = computed(() => props.label ?? labels.value.columns)
-const open = ref(false)
+const open = useOpenState(
+  () => props.open,
+  (value) => emit('update:open', value),
+)
 const root = ref<HTMLElement | null>(null)
 const trigger = ref<HTMLButtonElement | null>(null)
 const panel = ref<HTMLElement | null>(null)

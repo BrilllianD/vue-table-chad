@@ -14,6 +14,9 @@ import { computed } from 'vue'
 import { requireTableContext } from '../../core/context'
 import { usePortalAttrs, usePortalStyle } from './portalTheme'
 
+// A `<Teleport>` root has no element to inherit attributes, so the ghost takes them.
+defineOptions({ inheritAttrs: false })
+
 const props = withDefaults(defineProps<{ offsetX?: number; offsetY?: number }>(), {
   offsetX: 14,
   offsetY: 14,
@@ -41,7 +44,7 @@ const style = computed(() => {
 <template>
   <Teleport v-if="column" to="body">
     <div v-bind="portalAttrs" :style="portalStyle">
-      <div class="vt-drag-ghost" :style="style" aria-hidden="true">
+      <div v-bind="$attrs" class="vt-drag-ghost" :style="style" aria-hidden="true">
         <slot :column="column">{{ column.header ?? column.id }}</slot>
       </div>
     </div>

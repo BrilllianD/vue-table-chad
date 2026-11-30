@@ -64,6 +64,11 @@ Every primitive that holds a value binds with `v-model` (`modelValue` / `update:
 `useCellCursor` model (`TableGrid`, `TableRow`) and `cursorMark` the per-cell mark (`TableCell`,
 `TableHeaderCell`); `state` is the `TableState`, and a row's save status is `rowState`.
 
+Every popover — `ColumnFilterPopover`, `ColumnVisibilityMenu`, `RowGroupMenu`, `TableContextMenu` — takes
+`v-model:open`; the first three keep their own state when it is left unbound. Attributes on
+`TableContextMenu` and `ColumnDragGhost` land on the panel and the ghost; `TableRoot` renders no
+element of its own, so its slot receives them as `attrs` — `v-bind="attrs"` on your root element.
+
 The slots below are the ones the preset's own slot table does not show, because `DataTable` fills
 them itself. Reach for them when you assemble the rows and headers from the primitives directly:
 
