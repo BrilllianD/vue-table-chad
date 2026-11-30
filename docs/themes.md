@@ -32,6 +32,10 @@ ring and every border colour. So a palette follows through the whole table witho
 it — and a preset that *did* restate a derived value would be pinning something meant to move.
 [`styling.md`](styling.md) has the full token list and the derivations.
 
+Each preset also sets `color-scheme` to `light` or `dark`, so native checkboxes, selects, date
+inputs and their popups match the surface. It is a light preset's own value that keeps it light under
+a dark OS, because the dark blocks set the scheme too.
+
 ## Where the attribute goes
 
 Put it on `<html>` (or `<body>`). The filter popover and the column drag ghost teleport to

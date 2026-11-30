@@ -29,6 +29,9 @@ const THEMES = resolve(import.meta.dirname, '../src/components/preset/styles/the
  * colour — is `color-mix`-derived from these, so a preset that re-stated one
  * would be pinning a value that is supposed to follow. That is the mistake the
  * demo's own hand-copied palettes made.
+ *
+ * A preset also names its `color-scheme`, which is not a colour and derives
+ * nothing.
  */
 const PALETTE = [
   '--vtc-bg',
@@ -46,6 +49,8 @@ interface Preset {
   name: string
   selector: string
   declarations: Map<string, string>
+  scheme: string | undefined
+  others: string[]
 }
 
 function presets(): Preset[] {
@@ -58,10 +63,19 @@ function presets(): Preset[] {
       for (const m of (block?.[2] ?? '').matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
         declarations.set(m[1]!, m[2]!.trim())
       }
+      let scheme: string | undefined
+      const others: string[] = []
+      for (const m of (block?.[2] ?? '').matchAll(/(?:^|[;\s])([\w-]+)\s*:\s*([^;]+);/g)) {
+        if (m[1]!.startsWith('--')) continue
+        if (m[1] === 'color-scheme') scheme = m[2]!.trim()
+        else others.push(m[1]!)
+      }
       return {
         name: file.replace(/\.css$/, ''),
         selector: (block?.[1] ?? '').trim().replace(/\s+/g, ' '),
         declarations,
+        scheme,
+        others,
       }
     })
 }
@@ -100,6 +114,27 @@ describe('theme presets', () => {
     }
 
     expect(offenders, 'a preset is exactly the nine literals the rest of the theme derives from').toEqual([])
+  })
+
+  /**
+   * The dark blocks in `tokens.css` set `color-scheme: dark`. A preset outranks
+   * their custom properties but not a property it never states, so a light
+   * preset that left the scheme unset would get dark native controls under a
+   * dark OS. Every preset names its own, light ones included.
+   */
+  it('names the colour scheme its own surface is', () => {
+    const offenders: string[] = []
+    for (const preset of presets()) {
+      const bg = preset.declarations.get('--vtc-bg')!
+      const text = preset.declarations.get('--vtc-text')!
+      const expected = luminance(bg) < luminance(text) ? 'dark' : 'light'
+      if (preset.scheme !== expected) {
+        offenders.push(`${preset.name}: color-scheme is ${preset.scheme ?? 'unset'}, its surface is ${expected}`)
+      }
+      for (const p of preset.others) offenders.push(`${preset.name}: sets ${p}, which is not a palette fact`)
+    }
+
+    expect(offenders, 'a preset states the scheme its surface is, and no other plain property').toEqual([])
   })
 
   it('writes opaque hexes, which is what the contrast checks below can read', () => {

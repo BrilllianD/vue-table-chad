@@ -23,4 +23,5 @@
   /* Inked to nord0: white on Frost is 2.2:1, nord0 on it is 6.2:1. */
   --vtc-accent-contrast: #2e3440;
   --vtc-danger: #bf616a;
+  color-scheme: dark;
 }

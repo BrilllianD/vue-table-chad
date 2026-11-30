@@ -299,6 +299,33 @@ describe('theme', () => {
       TOKENS.indexOf('@media (prefers-color-scheme: dark)'),
     )
   })
+
+  /**
+   * Native controls (checkbox, `<select>` and its popup, date and number
+   * inputs) read `color-scheme`, not the tokens, so every palette block has to
+   * name its scheme: custom properties swap per block, the scheme does not
+   * unless it is stated in each. `accent-color` is what makes the checkbox take
+   * the palette's accent instead of the UA blue.
+   */
+  it('names the colour scheme on every palette block', () => {
+    const css = TOKENS.replace(/\/\*[\s\S]*?\*\//g, '')
+    const body = (head: string): string => {
+      const at = css.indexOf(head)
+      expect(at, `${head} is absent from tokens.css`).toBeGreaterThanOrEqual(0)
+      const open = css.indexOf('{', at)
+      return css.slice(open + 1, css.indexOf('}', open))
+    }
+
+    const light = body('.vt-portal {')
+    expect(light, 'the light block must be the palette').toContain('--vtc-bg')
+    expect(light, 'the light block must name its scheme').toMatch(/color-scheme:\s*light;/)
+    expect(body(".vt-portal:not([data-theme='light'])"), 'the OS-dark block').toMatch(/color-scheme:\s*dark;/)
+    expect(body(".vt-portal[data-theme='dark']"), 'the attribute-dark block').toMatch(/color-scheme:\s*dark;/)
+
+    const painting = css.match(/\.vt-portal\s*\{([^}]*color:\s*var\(--vtc-text\)[^}]*)\}/)
+    expect(painting, 'the painting rule is absent').not.toBeNull()
+    expect(painting![1], 'the painting rule must apply the accent').toMatch(/accent-color:\s*var\(--vtc-accent\);/)
+  })
 })
 
 const SCALES = readFileSync(

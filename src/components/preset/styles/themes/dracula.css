@@ -24,4 +24,5 @@
   /* Inked to Background: white on Purple is 2.6:1, Background on it is 5.9:1. */
   --vtc-accent-contrast: #282a36;
   --vtc-danger: #ff5555;
+  color-scheme: dark;
 }

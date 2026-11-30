@@ -25,6 +25,12 @@
 */
 .vt-datatable,
 .vt-portal {
+  /*
+    Names the palette for the UA's own controls (checkbox, `<select>` and its
+    popup, date and number inputs). `light` rather than unset, so a host page
+    that is `color-scheme: dark` does not darken them on a light table.
+  */
+  color-scheme: light;
   --vtc-border: #dfe3e8;
   --vtc-border-strong: #c4cad2;
   --vtc-bg: #ffffff;
@@ -284,14 +290,17 @@
 
 /*
   The theme also paints. Kept out of the block above so that one is only
-  declarations of custom properties — a block that both declares the palette
-  and applies part of it invites a reader to assume the rest is applied too.
+  custom properties plus `color-scheme`, which names the palette rather than
+  painting with it — a block that both declares the palette and applies part of
+  it invites a reader to assume the rest is applied too.
 */
 .vt-datatable,
 .vt-portal {
   font: var(--vtc-font);
   font-family: var(--vtc-font-family);
   color: var(--vtc-text);
+  /* Checkboxes otherwise take the UA blue, not the palette's accent. */
+  accent-color: var(--vtc-accent);
 }
 
 .vt-datatable {
@@ -322,6 +331,8 @@
 @media (prefers-color-scheme: dark) {
   .vt-datatable:not([data-theme='light']),
   .vt-portal:not([data-theme='light']) {
+    /* Stated here too: custom properties swap per block, the scheme would inherit the light one. */
+    color-scheme: dark;
     --vtc-border: #333a44;
     --vtc-border-strong: #454d59;
     --vtc-bg: #16191d;
@@ -349,6 +360,7 @@
 /* The same values, for a table that asked rather than the OS. See above. */
 .vt-datatable[data-theme='dark'],
 .vt-portal[data-theme='dark'] {
+  color-scheme: dark;
   --vtc-border: #333a44;
   --vtc-border-strong: #454d59;
   --vtc-bg: #16191d;
