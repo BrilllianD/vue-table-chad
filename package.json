@@ -70,7 +70,7 @@
     "typecheck": "vue-tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "bench": "vitest bench --run",
+    "bench": "vitest bench --run --reporter=verbose",
     "test:watch": "vitest",
     "prepublishOnly": "pnpm test && pnpm build"
   },

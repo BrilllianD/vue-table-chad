@@ -32,8 +32,7 @@ this machine's run-to-run spread (rme up to 17 percent on `toggleSort`); the sub
 out up to 45 percent lower, which is the one-run, busier-machine caveat above more than a runner
 effect, and no row moved the wrong way. The `Now` column above still stands: no row crossed an order
 of magnitude. Vitest 5 samples longer than 4 did: `pnpm bench` takes about 6 to 7 minutes instead
-of about 4, and prints no result tables unless run with `--reporter=verbose`. It also warns that the
-100k global search reads module export getters often enough to add overhead; left as is.
+of about 4. It also warns that the 100k global search reads module export getters often enough to add overhead; left as is.
 
 ## What an interaction costs
 
