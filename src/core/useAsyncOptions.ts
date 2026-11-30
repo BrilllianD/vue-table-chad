@@ -32,8 +32,8 @@ export interface AsyncOptionsOptions {
    * A page of 25 unlabelled ids is one request, not 25; a value the endpoint
    * answers nothing for is not asked about again, so a missing record cannot
    * turn into a request per render. A request that fails is asked again the
-   * next time a cell reads one of its values. Return whichever of the values you could
-   * resolve, in any order.
+   * next time a cell reads one of its values. Return whichever of the values
+   * you could resolve, in any order.
    */
   resolveOptions?: (
     values: FilterValue[],
