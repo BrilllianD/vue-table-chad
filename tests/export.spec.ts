@@ -191,6 +191,24 @@ describe('exportRows', () => {
     warn.mockRestore()
   })
 
+  it('exports the filteredRows of a hand-rolled source without fetchAll or a warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const custom = {
+      rows: { value: [people[0]!] },
+      filteredRows: { value: people },
+      total: { value: people.length },
+      loading: { value: false },
+      error: { value: null },
+      refresh: () => {},
+      facets: () => Promise.resolve([]),
+      remote: false,
+    } as unknown as DataSource<Person>
+    const text = await exportRows(custom, personColumns, { header: false })
+    expect(lines(text)).toHaveLength(people.length)
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it('prefers fetchAll over a local source, so a caller can override the set', async () => {
     const { source, dispose } = localSetup()
     const text = await exportRows(source, personColumns, {

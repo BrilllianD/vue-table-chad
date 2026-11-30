@@ -7,6 +7,7 @@ import { useLocalDataSource } from '../src/core/useLocalDataSource'
 import { useInfiniteDataSource } from '../src/core/useInfiniteDataSource'
 import { useServerDataSource } from '../src/core/useServerDataSource'
 import { useTableState } from '../src/core/useTableState'
+import type { DataSource } from '../src/core/types'
 import { valuesFilter } from '../src/core/filters/model'
 import { people, personColumns, personColumnGroups, groupedPersonColumns, type Person } from './fixtures'
 
@@ -220,6 +221,35 @@ describe('useTable row identity', () => {
     expect(table.getRowId(people[0]!)).toBe('p1')
     expect(table.getRowKey(people[0]!, 7)).toBe('p1')
     dispose()
+  })
+})
+
+describe('useTable over a hand-rolled source that declares filteredRows', () => {
+  it('names selected rows beyond the page', () => {
+    const scope = effectScope()
+    const table = scope.run(() => {
+      const state = useTableState({ pageSize: 3 })
+      const source = {
+        rows: shallowRef(people.slice(0, 3)),
+        filteredRows: shallowRef(people),
+        total: shallowRef(people.length),
+        loading: shallowRef(false),
+        error: shallowRef(null),
+        refresh: () => {},
+        facets: () => Promise.resolve([]),
+        remote: false,
+      } as unknown as DataSource<Person>
+      return useTable<Person>({
+        columns: () => personColumns,
+        source: () => source,
+        selectable: () => 'multiple',
+        state,
+      })
+    })!
+    const selection = table.selection.value!
+    selection.selectAllMatching()
+    expect(selection.selectedRows.value).toHaveLength(people.length)
+    scope.stop()
   })
 })
 

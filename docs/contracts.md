@@ -87,8 +87,9 @@ The obligations that go beyond the types:
 - **`facets` must apply every *other* column's filter but not the column's own.** That is what makes
   the Excel checklist narrow as you filter elsewhere while still offering the value you just
   unchecked. It returns a promise even when the answer is synchronous, so the panel is written once.
-- **`groupCounts` and `groupAggregates` are optional on purpose.** Only a source holding every row
-  can answer them. Keys are `RowGroup.key` — `groupPathKey`, over the values of every level down to
+- **`filteredRows`, `groupCounts` and `groupAggregates` are optional on purpose.** Only a source
+  holding every row can answer them. `filteredRows` is the filtered, sorted, unpaged rows: `useTable`
+  reads it so `selectedRows` can name a selection beyond the page, and `exportRows` writes it. Keys are `RowGroup.key` — `groupPathKey`, over the values of every level down to
   that group — plus, for aggregates, the whole-set total under `ROOT_GROUP_KEY` (the empty string).
   Left unimplemented, a group header degrades to the count of the rows it was handed, which is right
   for a page and understated for a group split across two.
@@ -99,8 +100,8 @@ The obligations that go beyond the types:
 
 `useLocalDataSource`, `useServerDataSource` and `useInfiniteDataSource` all satisfy this, so swapping
 one for another changes nothing above them. The infinite one's `rows` is every loaded row rather
-than a page, which it declares as `ownsPaging`. The local one widens it — `filteredRows`, a
-synchronous `facetsSync`, and both group methods non-optional, because it holds every row. See
+than a page, which it declares as `ownsPaging`. The local one widens it — a synchronous
+`facetsSync`, and `filteredRows` and both group methods non-optional, because it holds every row. See
 [Local, server and infinite data](./data-sources.md) for what each adds.
 
 ## Writing your own source

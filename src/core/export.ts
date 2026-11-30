@@ -13,7 +13,6 @@
  */
 import { devWarn } from './devWarn'
 import { readValue } from './sorting'
-import type { LocalDataSource } from './useLocalDataSource'
 import type { ColumnDef, DataSource } from './types'
 
 /**
@@ -149,15 +148,15 @@ export interface ExportRowsOptions<TRow> extends DelimitedOptions {
  * The whole result set as delimited text: every filtered row, in sort order.
  *
  * Not the page — a page is a viewport, and a file that held only what was on
- * screen would be a bug report waiting to happen. A local source already keeps
- * the filtered, sorted, unpaged rows in `filteredRows`; a remote one is asked
- * through `fetchAll`.
+ * screen would be a bug report waiting to happen. A source that declares
+ * `filteredRows`, as the local one does, already keeps the filtered, sorted,
+ * unpaged rows; any other is asked through `fetchAll`.
  *
  * Async because the remote case is, and returning two different types by
  * source would push the branch onto every caller.
  */
 export async function exportRows<TRow>(
-  source: DataSource<TRow> | LocalDataSource<TRow>,
+  source: DataSource<TRow>,
   columns: readonly ColumnDef<TRow>[],
   options: ExportRowsOptions<TRow> = {},
 ): Promise<string> {
@@ -174,11 +173,11 @@ export async function exportRows<TRow>(
  * their data and gets what the table can actually reach.
  */
 async function resolveRows<TRow>(
-  source: DataSource<TRow> | LocalDataSource<TRow>,
+  source: DataSource<TRow>,
   fetchAll: (() => Promise<readonly TRow[]>) | undefined,
 ): Promise<readonly TRow[]> {
   if (fetchAll) return await fetchAll()
-  if ('filteredRows' in source) return source.filteredRows.value
+  if (source.filteredRows) return source.filteredRows.value
   devWarn(
     'exportRows: this source has no filteredRows, so pass fetchAll to export every row — ' +
       'exporting the current page instead',

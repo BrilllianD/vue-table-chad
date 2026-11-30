@@ -122,8 +122,9 @@ happen.
   quoted. `delimiter` (`','` by default, `'\t'` for a TSV), `header`, `formatted` and `columnIds`.
   It writes what the cells *show*, `format` included, so the file matches the screen — pass
   `formatted: false` when the file is going to a machine instead.
-- **`exportRows(source, columns, options)`** is the same thing over a data source. A local source
-  already holds the whole filtered, sorted set in `filteredRows`, so it needs nothing else.
+- **`exportRows(source, columns, options)`** is the same thing over a data source. A source that
+  declares `filteredRows`, as the local one does, holds the whole filtered, sorted set, so it needs
+  nothing else.
 - **A server or infinite source needs `exportFetchAll`.** Only you know how to ask your server for
   the whole result set rather than a page; without it the export holds the current page and says so
   in the console. On `DataTable` that is a prop, on `exportRows` an option called `fetchAll`.

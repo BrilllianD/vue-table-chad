@@ -690,6 +690,14 @@ export interface DataSource<TRow = Record<string, unknown>> {
   groupAggregates?: (
     groupBy: string[],
   ) => Map<string, Record<string, AggregateResult<TRow>>>
+  /**
+   * The filtered, sorted, unpaged rows.
+   *
+   * Optional on purpose: only a source holding every row has them. `useTable`
+   * feeds them to `selectedRows` so a selection can name rows beyond the
+   * current page, and `exportRows` writes them without a `fetchAll`.
+   */
+  filteredRows?: Readonly<Ref<TRow[]>> | ComputedRef<TRow[]>
   /** True for server sources; lets the UI warn that facets are remote. */
   readonly remote: boolean
   /**
