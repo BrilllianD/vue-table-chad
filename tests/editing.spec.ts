@@ -202,9 +202,17 @@ describe('parseCellInput', () => {
       expect(parseCellInput('2024-01-05', at, cell)).toBe(new Date(2024, 0, 5, 15, 30).getTime())
     })
 
-    it('returns the day string for a string or empty cell', () => {
+    it('regression guard: returns the day string for a string or empty cell', () => {
       expect(parseCellInput('2024-01-05', at, stamped('2024-01-02'))).toBe('2024-01-05')
       expect(parseCellInput('2024-01-05', at, stamped(null))).toBe('2024-01-05')
+    })
+
+    it('turns a previous ISO string with a time into a date-only string', () => {
+      expect(parseCellInput('2024-01-05', at, stamped('2024-01-02T15:30:00Z'))).toBe('2024-01-05')
+    })
+
+    it('returns the day string for an undefined previous value', () => {
+      expect(parseCellInput('2024-01-05', at, { id: 1 } as Stamped)).toBe('2024-01-05')
     })
 
     it('falls back to local midnight when the previous time is invalid', () => {
@@ -221,7 +229,7 @@ describe('parseCellInput', () => {
       expect(next).toEqual(new Date(2024, 0, 5, 9, 15))
     })
 
-    it('keeps the blank and unparseable rules', () => {
+    it('regression guard: keeps the blank and unparseable rules', () => {
       const cell = stamped(new Date(2024, 0, 2, 15, 30))
       expect(parseCellInput('not a date', at, cell)).toBeUndefined()
       expect(parseCellInput('', at, cell)).toBeNull()
