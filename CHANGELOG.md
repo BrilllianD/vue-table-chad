@@ -5,7 +5,7 @@ Releases up to 0.6.0 are described in their `Release version` commits
 
 ## Unreleased
 
-- Fix: the search box of a `StaticSelect` list and of a column's value checklist ignores accents, so `zoe` finds `Zoë`. (#59)
+- Fix: the search box of a `StaticSelect` list, of `useStaticOptions` and of a column's value checklist ignores accents, so `zoe` finds `Zoë`; the global search box does not fold accents. (#59)
 - Fix: in development, the memory of warnings already shown is capped, so a long-running server rendering many distinct column ids no longer grows it without bound. (#59)
 - Fix: `useStaticOptions` returns a raw source as `useAsyncOptions` does, so it keeps working inside a reactive column array; the error for a row with no `id` names `getRowId` instead of `useRowSelection`, which it also came from in editing, the cell cursor and expansion. (#59)
 - Fix: an editing session handed to a table takes the table's `getRowId` when it has none, so rows keyed by something other than `id` can be edited, refreshes the table's current source after a save rather than the one it was built with, and words its messages in the table's labels and locale; `useColumnDnd` listens on the window its press came from instead of the global one, so a header inside an iframe drags (a press with no window, neither `view` nor a node, is ignored rather than arming a drag nothing can clear), and a session whose table is gone returns to standalone behaviour. (#48)

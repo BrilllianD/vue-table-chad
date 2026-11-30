@@ -237,6 +237,24 @@ describe('ValueListFilter window', () => {
     expect(rowsOf(w).length).toBe(11)
   })
 
+  it('folds each facet once per facet list, not once per keystroke', async () => {
+    const w = mountList({ facets: many })
+    const input = w.find('.vt-valuelist-search')
+    const normalize = vi.spyOn(String.prototype, 'normalize')
+    try {
+      await input.setValue('v99')
+      const first = normalize.mock.calls.length
+      normalize.mockClear()
+      await input.setValue('v999')
+      // Only the needle: the facets were folded on the first term.
+      expect(first).toBeGreaterThanOrEqual(FACETS)
+      expect(normalize.mock.calls.length).toBeLessThan(10)
+      expect(rowsOf(w).length).toBe(11)
+    } finally {
+      normalize.mockRestore()
+    }
+  })
+
   it('a search matching three facets renders those three', async () => {
     const few = mountList({ facets: [{ value: 'a1', count: 1 }, { value: 'a2', count: 1 }, { value: 'a3', count: 1 }, { value: 'b', count: 1 }] })
     await few.find('.vt-valuelist-search').setValue('a')

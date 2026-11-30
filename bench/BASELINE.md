@@ -282,6 +282,21 @@ The counts come from `tests/valueListFilter.spec.ts` under happy-dom, where the 
 the viewport is assumed at 210px, not from a timed bench. The window is fixed by the viewport: it does not
 grow with the facet count.
 
+### The search box folds each facet once (#59)
+
+The search box ignores accents, which means `foldText` (an NFD normalize and a regex) over every
+facet's text. `ValueListFilter` first did that on every keystroke; it now folds the facet list lazily,
+once, on the first non-blank term, and a keystroke folds only the needle.
+
+| 10 000 facets, one keystroke (set value, filter, render) | median of 10 keystrokes, 5 runs |
+| --- | --- |
+| before (fold every facet per keystroke) | 14.8, 15.5, 16.2, 14.6, 14.9 ms |
+| after (folded once per facet list) | 7.9, 8.2, 7.5, 8.9, 7.6 ms |
+
+Measured under happy-dom with a throwaway timed test (not committed); the remainder is the substring
+pass and the windowed render. `tests/valueListFilter.spec.ts` pins the behaviour by counting
+`String.prototype.normalize` calls on the second keystroke.
+
 ## Choices the bench argued *against*
 
 Bench-gating cuts both ways. These looked worth doing and measurably were not:

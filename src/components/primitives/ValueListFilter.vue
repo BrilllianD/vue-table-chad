@@ -15,7 +15,7 @@ import { computed, onMounted, onUpdated, ref, watch } from 'vue'
 import { useTableLabels } from '../../core/context'
 import { useVirtualRows } from '../../core/useVirtualRows'
 import type { FacetValue, FilterValue, ValuesFilter } from '../../core/types'
-import { compileTextMatch } from '../../core/filters/predicates'
+import { compileFoldedMatch, compileTextMatch, foldText } from '../../core/filters/predicates'
 import { facetKey } from '../../core/utils/values'
 import SelectionCheckbox from './SelectionCheckbox.vue'
 
@@ -56,6 +56,11 @@ const rows = computed<FacetRow[]>(() =>
     text: label(facet.value),
   })),
 )
+/**
+ * Folded text per row, read first on the first non-blank term: opening the popover
+ * folds nothing, and a keystroke folds only the needle, not every facet again.
+ */
+const foldedTexts = computed(() => rows.value.map((row) => foldText(row.text)))
 const blankFacet = computed(() => props.facets.find((f) => f.value === null))
 
 /** Re-seed the draft whenever the incoming filter or the facet list changes.
@@ -81,9 +86,10 @@ watch(
 )
 
 const filtered = computed<FacetRow[]>(() => {
-  const test = compileTextMatch(search.value)
+  const test = compileFoldedMatch(search.value)
   if (!test) return rows.value
-  return rows.value.filter((row) => test(row.text))
+  const folded = foldedTexts.value
+  return rows.value.filter((_, i) => test(folded[i]!))
 })
 
 const box = ref<HTMLElement | null>(null)

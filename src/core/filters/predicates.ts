@@ -198,6 +198,10 @@ export function compileSearch(search: string): ((value: unknown) => boolean) | u
  * has no substring form. Decomposition-only folding leaves `ß`, `æ`, `ø` and
  * `ł` unmatched by `ss`, `ae`, `o` and `l`, and `toLowerCase` ignores the table
  * locale (Turkish dotless i); both belong to the locale decision (#16).
+ *
+ * Stripping `\p{M}` also drops marks that spell in other scripts (Devanagari and
+ * Thai vowel signs, Arabic harakat, Hebrew niqqud, Japanese dakuten), which
+ * widens a search there and never narrows it; that too is part of #16.
  */
 export function foldText(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -213,9 +217,20 @@ export function foldText(text: string): string {
  * and a behaviour change of its own, so the two disagree about `Zoë`.
  */
 export function compileTextMatch(search: string): ((text: string) => boolean) | undefined {
+  const test = compileFoldedMatch(search)
+  return test && ((text: string) => test(foldText(text)))
+}
+
+/**
+ * `compileTextMatch` for candidates the caller has already run through `foldText`.
+ *
+ * A list searched on every keystroke folds its candidates once per list change
+ * and only the needle per keystroke.
+ */
+export function compileFoldedMatch(search: string): ((folded: string) => boolean) | undefined {
   const needle = foldText(search.trim())
   if (needle === '') return undefined
-  return (text: string) => foldText(text).includes(needle)
+  return (folded: string) => folded.includes(needle)
 }
 
 export type { FilterValue }
