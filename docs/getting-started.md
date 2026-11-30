@@ -114,7 +114,7 @@ usually the lighter fix.
 
 The **core composables are unconstrained** — `useTable`, `useLocalDataSource`, `useRowEditing`,
 `useRowSelection` and `useCellCursor` all take a bare `interface` happily, and so does the generic
-`VirtualBody`. Every other component declares the record, and TypeScript does not force them to.
+`VirtualBody`. Every other generic component declares the record, and TypeScript does not force them to.
 
 ## The shortest working table
 

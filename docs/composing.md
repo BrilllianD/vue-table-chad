@@ -135,7 +135,7 @@ Pass a ref and the table stops owning its state — it reads and writes yours. `
 one defined under [Hoisting the query into a URL or store](getting-started.md#hoisting-the-query-into-a-url-or-store):
 
 ```ts
-const external = ref<QueryState>(readFromUrl() ?? createQueryState())
+const external = ref<QueryState>(readFromUrl() ?? createQueryState({ pageSize: 25 }))
 const state = useTableState({ state: external })
 
 watch(external, (q) => {

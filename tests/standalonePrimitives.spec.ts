@@ -83,7 +83,7 @@ describe('ColumnDragGhost without a root', () => {
   it('throws the requireTableContext message instead of rendering nothing', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      expect(() => mount(ColumnDragGhost)).toThrow('<ColumnDragGhost> needs a <TableRoot> ancestor')
+      expect(() => mount(ColumnDragGhost)).toThrow('<ColumnDragGhost> needs a <TableRoot> ancestor, or a provideTableContext() call above it.')
     } finally {
       warn.mockRestore()
     }
