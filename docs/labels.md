@@ -285,9 +285,9 @@ validateCell(value, column, row, labels)
 ```
 
 `useRowEditing` takes a `labels` option of its own, because an editing session is
-built before the table it belongs to and handed in. It inherits the app-wide record
-like a table does; a `labels` prop on one `DataTable` does not reach it, so pass the
-same override to both.
+built before the table it belongs to and handed in. A session handed to a table
+words its messages in that table's `labels` and locale, with its own `labels`
+option laid over them; one never handed to a table inherits the app-wide record.
 
 One label is not purely presentational: `blankGroup`, the caption on the group
 holding rows whose grouped value is empty. It is part of each blank group's header,

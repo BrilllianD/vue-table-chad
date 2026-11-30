@@ -7,7 +7,8 @@ import { useLocalDataSource } from '../src/core/useLocalDataSource'
 import { useInfiniteDataSource } from '../src/core/useInfiniteDataSource'
 import { useServerDataSource } from '../src/core/useServerDataSource'
 import { useTableState } from '../src/core/useTableState'
-import type { DataSource } from '../src/core/types'
+import type { ColumnDef, DataSource } from '../src/core/types'
+import { useRowEditing, type RowChange, type UseRowEditingOptions } from '../src/core/useRowEditing'
 import { valuesFilter } from '../src/core/filters/model'
 import { people, personColumns, personColumnGroups, groupedPersonColumns, type Person } from './fixtures'
 
@@ -741,6 +742,90 @@ describe('useTable over a server source that reports group counts', () => {
     await vi.waitFor(() => expect(source.loading.value).toBe(false))
     await nextTick()
     expect(band()!.totalCount).toBe(2)
+    dispose()
+  })
+})
+
+describe('useTable editing session', () => {
+  type Keyed = { key: number; name: string }
+  const keyed: Keyed[] = [
+    { key: 10, name: 'Ada' },
+    { key: 20, name: 'Grace' },
+  ]
+  const keyedColumns: ColumnDef<Keyed>[] = [{ id: 'name', header: 'Name', type: 'text', editable: true }]
+  const editableColumns = personColumns.map((c) => (c.id === 'name' ? { ...c, editable: true } : c))
+
+  function build<TRow>(
+    rows: TRow[],
+    columns: ColumnDef<TRow>[],
+    save: (change: RowChange<TRow>) => Promise<TRow | void>,
+    tableOptions: Partial<UseTableOptions<TRow>> | ((own: DataSource<TRow>) => Partial<UseTableOptions<TRow>>) = {},
+    sessionOptions: Partial<UseRowEditingOptions<TRow>> = {},
+  ) {
+    const scope = effectScope()
+    const result = scope.run(() => {
+      const state = useTableState({ pageSize: 3 })
+      const source = useLocalDataSource<TRow>(shallowRef(rows), columns, state.query, { debounceMs: 0 })
+      const session = useRowEditing(source, columns, { save, ...sessionOptions })
+      const table = useTable<TRow>({
+        columns: () => columns,
+        source: () => source,
+        state, editing: () => session,
+        ...(typeof tableOptions === 'function' ? tableOptions(source) : tableOptions),
+      })
+      return { session, table, source }
+    })!
+    return { ...result, dispose: () => scope.stop() }
+  }
+
+  it('edits rows without an id through the table getRowId', async () => {
+    const save = vi.fn(async () => {})
+    const { session, dispose } = build(keyed, keyedColumns, save, { getRowId: (r) => r.key })
+
+    const row = keyed[0]!
+    session.begin(row, 'name')
+    session.setValue(row, keyedColumns[0]!, 'Ada L.')
+    expect(session.getRowId(row)).toBe(10)
+    expect(await session.commit(row)).toBe(true)
+    expect(save).toHaveBeenCalledTimes(1)
+    dispose()
+  })
+
+  it('refreshes the current source after a save, not the one it was built with', async () => {
+    const swapped = shallowRef<DataSource<Person> | undefined>()
+    const { session, source, dispose } = build(
+      people,
+      editableColumns,
+      async () => {},
+      (own) => ({ source: () => swapped.value ?? own }),
+    )
+    const next = useLocalDataSource<Person>(shallowRef(people), editableColumns, useTableState().query, { debounceMs: 0 })
+    swapped.value = next
+    const oldRefresh = vi.spyOn(source, 'refresh')
+    const newRefresh = vi.spyOn(next, 'refresh')
+
+    const row = people[0]!
+    session.begin(row, 'name')
+    session.setValue(row, editableColumns[0]!, 'Ada L.')
+    expect(await session.commit(row)).toBe(true)
+
+    expect(newRefresh).toHaveBeenCalledTimes(1)
+    expect(oldRefresh).not.toHaveBeenCalled()
+    dispose()
+  })
+
+  it("words a save rejected with no message in the table's labels", async () => {
+    const { session, dispose } = build(
+      people,
+      editableColumns,
+      () => Promise.reject(undefined),
+      { labels: () => ru },
+    )
+    const row = people[0]!
+    session.begin(row, 'name')
+    session.setValue(row, editableColumns[0]!, 'Ada L.')
+    expect(await session.commit(row)).toBe(false)
+    expect(session.stateFor(row.id)?.error).toBe(ru.saveFailed)
     dispose()
   })
 })

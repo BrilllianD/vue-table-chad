@@ -24,7 +24,7 @@ import { useRowGrouping, type UseRowGrouping } from './useRowGrouping'
 import { useRowSelection, defaultRowId, type UseRowSelection } from './useRowSelection'
 import { useCellCursor, type UseCellCursor } from './useCellCursor'
 import type { CellPosition } from './cellCursor'
-import type { UseRowEditing } from './useRowEditing'
+import { bindEditingSession, type UseRowEditing } from './useRowEditing'
 import { usePagination } from './usePagination'
 import { readValue } from './sorting'
 import { cellText } from './export'
@@ -156,6 +156,11 @@ export interface UseTableOptions<TRow> {
    * and a mode, and re-declaring all four here would duplicate that
    * composable's own surface for nothing. Leave it out and cells are
    * read-only.
+   *
+   * The table hands the session what it was built without: this table's
+   * `getRowId` when the session has none, the current `source` for its default
+   * `apply`, and the table's `labels` and locale for its messages. Pass the
+   * session its own `getRowId`, `apply` or `labels` to override any of them.
    */
   editing?: () => UseRowEditing<TRow> | undefined
   /**
@@ -209,7 +214,8 @@ export interface UseTable<TRow> extends TableContext<TRow> {
    * Identity for `v-for` keys. Honours `getRowId` — the whole point of the
    * option — but falls back to the row's position rather than throwing,
    * because a missing id is a rendering inconvenience, not a reason to blow up
-   * the table.
+   * the table. Selection and editing have no such fallback: with no `getRowId`
+   * they throw for a row without `id`, so rows keyed otherwise need the option.
    */
   getRowKey: (row: TRow, index: number) => RowId
   /**
@@ -495,6 +501,22 @@ export function useTable<TRow>(
     if (options.getRowId) return options.getRowId(row)
     return (row as { id?: RowId }).id ?? index
   }
+
+  // The session is built before the table, so the table hands it the identity,
+  // source and wording it lacks. `source` goes as a getter so a swapped source
+  // is followed, and the watch is sync so no edit can run before it is bound.
+  watch(
+    () => options.editing?.(),
+    (session) => {
+      if (!session) return
+      bindEditingSession(session, {
+        getRowId: options.getRowId,
+        source: options.source,
+        labels: () => labels.value,
+      })
+    },
+    { immediate: true, flush: 'sync' },
+  )
 
   /**
    * The cells the cursor walks: the rows actually rendered, in the order they are

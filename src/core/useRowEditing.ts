@@ -86,7 +86,10 @@ export interface RowEditState {
 
 /** getRowId, mode, optimistic, validate, save, apply, mapError and the two callbacks. */
 export interface UseRowEditingOptions<TRow> {
-  /** Stable identity for a row. Defaults to `row.id`. */
+  /**
+   * Stable identity for a row. Defaults to the `getRowId` of the table the
+   * session is handed to, else `row.id`.
+   */
   getRowId?: (row: TRow) => RowId
   /** Accepts a ref or getter, so a table can switch modes without remounting. */
   mode?: MaybeRefOrGetter<EditMode>
@@ -115,8 +118,9 @@ export interface UseRowEditingOptions<TRow> {
   /**
    * Writes the saved row back into the data, because the table does not own it.
    *
-   * Defaults to `source.refresh()`, which is right for a server source: it
-   * refetches and the new row arrives. A local source holds the array *you*
+   * Defaults to refreshing the source — the current source of the table the
+   * session is handed to, else the one it was built with. That is right for a
+   * server source: it refetches and the new row arrives. A local source holds the array *you*
    * gave it and cannot see a change you have not made, so pass an `apply` that
    * replaces the row:
    *
@@ -129,10 +133,9 @@ export interface UseRowEditingOptions<TRow> {
    * Wording for the messages this session produces — the parse and required
    * messages and the fallback for a save that rejected with nothing to say.
    *
-   * Merged over the app-wide `createTable` record when the session is
-   * built in a component's setup, else over English. A table's own `labels`
-   * prop does not reach it, because a session is built above the table and
-   * handed in: pass the same override here to keep a locale in one piece.
+   * Merged over the wording of the table the session is handed to (its
+   * `labels` and locale), else over the app-wide `createTable` record when the
+   * session is built in a component's setup, else over English.
    */
   labels?: MaybeRefOrGetter<Partial<TableLabels> | undefined>
   onSaved?: (row: TRow) => void
@@ -219,13 +222,21 @@ export function useRowEditing<TRow>(
   columns: MaybeRefOrGetter<ColumnDef<TRow>[]>,
   options: UseRowEditingOptions<TRow>,
 ): UseRowEditing<TRow> {
-  const getRowId = options.getRowId ?? defaultRowId<TRow>
+  // Set by `bindEditingSession` when a table adopts this session. Plain, so the
+  // per-cell `getRowId` calls track nothing; the labels getter is a ref because
+  // a session built before binding must re-merge once it is bound.
+  let table: EditingTableBinding<TRow> | undefined
+  const tableLabels = shallowRef<(() => TableLabels) | undefined>()
+  const getRowId = (row: TRow): RowId =>
+    (options.getRowId ?? table?.getRowId ?? defaultRowId<TRow>)(row)
   const mode = computed<EditMode>(() => toValue(options.mode) ?? 'cell')
   const mapError = options.mapError ?? defaultMapError
-  const apply = options.apply ?? (() => source.refresh())
+  const apply = options.apply ?? (() => (table?.source() ?? source).refresh())
   const columnsOf = () => toValue(columns) ?? []
   const inherited = hasInjectionContext() ? useTableLabels() : undefined
-  const labels = computed(() => mergeLabels(toValue(options.labels), inherited?.value))
+  const labels = computed(() =>
+    mergeLabels(toValue(options.labels), tableLabels.value?.() ?? inherited?.value),
+  )
 
   /**
    * `shallowRef` around a Map of `reactive` states, and the split is the whole
@@ -473,7 +484,7 @@ export function useRowEditing<TRow>(
     controllers.clear()
   })
 
-  return {
+  const session: UseRowEditing<TRow> = {
     drafts,
     mode,
     saving: computed(() => {
@@ -495,4 +506,42 @@ export function useRowEditing<TRow>(
     commit,
     getRowId,
   }
+
+  // One cast, at the registry: a binder is stored per session of any row type
+  // and only ever called with the binding built for that same session.
+  binders.set(session, (adopted: unknown) => {
+    table = adopted as EditingTableBinding<TRow>
+    tableLabels.value = table.labels
+  })
+  return session
 }
+
+/**
+ * What a table hands the editing session it adopts. Internal.
+ *
+ * `getRowId` is the table's own option (undefined when it has none), `source`
+ * a getter so a swapped source is followed, `labels` the table's merged record.
+ */
+export interface EditingTableBinding<TRow> {
+  getRowId: ((row: TRow) => RowId) | undefined
+  source: () => DataSource<TRow>
+  labels: () => TableLabels
+}
+
+/**
+ * Hands an editing session the identity, current source and wording of the table it is shown in. Internal.
+ *
+ * The session is built before the table, so the table adopts it: a session
+ * with no `getRowId` of its own takes the table's, its default `apply`
+ * refreshes the table's current source, and its labels merge over the table's.
+ * A session handed to two tables follows the last one bound; an unknown object
+ * is ignored.
+ */
+export function bindEditingSession<TRow>(
+  session: UseRowEditing<TRow>,
+  table: EditingTableBinding<TRow>,
+): void {
+  binders.get(session)?.(table)
+}
+
+const binders = new WeakMap<object, (table: unknown) => void>()

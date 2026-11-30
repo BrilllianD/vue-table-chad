@@ -95,7 +95,7 @@ function setupDnd(options: Partial<Parameters<typeof useColumnDnd>[0]> = {}) {
 }
 
 function press(dnd: ReturnType<typeof setupDnd>['dnd'], columnId: string, x = 0): void {
-  dnd.start(columnId, pointerEvent('pointerdown', { clientX: x }) as PointerEvent)
+  dnd.start(columnId, pointerEvent('pointerdown', { clientX: x, view: window }) as PointerEvent)
 }
 
 describe('useColumnDnd', () => {
@@ -442,5 +442,32 @@ describe('DataTable column drag-and-drop', () => {
     expect(headerIds(wrapper)).toEqual(['name', 'department', 'salary', 'hiredAt', 'active'])
     expect(event.defaultPrevented).toBe(false)
     wrapper.unmount()
+  })
+})
+
+describe('useColumnDnd host window', () => {
+  it('listens on the window the press belongs to, not the global one', () => {
+    const body = { style: { cursor: 'text', userSelect: '' } }
+    const frame = Object.assign(new EventTarget(), {
+      document: { body },
+      setTimeout: (fn: () => void) => globalThis.setTimeout(fn, 0),
+    }) as unknown as Window
+    const { dnd, move, dispose } = setupDnd()
+
+    dnd.start('name', pointerEvent('pointerdown', { clientX: 0, view: frame }) as PointerEvent)
+
+    // The global window is not listening.
+    window.dispatchEvent(pointerEvent('pointermove', { clientX: 40 }))
+    expect(dnd.dragging.value).toBe(false)
+
+    frame.dispatchEvent(pointerEvent('pointermove', { clientX: 40 }))
+    expect(dnd.dragging.value).toBe(true)
+    expect(body.style.cursor).toBe('grabbing')
+
+    dnd.over('salary', 'after')
+    frame.dispatchEvent(pointerEvent('pointerup', { clientX: 40 }))
+    expect(move).toHaveBeenCalledWith('name', 'salary', 'after')
+    expect(body.style.cursor).toBe('text')
+    dispose()
   })
 })

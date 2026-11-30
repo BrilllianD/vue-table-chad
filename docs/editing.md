@@ -237,9 +237,9 @@ const editing = useRowEditing(source, columns, options)   // `options`: the call
 | Option | Default | What it is for |
 | --- | --- | --- |
 | `save(change)` | *required* | Persists one row. Reject to fail the save. |
-| `apply(next, previous)` | `source.refresh()` | Writes the saved row back into the data, because the table does not own it. |
+| `apply(next, previous)` | refreshes the table's current source | Writes the saved row back into the data, because the table does not own it. |
 | `mode` | `'cell'` | `'cell'` or `'row'`. Takes a ref or getter, so a table can switch without remounting. |
-| `getRowId(row)` | `row.id` | Stable identity. Drafts are keyed by it. |
+| `getRowId(row)` | the table's `getRowId`, else `row.id` | Stable identity. Drafts are keyed by it. |
 | `optimistic` | `false` | Apply before the server answers, and roll back if it refuses or the save is cancelled. |
 | `isEditable(row)` | — | Rows the user may not edit at all, whatever their columns say. |
 | `validate(next, draft)` | — | The cross-field rule, handed the row **as it would be**. Return per-field messages, a string, or `null`. |
@@ -306,8 +306,8 @@ costs a round trip but changes the cell once instead of twice.
 
 ### Writing the row back
 
-`apply` exists because the table does not own the data. The default, `source.refresh()`, is right
-for a server source — it refetches and the new row arrives. A **local** source holds the array you
+`apply` exists because the table does not own the data. The default, refreshing the source (the current one of the table the session is
+handed to), is right for a server source — it refetches and the new row arrives. A **local** source holds the array you
 gave it and cannot see a change you have not made, so replace the row:
 
 ```ts

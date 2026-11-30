@@ -79,6 +79,12 @@ export function useColumnDnd(options: UseColumnDndOptions): UseColumnDnd {
   /** Set on pointerdown, promoted into `activeId` once the pointer travels. */
   let pending: { columnId: string; x: number; y: number; pointerId: number } | null = null
   let listening = false
+  // The window the current press belongs to. Core acts only on the window the
+  // component's press came from, never a global: that makes a header inside an
+  // iframe or a popup drag, and makes SSR safe with no guard (no press, no
+  // listener). Not nulled in `reset` so `unlisten` removes from the very window
+  // `listen` added to; the next `start` replaces it.
+  let host: Window | null = null
   let previousCursor = ''
   let previousUserSelect = ''
 
@@ -116,6 +122,13 @@ export function useColumnDnd(options: UseColumnDndOptions): UseColumnDnd {
     if (origin && typeof origin.hasPointerCapture === 'function') {
       if (origin.hasPointerCapture(event.pointerId)) origin.releasePointerCapture(event.pointerId)
     }
+
+    // Real pointer events carry `view`; a synthetic press without it falls back
+    // to the origin node's own window, and with neither arms no listeners.
+    host =
+      (event.view as Window | null | undefined) ??
+      (origin as { ownerDocument?: Document | null } | null)?.ownerDocument?.defaultView ??
+      null
 
     pending = { columnId, x: event.clientX, y: event.clientY, pointerId: event.pointerId }
     pointer.value = { x: event.clientX, y: event.clientY }
@@ -217,35 +230,37 @@ export function useColumnDnd(options: UseColumnDndOptions): UseColumnDnd {
   }
 
   function listen(): void {
-    if (listening || typeof window === 'undefined') return
+    if (listening || !host) return
     listening = true
-    window.addEventListener('pointermove', onPointerMove, { passive: false })
-    window.addEventListener('pointerup', onPointerUp)
-    window.addEventListener('pointercancel', cancel)
-    window.addEventListener('keydown', onKeydown)
+    host.addEventListener('pointermove', onPointerMove, { passive: false })
+    host.addEventListener('pointerup', onPointerUp)
+    host.addEventListener('pointercancel', cancel)
+    host.addEventListener('keydown', onKeydown)
   }
 
   function unlisten(): void {
-    if (!listening || typeof window === 'undefined') return
+    if (!listening || !host) return
     listening = false
-    window.removeEventListener('pointermove', onPointerMove)
-    window.removeEventListener('pointerup', onPointerUp)
-    window.removeEventListener('pointercancel', cancel)
-    window.removeEventListener('keydown', onKeydown)
+    host.removeEventListener('pointermove', onPointerMove)
+    host.removeEventListener('pointerup', onPointerUp)
+    host.removeEventListener('pointercancel', cancel)
+    host.removeEventListener('keydown', onKeydown)
   }
 
   function lockDocument(): void {
-    if (typeof document === 'undefined') return
-    previousCursor = document.body.style.cursor
-    previousUserSelect = document.body.style.userSelect
-    document.body.style.cursor = 'grabbing'
-    document.body.style.userSelect = 'none'
+    if (!host) return
+    const { body } = host.document
+    previousCursor = body.style.cursor
+    previousUserSelect = body.style.userSelect
+    body.style.cursor = 'grabbing'
+    body.style.userSelect = 'none'
   }
 
   function unlockDocument(): void {
-    if (typeof document === 'undefined') return
-    document.body.style.cursor = previousCursor
-    document.body.style.userSelect = previousUserSelect
+    if (!host) return
+    const { body } = host.document
+    body.style.cursor = previousCursor
+    body.style.userSelect = previousUserSelect
   }
 
   /**
@@ -255,13 +270,14 @@ export function useColumnDnd(options: UseColumnDndOptions): UseColumnDnd {
    * where no click follows cannot eat an unrelated one later.
    */
   function suppressNextClick(): void {
-    if (typeof window === 'undefined') return
+    const view = host
+    if (!view) return
     const swallow = (event: MouseEvent): void => {
       event.stopPropagation()
       event.preventDefault()
     }
-    window.addEventListener('click', swallow, { capture: true, once: true })
-    window.setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0)
+    view.addEventListener('click', swallow, { capture: true, once: true })
+    view.setTimeout(() => view.removeEventListener('click', swallow, { capture: true }), 0)
   }
 
   onScopeDispose(() => {

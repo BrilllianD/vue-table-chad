@@ -22,9 +22,9 @@ export interface DetailState<TDetail> {
 /** Row identity, the rows that start open, and where their children come from. */
 export interface UseRowExpansionOptions<TRow, TDetail = unknown> {
   /**
-   * Stable identity for a row. Defaults to `row.id` — `defaultRowId`, the same
-   * one selection, the cursor and editing use, so a table that supplies it once
-   * supplies it to all four.
+   * Stable identity for a row. Defaults to `row.id` — `defaultRowId`. `DataTable`
+   * passes its own `getRowId` to the expansion it builds; one you build yourself
+   * needs the same `getRowId`, because it is not handed to a table.
    */
   getRowId?: (row: TRow) => RowId
   /** Rows whose detail panel starts open. */
