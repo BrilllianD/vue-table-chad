@@ -122,9 +122,11 @@ Two habits keep the pipeline honest, both argued out with their numbers in `src/
 - Public API changes go through `src/index.ts`. Every export carries a doc comment on its
   **declaration** whose first paragraph reads as a one-line summary; `pnpm docs:api` harvests those
   into `demo/src/data/apiReference.ts` and a test fails if the committed copy differs, so the summary
-  is written once in `src/` and never in the demo. Every *value* export must also appear in `demo/`,
-  in a view's `:api` list or imported by one — **`tests/apiSurface.spec.ts` names the offender:
-  demonstrate it, or stop exporting it.** Types are exempt; a type cannot be used in a view visibly.
+  is written once in `src/` and never in the demo. Every *value* export except a `@deprecated` one
+  must also be imported from the package by a file under `demo/src` or `playground/` and used there
+  (`noUnusedLocals` catches a dead import); a name in a view's `:api` list does not count —
+  **`tests/apiSurface.spec.ts` names the offender: demonstrate it, or stop exporting it.** Types are
+  exempt; a type cannot be used in a view visibly.
   `tests/publicApi.spec.ts` snapshots part of the surface `RELEASING.md` calls breaking (exports,
   props and their defaults, emits, slots, exposed members, label keys, `--vtc-*` names). It is a
   floor: a diff there is a surface change, updated with `pnpm test publicApi -u` in the same commit,
