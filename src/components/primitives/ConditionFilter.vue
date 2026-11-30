@@ -3,7 +3,7 @@
  * Excel's "Text/Number/Date Filters…" submenu: an operator-based rule builder.
  * Offers only the operators that make sense for the column's data type.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useTableLabels } from '../../core/context'
 import type { ColumnDataType, ConditionRule, ConditionsFilter } from '../../core/types'
 import {
@@ -27,6 +27,7 @@ const rules = ref<ConditionRule[]>([])
 const op = ref<'and' | 'or'>('and')
 /** Which operand of a rule Apply refused, by rule index: a `between` with one bound. */
 const missing = ref<Record<number, 'value' | 'value2'>>({})
+const root = ref<HTMLElement>()
 
 watch(
   () => props.modelValue,
@@ -76,7 +77,12 @@ function apply(): void {
     if (first !== isBlank(rule.value2)) refused[index] = first ? 'value' : 'value2'
   })
   missing.value = refused
-  if (Object.keys(refused).length > 0) return
+  if (Object.keys(refused).length > 0) {
+    // `aria-invalid` on an unfocused input announces nothing, and focus would otherwise stay on
+    // Apply; wait a tick so the mark is in the DOM, then move to the first marked input.
+    void nextTick(() => root.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+    return
+  }
   emit(
     'update:modelValue',
     conditionsFilter(
@@ -101,7 +107,7 @@ defineExpose({ apply, clear })
 </script>
 
 <template>
-  <div class="vt-conditions">
+  <div ref="root" class="vt-conditions">
     <div v-for="(rule, index) in rules" :key="index" class="vt-condition">
       <select
         v-if="index > 0"

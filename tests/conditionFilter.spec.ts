@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, h, ref } from 'vue'
+import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import ConditionFilter from '../src/components/primitives/ConditionFilter.vue'
 import ColumnFilterPopover from '../src/components/primitives/ColumnFilterPopover.vue'
 import ActiveFilters from '../src/components/primitives/ActiveFilters.vue'
 import { provideTableContext, provideTableLabels, type TableContext } from '../src/core/context'
 import { ru } from '../src/locales/ru'
+import { DEFAULT_LABELS } from '../src/core/labels'
 import type { ColumnFilter, ConditionsFilter } from '../src/core/types'
 
 function mountNumber() {
@@ -50,6 +51,21 @@ describe('ConditionFilter Apply', () => {
     await apply(w)
     expect(lastEmit(w)!.rules[0]).toMatchObject({ value: 1, value2: 5 })
     expect(w.findAll('.vt-condition-value')[1]!.attributes('aria-invalid')).toBeUndefined()
+  })
+})
+
+describe('ConditionFilter refused Apply focus', () => {
+  it('moves focus to the first input it marked invalid', async () => {
+    const w = mount(ConditionFilter, {
+      props: { type: 'number', modelValue: undefined },
+      attachTo: document.body,
+    })
+    await w.find('.vt-condition-operator').setValue('between')
+    await w.findAll('.vt-condition-value')[0]!.setValue('1')
+    await apply(w)
+    await nextTick()
+    expect(document.activeElement).toBe(w.findAll('.vt-condition-value')[1]!.element)
+    w.unmount()
   })
 })
 
@@ -121,7 +137,7 @@ describe('ActiveFilters summary', () => {
 
   it('mentions blanks beside one or two values', () => {
     const filter: ColumnFilter = { kind: 'values', include: ['A'], includeBlanks: true }
-    expect(chips(filter, { type: 'text' })).toBe(`A, ${'(Blanks)'}`)
+    expect(chips(filter, { type: 'text' })).toBe(`A, ${DEFAULT_LABELS.blanksFacet}`)
   })
 
   it('leaves an incomplete rule out', () => {
