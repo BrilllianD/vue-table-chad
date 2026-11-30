@@ -10,6 +10,11 @@ one line each, with the reasoning behind them.
 `useColumns` holds column numbers and stays DOM-free, the shape `useVirtualRows` already uses for row
 heights.
 
+Core may act on DOM objects a component hands it — an event, and the window that event belongs to —
+but never reaches for the `window` or `document` globals: `useColumnDnd` listens on the press's own
+`event.view`, so a table in an iframe or a popup drags correctly and nothing touches a global at
+import. `columnStorage`'s injectable default is the one exception.
+
 ## Depend on query fields, not the query object
 
 `useTableState` mints a **fresh query object on every write**, page changes included. A stage reading
