@@ -45,11 +45,76 @@ const rows = shallowRef<Person[]>(makePeople(600))
  */
 const PARAM = 'q'
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const knownColumn = (id: string): boolean => columns.some((column) => column.id === id)
+
+const isPositiveInt = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1
+
+/** One filter, only if it has the shape `filterRows` reads; anything else is dropped. */
+function isFilter(value: unknown): value is QueryState['filters'][string] {
+  if (!isRecord(value)) return false
+  if (value.kind === 'values') {
+    return (
+      (value.include === null || Array.isArray(value.include)) && typeof value.includeBlanks === 'boolean'
+    )
+  }
+  if (value.kind === 'conditions') {
+    return (
+      (value.op === 'and' || value.op === 'or') &&
+      Array.isArray(value.rules) &&
+      value.rules.every((rule) => isRecord(rule) && typeof rule.operator === 'string')
+    )
+  }
+  return false
+}
+
+/**
+ * A query out of whatever JSON the link held, each field kept only when it has
+ * the right shape and left at its default when not.
+ *
+ * A link is input. "Must not brick the page" covers a well-formed wrong shape
+ * as much as a parse error: `?q={"sort":1}` parses fine and then throws in
+ * `sortFor` during render if it is spread over the defaults unchecked. A column
+ * id the table does not have is dropped the same way: it would sort or group
+ * by nothing and still be written back into the URL.
+ */
+function queryFromJson(parsed: unknown): QueryState {
+  const query = createQueryState({ pageSize: 10 })
+  if (!isRecord(parsed)) return query
+
+  const { sort, filters, groupBy, page, pageSize, globalSearch } = parsed
+  if (
+    Array.isArray(sort) &&
+    sort.every(
+      (rule) =>
+        isRecord(rule) &&
+        typeof rule.columnId === 'string' &&
+        (rule.direction === 'asc' || rule.direction === 'desc'),
+    )
+  ) {
+    query.sort = (sort as QueryState['sort']).filter((rule) => knownColumn(rule.columnId))
+  }
+  if (isRecord(filters)) {
+    for (const [id, filter] of Object.entries(filters)) {
+      if (knownColumn(id) && isFilter(filter)) query.filters[id] = filter
+    }
+  }
+  if (Array.isArray(groupBy) && groupBy.every((id) => typeof id === 'string')) {
+    query.groupBy = groupBy.filter(knownColumn)
+  }
+  if (isPositiveInt(page)) query.page = page
+  if (isPositiveInt(pageSize)) query.pageSize = pageSize
+  if (typeof globalSearch === 'string') query.globalSearch = globalSearch
+  return query
+}
+
 function readFromUrl(): QueryState {
   const raw = new URLSearchParams(location.search).get(PARAM)
   if (raw) {
     try {
-      return { ...createQueryState({ pageSize: 10 }), ...JSON.parse(raw) }
+      return queryFromJson(JSON.parse(raw))
     } catch {
       // A hand-edited or truncated URL must not brick the page.
     }
@@ -78,7 +143,12 @@ watch(serialized, (value) => {
   history.replaceState(null, '', `${location.pathname}?${params}`)
 })
 
-/** The other direction: back, forward, or someone pasting a link. */
+/**
+ * The other direction: a link opened, pasted or edited, or back and forward
+ * between this page's own entries (an anchor jump adds one). Not back after a
+ * query change — `replaceState` above adds no history entry, so there is
+ * nothing for back to restore.
+ */
 function onPopState(): void {
   external.value = readFromUrl()
 }

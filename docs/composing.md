@@ -148,7 +148,7 @@ watch(external, (q) => {
 Mirroring is synchronous both ways, so reading `external.value` right after `state.setPage(3)`
 gives you page 3.
 
-Sort, filter or page the table below and the address bar follows; press back and the table follows.
+Sort, filter or page the table below and the address bar follows; open or paste that link and the table follows. Back does not undo a query change: `replaceState` adds no history entry.
 Nothing in the table knows the URL exists:
 
 <Demo :is="HoistedStateExample" />

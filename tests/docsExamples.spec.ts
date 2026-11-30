@@ -3,10 +3,11 @@
 /// <reference types="vite/client" />
 import { readFileSync, readdirSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import type { Component } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ComposedFromPrimitives from '../docs/examples/ComposedFromPrimitives.vue'
+import HoistedState from '../docs/.vitepress/examples/hoisted-state.vue'
 
 /**
  * Every live example is a file a reader pastes whole into their own project,
@@ -117,6 +118,56 @@ describe('docs examples mount', () => {
     expect(wrapper.findAll('th[aria-sort="ascending"]')).toHaveLength(1)
     expect(warn.mock.calls).toEqual([])
     expect(error.mock.calls).toEqual([])
+    wrapper.unmount()
+  })
+})
+
+// A link is input: `?q={"sort":1}` parses as JSON and used to throw in `sortFor` during render
+// once spread over the defaults. The example validates it field by field, as `StateView` does.
+describe('hoisted-state.vue reads a hostile link', () => {
+  let warn: ReturnType<typeof vi.spyOn>
+  let error: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+    // The example's `watch` rewrites the URL; the generic mount case must not inherit it.
+    history.replaceState(null, '', location.pathname)
+  })
+
+  const open = async (json: string) => {
+    history.replaceState(null, '', `${location.pathname}?q=${encodeURIComponent(json)}`)
+    const wrapper = mount(HoistedState, { attachTo: document.body })
+    await flushPromises()
+    return wrapper
+  }
+  const shown = () => JSON.parse(document.querySelector('code')!.textContent!)
+
+  it('drops a sort that is not a list and keeps the page', async () => {
+    const wrapper = await open('{"sort":1,"page":2}')
+    expect(shown()).toMatchObject({ sort: [], page: 2, pageSize: 10 })
+    expect(document.querySelectorAll('.vt-tbody .vt-tr')).toHaveLength(10)
+    expect(warn.mock.calls).toEqual([])
+    expect(error.mock.calls).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('drops a filter of the wrong shape and keeps the page', async () => {
+    const wrapper = await open('{"filters":{"department":1},"page":2}')
+    expect(shown()).toMatchObject({ filters: {}, page: 2 })
+    expect(warn.mock.calls).toEqual([])
+    expect(error.mock.calls).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('falls back to the defaults for a value that is not an object', async () => {
+    const wrapper = await open('[1]')
+    expect(shown()).toMatchObject({ sort: [], page: 1, pageSize: 10 })
+    expect(shown()).not.toHaveProperty('0')
     wrapper.unmount()
   })
 })
